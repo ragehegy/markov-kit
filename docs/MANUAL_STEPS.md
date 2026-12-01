@@ -31,13 +31,14 @@ After Claude builds it:
 
 ## UI v2, milestone 1 (core strip)
 
-- [ ] Reload the device (delete and re-add from the browser).
-- [ ] It opens 176 px wide: New, Seed, Lock, Apply/Auto, Steps/Rate on the left; Busy, Repeats,
+- [x] Reload the device (delete and re-add from the browser).
+- [x] It opens 176 px wide: New, Seed, Lock, Apply/Auto, Steps/Rate on the left; Busy, Repeats,
       Length, Velocity knobs and Pattern / Edit buttons on the right.
-- [ ] Click **Pattern** and **Edit**: the device gets wider and shows the lanes / the old editor
+- [x] Click **Pattern** and **Edit**: the device gets wider and shows the lanes / the old editor
       panel; turning them off shrinks it back. Try Edit with Pattern off (the editor moves left).
-- [ ] Change Steps: **Apply** lights up; click it and it dims. Untick **Lock**: the Seed turns orange
+- [x] Change Steps: **Apply** lights up; click it and it dims. Untick **Lock**: the Seed turns orange
       and follows each new loop's seed; tick Lock and the groove stays.
+      Checked by the owner on 2026-12-01: looks good.
 
 ## Phase 2 leftover: presets (later, when you say so)
 
