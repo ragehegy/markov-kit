@@ -44,8 +44,8 @@ After Claude builds it:
 
 - [ ] Skim [Quick start](user/QUICK_START.md), [Controls](user/CONTROLS.md) and
       [Rules](user/RULES.md) next to the device: does every name match what you see?
-- [ ] Read the [Recipes](user/RECIPES.md) "Four on the floor" table and try it: Kick on
-      steps 1, 5, 9, 13 every time.
+- [x] Read the [Recipes](user/RECIPES.md) "Four on the floor" table and try it: Kick on
+      steps 1, 5, 9, 13 every time. Owner: recipes OK (2026-12-01).
 - [ ] Approve the updated [CHANGELOG](../CHANGELOG.md) and
       [release drafts](release/RELEASE_v0.1.0.md) text.
 
@@ -107,8 +107,8 @@ After Claude builds it:
 
 - [ ] When Claude asks, move Live onto the desktop Space you're using (so background screen
       captures aren't stale). Claude takes the screenshots without controlling the screen.
-- [ ] Record a 20-second audio or screen+audio clip of the device playing (Claude can't
-      record audio), or decide to ship without one.
+- [x] ~~Record a 20-second audio or screen+audio clip~~: skipped for v0.1.0, the owner does
+      audio in a later phase (2026-12-01).
 - [ ] Approve the screenshots and the GIF.
 
 ## Phase 4: testing
@@ -117,30 +117,52 @@ Claude's part is done (2026-12-01): fresh install, two copies, tempo jumps, full
 ranges, Reset via automation, all in Live via AbletonMCP; time signatures, mid-song start and
 note lengths in automated tests. You:
 
-- [ ] **Stuck notes:** turn a Roll dial up, press stop while it plays, several times. No note
-      should keep sounding.
-- [ ] **CPU:** put the device on 4 tracks, play, and check Live's CPU meter (top right) stays
-      low.
-- [ ] **Listen:** play each recipe from the [Recipes](user/RECIPES.md) page. Does it sound like
-      the description?
+- [x] **Stuck notes:** turn a Roll slider up, press stop while it plays, several times. No note
+      should keep sounding. Owner: OK (2026-12-01).
+- [x] **CPU:** put the device on 4 tracks, play, and check Live's CPU meter (top right) stays
+      low. Owner: OK (2026-12-01).
+- [x] **Listen:** play each recipe from the [Recipes](user/RECIPES.md) page. Does it sound like
+      the description? Owner: OK (2026-12-01).
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
-      [Quick start](user/QUICK_START.md) alone. Note where they get stuck. Best done after the
-      UI design session, since the quick start will change.
+      [Quick start](user/QUICK_START.md) alone. Note where they get stuck. In progress
+      (2026-12-01).
 
 ## Phase 5: publishing
 
-- [ ] Approve the `CHANGELOG.md` and the release text Claude drafts.
-- [ ] Approve creating the `v0.1.0` tag and GitHub Release (public).
-- [ ] Approve the GitHub repo description, topics and social preview image.
-- [ ] **Launch blocker:** create the maxforlive.com listing with your account. Claude prepares
-      the title, description, tags, images and download link for you to paste.
+- [x] Approve the `CHANGELOG.md` and the release text Claude drafts. Owner: publishing
+      approved (2026-12-01).
+- [x] Approve creating the `v0.1.0` tag and GitHub Release (public). Approved 2026-12-01; not
+      created yet (see below).
+- [x] Approve the GitHub repo description and topics. Approved and set by Claude (2026-12-01).
+- [ ] Social preview image: upload it in **Settings > General > Social preview** once the
+      demo-media pass makes it (GitHub has no API for it).
+- [ ] **Make the repository public** (Settings > General > Danger Zone > Change visibility).
+      It's private, so the README, docs, release download and issue links all fail for
+      anyone else, including the maxforlive.com listing.
+- [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
+      (2026-12-01). Claude updates its description and guide when asked.
+- [ ] Point the listing's download/source links at the GitHub Release once it exists.
 
-## Phase 6 (CI postponed)
+## Phase 6: project hygiene
 
-- [ ] Approve the issue templates (no clicks needed).
+- [ ] Approve the issue templates in [.github/ISSUE_TEMPLATE](../.github/ISSUE_TEMPLATE):
+      bug report, feature request, and a config that points questions to the docs. You see
+      them on GitHub under **Issues > New issue** (once the repo is public).
 - [x] CI approved and added (2026-12-01).
-- [ ] Optional: in GitHub, Settings > Branches > add a rule for `main` requiring the **CI**
-      check to pass before merging. Only matters once others send pull requests.
+- [ ] Protect `main` with a ruleset. GitHub only allows this on a **public** repo (or with
+      GitHub Pro), so make the repo public first:
+      1. On github.com, open the repo > **Settings** > **Rules** > **Rulesets**.
+      2. **New ruleset** > **New branch ruleset**.
+      3. **Ruleset name:** `main`. **Enforcement status:** Active.
+      4. **Bypass list:** **Add bypass** > **Repository admin** (that's you), so you and Claude
+         can still push straight to `main`.
+      5. **Target branches:** **Add target** > **Include default branch**.
+      6. **Branch rules:** keep **Restrict deletions** and **Block force pushes** ticked. Tick
+         **Require a pull request before merging** (Required approvals: 0) and **Require status
+         checks to pass**, then **Add checks** and pick **Tests, build, docs, device** (it shows
+         after CI has run once on the public repo).
+      7. **Create**. Others' pull requests now need green CI before merging; `main` can't be
+         deleted or force-pushed.
 
 ## Every time the device changes
 
