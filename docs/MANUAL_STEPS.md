@@ -42,14 +42,14 @@ After Claude builds it:
 
 ## UI v2, milestone 3 (Drums and Rolls editor)
 
-- [ ] Reload the device, click **Edit**: a 280 px editor with tabs Chance, Rolls, Rules, Drums.
-- [ ] **Drums:** colour chips match the pattern view; notes show "36 C1"-style; clicking another
+- [x] Reload the device, click **Edit**: a 280 px editor with tabs Chance, Rolls, Rules, Drums.
+- [x] **Drums:** colour chips match the pattern view; notes show "36 C1"-style; clicking another
       **Start** radio moves the start drum; **Rest** toggles (clicking the active one clears it);
       changing **Drums** adds/removes rows at once; **Reset** works; the version shows bottom right.
-- [ ] **Rolls:** one coloured slider per drum, none for Rest; Hits, Where, Volume on the right.
-- [ ] **Chance** and **Rules** still show the older controls (replaced in milestones 4 and 5).
+- [x] **Rolls:** one coloured slider per drum, none for Rest; Hits, Where, Volume on the right.
+- [x] **Chance** and **Rules** still show the older controls (replaced in milestones 4 and 5).
 - [x] Owner checked 2026-12-01: looks good, but labels overlapped (Seed, Steps/Rate, drum rows).
-- [ ] After the fix: Seed label reads in full, Steps/Rate labels aren't cut, Rate shows "1/16",
+- [x] After the fix: Seed label reads in full, Steps/Rate labels aren't cut, Rate shows "1/16",
       drum names and notes aren't clipped.
 
 ## UI v2, milestone 2 (pattern view)
