@@ -42,13 +42,13 @@ After Claude builds it:
 
 ## UI v2, milestone 4 (chance bars)
 
-- [ ] Reload the device, **Edit** > **Chance**: one coloured bar per drum, initials on wide
+- [x] Reload the device, **Edit** > **Chance**: one coloured bar per drum, initials on wide
       segments, the footer reads "After Kick: K 5 S 20 ...".
-- [ ] Click a row: its name turns bold white and the footer shows that row.
-- [ ] **Size**: drag a segment left/right, it shrinks/grows and the row rebalances; release, and
+- [x] Click a row: its name turns bold white and the footer shows that row.
+- [x] **Size**: drag a segment left/right, it shrinks/grows and the row rebalances; release, and
       Apply lights up (or the pattern changes with Auto on).
-- [ ] **Edge**: drag inside a segment, only it and its right neighbour change.
-- [ ] **Even out** still works.
+- [x] **Edge**: drag inside a segment, only it and its right neighbour change.
+- [x] **Even out** still works.
 
 ## UI v2, milestone 3 (Drums and Rolls editor)
 
