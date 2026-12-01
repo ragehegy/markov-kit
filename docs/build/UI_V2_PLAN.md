@@ -57,7 +57,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 | # | Milestone | Contents | Size |
 |---|---|---|---|
 | 1 ✅ done (owner checked) | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
-| 2 | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
+| 2 ✅ built, awaiting visual check | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
 | 3 | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
 | 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
 | 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
@@ -77,6 +77,17 @@ behaviour with the most risk, and the device works fully in Play mode without it
   shows the playing seed; locking keeps it. The status line is hidden.
 - Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
   switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
+
+## Milestone 2 notes (built 2026-12-01)
+
+- `device/src/ui/pattern_view.js` ([jsui], ES5) draws the grid; markov.js sends it a model
+  (`model <json>`) on every refresh, and the clock's step number goes straight into it.
+- Rows per non-rest drum in the design's hues, 1-based step numbers (every 4, every 8 above 16),
+  playhead column and its number in accent, white ring on a hit under the playhead, roll notch,
+  32-step pages with a "33–64" label, 50 % while edits wait.
+- `npm run preview:views -- <out.html>` renders the drawn views from the real engine (no Max);
+  previews matched the design's screenshot before the Live check.
+- Text lanes and the step box are out of view. Clicking steps to edit rules comes with milestone 5.
 
 ## Owner's decisions (2026-12-01)
 

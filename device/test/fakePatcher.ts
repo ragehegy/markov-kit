@@ -76,6 +76,7 @@ export function deviceObjects(): FakeObj[] {
     obj('live.tab', 'page_tab', 'Page', [393, 18, 42, 132]),
     obj('live.text', 'live.text[0]', 'Regenerate'),
     obj('live.numbox', 'live.numbox[2]', 'Seed'),
+    obj('jsui', 'pattern_view'),
   );
   return list;
 }

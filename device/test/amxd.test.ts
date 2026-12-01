@@ -30,3 +30,19 @@ describe('amxd read/write', () => {
     expect(readPatcher(parseAmxd(serializeAmxd(withPatcher(model, patcher))))).toEqual(patcher);
   });
 });
+
+describe('adding embedded files', () => {
+  it('adds a new text file with a padded name and reads it back', async () => {
+    const { withTextFile } = await import('../../scripts/amxd.mjs');
+    const model = parseAmxd(DEVICE);
+    const js = Buffer.from('// a jsui script\n');
+    const out = parseAmxd(serializeAmxd(withTextFile(model, 'pattern_view.js', js)));
+    const file = out.files.find((f: { name: string }) => f.name === 'pattern_view.js');
+    expect(file.type).toBe('TEXT');
+    expect(file.data.equals(js)).toBe(true);
+    expect(readPatcher(out)).toEqual(readPatcher(model));
+    // adding it again replaces instead of duplicating
+    const twice = parseAmxd(serializeAmxd(withTextFile(out, 'pattern_view.js', Buffer.from('// v2\n'))));
+    expect(twice.files.filter((f: { name: string }) => f.name === 'pattern_view.js')).toHaveLength(1);
+  });
+});

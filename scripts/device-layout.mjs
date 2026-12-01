@@ -10,6 +10,7 @@ import {
   DEVICE_WIDTH,
   HIDE_DIAL_NAME,
   HIDE_FROM_VIEW,
+  JSUI_VIEWS,
   LABELS,
   NAME_LABELS,
   NEW_TOGGLES,
@@ -20,7 +21,7 @@ import {
   familyRect,
 } from '../device/src/ui-layout.mjs';
 
-const GENERATED = [
+export const GENERATED = [
   /^ui_lbl_/,
   /^pg_(drums|rolls|rules)_lbl_/,
   /^col_name_\d+$/,
@@ -29,6 +30,7 @@ const GENERATED = [
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
   /^width_(defer|prepend)$/,
+  /^pattern_view$/,
 ];
 const PATCH_X = 2200; // where created objects sit in the (hidden) patching view
 
@@ -194,6 +196,24 @@ function convertBox(box, conv) {
   };
 }
 
+function jsuiBox(id, view, y) {
+  return {
+    box: {
+      id,
+      filename: view.file,
+      maxclass: 'jsui',
+      numinlets: 1,
+      numoutlets: 1,
+      outlettype: [''],
+      parameter_enable: 0,
+      patching_rect: [PATCH_X, y, view.rect[2], view.rect[3]],
+      presentation: 1,
+      presentation_rect: view.rect,
+      varname: view.varname,
+    },
+  };
+}
+
 function isWidthRoute(box) {
   return box.maxclass === 'newobj' && /^route step refresh seedui\b/.test(box.text || '');
 }
@@ -257,6 +277,7 @@ export function applyLayout(doc) {
   const widthDefer = newobj(newId(), 'width_defer', 'deferlow', (y += 30));
   const widthPrepend = newobj(newId(), 'width_prepend', 'prepend setwidth', (y += 30));
   const widthOutlet = WIDTH_ROUTE.selectors.indexOf('width');
+  const views = JSUI_VIEWS.map((view) => ({ view, box: jsuiBox(newId(), view, (y += 170)) }));
 
   const lines = [
     ...p.lines.filter((l) => !doomed.has(l.patchline.source[0]) && !doomed.has(l.patchline.destination[0])),
@@ -266,6 +287,7 @@ export function applyLayout(doc) {
     line(route.box.id, widthDefer.box.id, widthOutlet),
     line(widthDefer.box.id, widthPrepend.box.id),
     line(widthPrepend.box.id, thisDevice.box.id),
+    ...views.filter(({ view }) => view.playhead).map(({ box }) => line(route.box.id, box.box.id, 0)),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
@@ -278,9 +300,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box)],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length, missing } };
 }

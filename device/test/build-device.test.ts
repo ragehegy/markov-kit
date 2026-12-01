@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import * as buildModule from '../../scripts/build-device.mjs';
+import { GENERATED } from '../../scripts/device-layout.mjs';
 import { CONTROLS } from '../src/ui-text.mjs';
 
 const { buildDevice } = buildModule;
@@ -78,14 +79,26 @@ describe('build-device', () => {
     expect(boxesOf(again).filter((b) => b.box.varname === 'page_tab')).toHaveLength(1);
   });
 
+  it('embeds the pattern view script and lists it as a dependency', () => {
+    const model = parseAmxd(bytes);
+    const view = model.files.find((f: { name: string }) => f.name === 'pattern_view.js');
+    expect(view.data.toString('utf8')).toBe(readFileSync(new URL('../src/ui/pattern_view.js', import.meta.url), 'utf8'));
+    const deps = readPatcher(model).patcher.dependency_cache.map((d: { name: string }) => d.name);
+    expect(deps).toEqual(expect.arrayContaining(['markov.js', 'pattern_view.js']));
+    expect(deps.filter((n: string) => n === 'pattern_view.js')).toHaveLength(1);
+  });
+
   it('keeps every original patch cord', () => {
     const before = readPatcher(parseAmxd(DEVICE)).patcher;
     const after = readPatcher(parseAmxd(bytes)).patcher;
     const key = (l: any) => `${l.patchline.source.join(':')}>${l.patchline.destination.join(':')}`;
     const afterKeys = new Set(after.lines.map(key));
-    const ids = new Set(after.boxes.map((b: Box) => b.box.id));
+    // cords between objects the build doesn't regenerate (it re-creates its own with fresh ids)
+    const original = new Set(
+      before.boxes.filter((b: Box) => !GENERATED.some((re: RegExp) => re.test(b.box.varname || ''))).map((b: Box) => b.box.id),
+    );
     for (const l of before.lines) {
-      if (ids.has(l.patchline.source[0]) && ids.has(l.patchline.destination[0])) expect(afterKeys.has(key(l))).toBe(true);
+      if (original.has(l.patchline.source[0]) && original.has(l.patchline.destination[0])) expect(afterKeys.has(key(l))).toBe(true);
     }
   });
 });

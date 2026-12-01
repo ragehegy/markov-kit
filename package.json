@@ -14,7 +14,8 @@
     "test:sim": "vitest run simulator/src",
     "check:links": "node scripts/check-links.mjs",
     "build:device": "node scripts/build-device.mjs",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "preview:views": "node scripts/preview-views.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",

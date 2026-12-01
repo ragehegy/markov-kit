@@ -101,8 +101,17 @@ export function familyRect(varname) {
   return [PATTERN_X, 18 + i * 16, 200, 15];
 }
 
-/** Objects taken out of the device view (kept in the patch). The status line goes: Apply's look carries it. */
-export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/];
+/** Objects taken out of the device view (kept in the patch). The status line goes: Apply's look carries it;
+ * the text lanes and step box go: the drawn pattern view replaces them. */
+export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/];
+
+/**
+ * Drawn views: [jsui] objects whose script (device/src/ui/<file>) the build embeds in the device.
+ * `playhead`: the clock's step number (display route, outlet 0) goes straight into the view.
+ */
+export const JSUI_VIEWS = [
+  { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true },
+];
 
 /** Objects deleted from the patch: older layouts' labels, panels and headers. */
 export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
@@ -116,9 +125,6 @@ export const LABELS = [
   { id: 'seed', page: null, text: 'Seed', rect: [6, 41, 22, 16] },
   { id: 'steps', page: null, text: 'Steps', rect: [6, 103, 34, 11] },
   { id: 'rate', page: null, text: 'Rate', rect: [42, 103, 34, 11] },
-  // Pattern panel
-  { id: 'pattern', page: null, text: 'Pattern', rect: [PATTERN_X, 1, 80, 14], bold: true },
-  { id: 'step', page: null, text: 'step', rect: [PATTERN_X + 130, 1, 30, 14] },
   // Drums page
   { id: 'title', page: 'drums', text: 'Drums: chance of each next drum (row = now, column = next)', rect: [PAGE_X, 1, 380, 14], bold: true },
   { id: 'drum', page: 'drums', text: 'Drum', rect: [PAGE_X + 2, 16, 58, 14] },

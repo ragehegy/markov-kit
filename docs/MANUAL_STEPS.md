@@ -40,6 +40,15 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## UI v2, milestone 2 (pattern view)
+
+- [ ] Reload the device, press play, click **Pattern**.
+- [ ] A grid shows one coloured row per drum (no Rest row), step numbers from 1, the playing
+      step's column lit and its number orange; it moves with the music.
+- [ ] Turn the Snare roll up (Edit > Rolls): Snare hits get a dark notch on the right.
+- [ ] Change Steps: the grid dims until you click Apply. Set Steps to 64: it shows 32 at a time
+      and turns the page with the playhead.
+
 ## Phase 2 leftover: presets (later, when you say so)
 
 - [ ] On the device's title bar, click the **Save Preset** (floppy disk) button and save a

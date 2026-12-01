@@ -742,7 +742,8 @@ var homeRects = {}; // editor objects' laid-out positions, by Scripting Name
 
 function panelOf(obj, page) {
   var v = obj.varname || "";
-  if (/^lane_\d+$/.test(v) || v === "step_num" || v === "ui_lbl_pattern" || v === "ui_lbl_step") return "pattern";
+  if (/^lane_\d+$/.test(v) || v === "step_num" || v === "ui_lbl_pattern" || v === "ui_lbl_step" || v === "pattern_view")
+    return "pattern";
   if (page >= 0 || v === "page_tab") return "edit";
   return "";
 }
@@ -835,6 +836,28 @@ function setColor(obj, attr, rgba) {
   }
 }
 
+/**
+ * The Pattern panel's view model: one row per non-rest drum (colour = its order among them),
+ * one char per step ("x" hit, "r" hit with roll, "." none), and whether edits are waiting.
+ */
+function patternModel() {
+  var rows = [];
+  for (var s = 0; s < dev.states.length; s++) {
+    if (dev.states[s].isRest) continue;
+    var cells = "";
+    for (var i = 0; i < dev.sequence.length; i++) {
+      cells += dev.sequence[i] === s ? (dev.rolls[i] && dev.rolls[i].length ? "r" : "x") : ".";
+    }
+    rows.push({ name: dev.states[s].name, color: rows.length, cells: cells });
+  }
+  return { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
+}
+
+function sendPatternView() {
+  var view = self.patcher ? self.patcher.getnamed("pattern_view") : null;
+  if (view) view.message("model", JSON.stringify(patternModel()));
+}
+
 function applyStates() {
   var apply = findLive("Regenerate");
   if (apply) {
@@ -882,6 +905,7 @@ function refreshUI() {
   }
   applyVisibility();
   applyStates();
+  sendPatternView();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -1006,6 +1030,7 @@ function autoregen(v) {
   setDev({ autoRegen: toInt(v, 0) !== 0 });
   if (dev.autoRegen && dev.dirty && dev.ready) regenerate(); // turning Auto on applies waiting edits
   applyStates();
+  sendPatternView();
 }
 
 function velocity(v) {
@@ -1311,6 +1336,7 @@ if (typeof module !== "undefined" && module.exports) {
     VERSION: VERSION,
     LIVE_DEFAULTS: LIVE_DEFAULTS,
     pageOf: pageOf,
+    patternModel: patternModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf
   };

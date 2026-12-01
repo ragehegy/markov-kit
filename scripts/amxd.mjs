@@ -127,3 +127,23 @@ export function withFile(model, name, data) {
   if (!found) throw new Error(`amxd: no embedded file named ${name}`);
   return { ...model, files };
 }
+
+function paddedName(name) {
+  const bytes = Buffer.from(`${name}\0`, 'latin1');
+  const padded = Buffer.alloc(Math.ceil(bytes.length / 4) * 4);
+  bytes.copy(padded);
+  return padded;
+}
+
+/**
+ * Returns a new model with a text file embedded (added at the end, or replaced if a file of
+ * that name exists). Directory fields copy an existing TEXT entry (markov.js).
+ */
+export function withTextFile(model, name, data) {
+  if (model.files.some((f) => f.name === name)) return withFile(model, name, data);
+  const template = model.files.find((f) => f.type === 'TEXT');
+  if (!template) throw new Error('amxd: no TEXT file to copy directory fields from');
+  const fields = template.fields.map((f) => (f.tag === 'fnam' ? { tag: 'fnam', data: paddedName(name) } : f));
+  return { ...model, files: [...model.files, { name, type: 'TEXT', data, fields }] };
+}
+

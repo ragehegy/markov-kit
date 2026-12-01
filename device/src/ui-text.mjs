@@ -39,6 +39,7 @@ for (let i = 1; i <= 8; i += 1) {
 
 /** Other UI objects, keyed by Scripting Name. A trailing * matches a numbered family (cell_0_0 ...). */
 export const OBJECTS = {
+  pattern_view: { title: 'Pattern', text: 'The pattern: one row per drum, one cell per step. Coloured = the drum plays; a notch = it rolls; the bright column is the step playing now. Dimmed while edits wait for Apply. Long patterns show 32 steps at a time.' },
   status: { title: 'Status', text: 'Device version, whether the pattern is up to date, and the seed that made it.' },
   step_num: { title: 'Step', text: 'The step playing now (counts from 0).' },
   start_name: { title: 'Start State', text: 'Name of the state the pattern starts on.' },

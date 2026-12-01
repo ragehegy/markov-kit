@@ -109,4 +109,28 @@ describe('Apply and Seed states', () => {
     expect(api.getDev().seed).toBe(777);
     expect(api.getDev().activeSeed).toBe(777);
   });
+
+  it('sends the pattern view its model: non-rest drums in colour order, hits and rolls, dirty flag', () => {
+    const { g, find } = setup();
+    g.rollchance(1, 1);
+    g.regenerate();
+    const view = find('pattern_view');
+    const m = JSON.parse(String(view.attrs.model?.[0]));
+    expect(m.steps).toBe(16);
+    expect(m.dirty).toBe(false);
+    expect(m.rows.map((r: { name: string }) => r.name)).toEqual(['Kick', 'Snare', 'Hats', 'Perc']);
+    expect(m.rows.map((r: { color: number }) => r.color)).toEqual([0, 1, 2, 3]);
+    expect(m.rows[0].cells).toMatch(/^x[.xr]{15}$/);
+    expect(m.rows[1].cells).toContain('r'); // snare rolls always
+    expect(m.rows[1].cells).not.toContain('x');
+    g.steps(12);
+    expect(JSON.parse(String(view.attrs.model?.[0])).dirty).toBe(true);
+  });
+
+  it('the pattern view belongs to the Pattern panel', () => {
+    const { g, find } = setup();
+    expect(find('pattern_view').hidden).toBe(true);
+    g.pattern(1);
+    expect(find('pattern_view').hidden).toBe(false);
+  });
 });

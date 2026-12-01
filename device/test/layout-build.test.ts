@@ -110,6 +110,17 @@ describe('device layout', () => {
     expect(pre.text).toBe('prepend setwidth');
   });
 
+  it('adds the drawn pattern view in the Pattern panel, fed the playhead by the display route', () => {
+    const view = byVar('pattern_view')!;
+    expect(view.maxclass).toBe('jsui');
+    expect(view.filename).toBe('pattern_view.js');
+    expect(view.presentation_rect).toEqual([183, 6, 200, 157]);
+    const route = boxes.find((b) => (b.box.text || '').startsWith('route step'))!.box;
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source.join(':')}>${l.patchline.destination[0]}`);
+    expect(links).toContain(`${route.id}:0>${view.id}`);
+    expect(byVar('lane_0')!.presentation).toBe(0);
+  });
+
   it('gives every box a unique id and every cord valid ends', () => {
     const ids = boxes.map((b) => b.box.id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -25,6 +25,7 @@ Max for Live) on macOS.
 | `npm run sim` | Opens the web simulator |
 | `npm run build:device -- --install` | Rebuilds `device/Markov Kit.amxd` from source and installs it in Live |
 | `npm run check:links` | Checks every relative link in the docs |
+| `npm run preview:views -- out.html` | Renders the device's drawn views (jsui) from the real engine, no Max needed |
 
 ## Before you open a pull request
 
