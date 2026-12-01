@@ -138,7 +138,7 @@ note lengths in automated tests. You:
 - [x] Approve creating the `v0.1.0` tag and GitHub Release (public). Published 2026-12-01:
       https://github.com/ragehegy/markov-kit/releases/tag/v0.1.0 (`Markov-Kit-v0.1.0.zip`).
 - [x] Approve the GitHub repo description and topics. Approved and set by Claude (2026-12-01).
-- [ ] Social preview image: Claude makes it (`docs/assets/social-preview.png`, 1280 x 640) and
+- [x] Social preview image (uploaded by the owner, 2026-12-01): Claude makes it (`docs/assets/social-preview.png`, 1280 x 640) and
       prompts you; then upload it in **Settings > General > Social preview** (no API for it).
 - [x] **Make the repository public** (done by the owner, 2026-12-01) (Settings > General > Danger Zone > Change visibility).
       It's private, so the README, docs, release download and issue links all fail for
