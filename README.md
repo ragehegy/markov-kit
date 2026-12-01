@@ -1,5 +1,7 @@
 # Markov Kit
 
+[![CI](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml)
+
 **A free Max for Live device that writes drum patterns with a Markov chain.**
 Put it in front of a Drum Rack, press play, and it plays a groove that follows your
 rules: which drum tends to follow which, how busy it is, where the accents land. Same seed,

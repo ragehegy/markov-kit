@@ -36,6 +36,14 @@ Max for Live) on macOS.
 - [ ] User-facing changes are in the docs ([docs/user/](../user/)) and help text
       ([device/src/ui-text.mjs](../../device/src/ui-text.mjs)).
 
+## CI
+
+Every push to `main` and every pull request runs [.github/workflows/ci.yml](../../.github/workflows/ci.yml)
+on GitHub: install, tests, simulator build, doc links, coverage (80% minimum on statements,
+branches, functions and lines) and a check that `device/Markov Kit.amxd` matches its source
+(if it fails, run `npm run build:device` and commit the device). Ableton Live can't run on
+CI, so checks inside Live stay manual (see [RELEASING.md](RELEASING.md)).
+
 ## Where things go
 
 | You're changing... | Edit |

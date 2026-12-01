@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests, build, docs, device
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests (device + simulator)
+        run: npm test
+
+      - name: Simulator type check and build
+        run: npm run build
+
+      - name: Doc links
+        run: npm run check:links
+
+      - name: Coverage (80% minimum)
+        run: npm run coverage
+
+      - name: Device is up to date with its source
+        run: |
+          npm run build:device
+          if ! git diff --quiet -- "device/Markov Kit.amxd"; then
+            echo "::error file=device/Markov Kit.amxd::The committed device doesn't match device/src. Run 'npm run build:device' and commit the .amxd."
+            exit 1
+          fi

@@ -70,7 +70,9 @@ note lengths in automated tests. You:
 ## Phase 6 (CI postponed)
 
 - [ ] Approve the issue templates (no clicks needed).
-- [ ] Later, when you want CI: approve the GitHub Actions workflow.
+- [x] CI approved and added (2026-12-01).
+- [ ] Optional: in GitHub, Settings > Branches > add a rule for `main` requiring the **CI**
+      check to pass before merging. Only matters once others send pull requests.
 
 ## Every time the device changes
 

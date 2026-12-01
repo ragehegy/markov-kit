@@ -2,12 +2,12 @@
 // or folder that exists. Exits 1 and lists the broken links if any are found.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.claude']);
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.claude', 'coverage']);
 const LINK = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
-function markdownFiles(dir) {
+export function markdownFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return SKIP_DIRS.has(name) ? [] : markdownFiles(path);
@@ -15,26 +15,37 @@ function markdownFiles(dir) {
   });
 }
 
-function isExternal(target) {
+export function isExternal(target) {
   return /^[a-z]+:/i.test(target) || target.startsWith('#');
 }
 
-function brokenLinks(file) {
-  const text = readFileSync(file, 'utf8');
+/** Broken relative link targets in one Markdown text, resolved against `baseDir`. */
+export function brokenTargets(text, baseDir) {
   const broken = [];
   for (const match of text.matchAll(LINK)) {
     const target = match[1];
     if (isExternal(target)) continue;
     const pathPart = decodeURIComponent(target.split('#')[0]);
     if (!pathPart) continue;
-    if (!existsSync(join(dirname(file), pathPart))) broken.push(target);
+    if (!existsSync(join(baseDir, pathPart))) broken.push(target);
   }
-  return broken.map((target) => `${relative(ROOT, file)} -> ${target}`);
+  return broken;
 }
 
-const problems = markdownFiles(ROOT).flatMap(brokenLinks);
-if (problems.length) {
-  console.error(`Broken links (${problems.length}):\n  ${problems.join('\n  ')}`);
-  process.exit(1);
+/** "file -> target" lines for every broken link under `root`. */
+export function checkLinks(root) {
+  return markdownFiles(root).flatMap((file) =>
+    brokenTargets(readFileSync(file, 'utf8'), dirname(file)).map((target) => `${relative(root, file)} -> ${target}`),
+  );
 }
-console.info('All relative links resolve.');
+
+function main() {
+  const problems = checkLinks(process.cwd());
+  if (problems.length) {
+    console.error(`Broken links (${problems.length}):\n  ${problems.join('\n  ')}`);
+    process.exit(1);
+  }
+  console.info('All relative links resolve.');
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

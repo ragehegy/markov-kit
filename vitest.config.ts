@@ -14,6 +14,8 @@ export default defineConfig({
       exclude: ['**/*.test.ts', 'simulator/src/ui/**', 'simulator/src/main.ts'],
       reporter: ['text-summary', 'text', 'html'],
       reportsDirectory: 'coverage',
+      // CI fails if coverage drops below the project's 80% minimum.
+      thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
   },
 });

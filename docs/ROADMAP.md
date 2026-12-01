@@ -220,7 +220,8 @@ Where each doc lives: see **Repository structure** below.
 
 ## Phase 6: Project hygiene (can run alongside)
 
-- [ ] GitHub Actions: run both test suites and the build on every push and PR.
+- [x] GitHub Actions ([ci.yml](../.github/workflows/ci.yml)): tests, simulator build, doc links,
+      coverage floor (80%) and "device matches source" on every push to `main` and every PR.
 - [x] Issue templates: bug report (Live version, OS, steps) and feature request.
 - [x] Coverage report: `npm run coverage` (85% statements, 81% branches; markov.js runs in a VM
       so it's covered by behavior tests, not measured).
