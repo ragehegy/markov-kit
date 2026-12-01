@@ -97,7 +97,7 @@ After Claude builds it:
       and turns the page with the playhead.
       Checked by the owner on 2026-12-01: looks good.
 
-## Phase 2 leftover: presets (later, when you say so)
+## Phase 2 leftover: presets (later, when you say so; not part of v0.1.0)
 
 - [ ] On the device's title bar, click the **Save Preset** (floppy disk) button and save a
       preset called `Template`. Tell Claude. Claude generates the real presets from it.
@@ -108,9 +108,9 @@ After Claude builds it:
 - [x] Claude took the screenshots and the GIF in the background (2026-12-01) on a demo track
       ("Markov Kit demo", 909 Core Kit): `docs/assets/quick-start-device.png`,
       `controls-overview.png`, `hero.gif` (16 real frames, one per step, 64 BPM).
-- [ ] Rules screenshot: the Rules tab doesn't take background clicks. Click **Rules** once on
-      the demo track's Markov Kit and tell Claude; Claude adds the rules and takes the shot.
-      Then delete the demo track.
+- [x] Rules screenshot: the owner clicked **Rules** (the tab doesn't take background clicks);
+      Claude added three rules and took `docs/assets/rules-page.png` (2026-12-01).
+- [ ] Delete the "Markov Kit demo" track from your Set (or keep it to play with).
 - [x] ~~Record a 20-second audio or screen+audio clip~~: skipped for v0.1.0, the owner does
       audio in a later phase (2026-12-01).
 - [ ] Approve the screenshots and the GIF.
@@ -129,7 +129,7 @@ note lengths in automated tests. You:
       the description? Owner: OK (2026-12-01).
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
       [Quick start](user/QUICK_START.md) alone. Note where they get stuck. In progress
-      (2026-12-01).
+      (2026-12-01); Claude prompts you with a step-by-step test guide when the rest is ready.
 
 ## Phase 5: publishing
 
@@ -138,13 +138,13 @@ note lengths in automated tests. You:
 - [x] Approve creating the `v0.1.0` tag and GitHub Release (public). Approved 2026-12-01; not
       created yet (see below).
 - [x] Approve the GitHub repo description and topics. Approved and set by Claude (2026-12-01).
-- [ ] Social preview image: upload it in **Settings > General > Social preview** once the
-      demo-media pass makes it (GitHub has no API for it).
+- [ ] Social preview image: Claude makes it (`docs/assets/social-preview.png`, 1280 x 640) and
+      prompts you; then upload it in **Settings > General > Social preview** (no API for it).
 - [x] **Make the repository public** (done by the owner, 2026-12-01) (Settings > General > Danger Zone > Change visibility).
       It's private, so the README, docs, release download and issue links all fail for
       anyone else, including the maxforlive.com listing.
 - [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
-      (2026-12-01). Claude updates its description and guide when asked.
+      (2026-12-01): https://maxforlive.com/library/device/17588/markov-kit Claude updates its description and guide when asked.
 - [ ] Point the listing's download/source links at the GitHub Release once it exists.
 
 ## Phase 6: project hygiene

@@ -40,6 +40,9 @@ pass; the owner approves each part before anything is published.
 
 ## 3. maxforlive.com listing (owner creates it with their account)
 
+**Live:** https://maxforlive.com/library/device/17588/markov-kit (created by the owner, 2026-12-01). The description and guide below get
+pasted in when the owner asks; the download link points at the GitHub Release once it exists.
+
 Fields as the site asks for them; paste and adjust.
 
 - **Device name:** Markov Kit

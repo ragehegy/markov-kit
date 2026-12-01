@@ -12,7 +12,7 @@ Get a groove out of Markov Kit in about two minutes.
 ## 1. Install
 
 1. Download [Markov Kit.amxd](../../device/Markov%20Kit.amxd) (on GitHub, click the file, then
-   the download button).
+   the download button), or get it from [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
 2. Put it somewhere you'll find it again. The easiest place is Live's User Library:
    drag the file onto **Places > User Library** in Live's browser.
 

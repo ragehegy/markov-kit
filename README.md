@@ -27,7 +27,8 @@ Live 12 and Windows aren't tested yet.
 
 ## Get it
 
-1. Download **[Markov Kit.amxd](device/Markov%20Kit.amxd)**.
+1. Download **[Markov Kit.amxd](device/Markov%20Kit.amxd)**, or get it from
+   [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
 2. Drag it onto a MIDI track, in front of a Drum Rack.
 3. Press play.
 
