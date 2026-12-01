@@ -1,0 +1,1059 @@
+/*
+ * markov.js  --  Markov Drum Generator engine for a Max for Live MIDI Effect.
+ * Target: Ableton Live 11 Suite (bundled Max 8.x, classic [js] object).
+ *
+ * LANGUAGE NOTE: Max 8's [js] runs an old SpiderMonkey (ES5-era). This file
+ * therefore uses only ES5: `var`, `function`, no arrow functions, no
+ * template strings, no let/const, no Array.prototype.fill, no Object.assign.
+ * Math.imul is polyfilled. Do not "modernize" it unless you move to [v8]
+ * (Max 9 / Live 12 only).
+ *
+ * Ported 1:1 from the web prototype (src/engine/*.ts):
+ *   prng.ts     -> mulberry32
+ *   matrix.ts   -> normalizeRow, addState, removeState, applyStickiness,
+ *                  applyDensity, effectiveMatrix
+ *   sampler.ts  -> sampleIndex, generate (step 0 = start state)
+ * New layers (sit ON TOP of the engine, never mutate the base matrix):
+ *   - step-weight rules: bias the draw for step t, read-only on the matrix
+ *   - roll pass: grace notes computed from the finished sequence, read-only
+ *
+ * Layer order for one draw at step t from state i:
+ *   base[i] -> stickiness -> density   (effective matrix, computed once)
+ *           -> x rule multipliers(t)   (per-step copy, then renormalized)
+ *           -> CDF walk with one PRNG draw
+ *
+ * Inlets
+ *   0  all control messages (see "MESSAGE HANDLERS" below)
+ *   1  persistence restore: connect [pattr] left outlet here
+ * Outlets
+ *   0  main hits        list: pitch velocity duration_ms      -> [makenote]
+ *   1  grace (roll) hits list: pitch velocity duration_ms delay_ms -> [unpack]->[pipe]
+ *   2  display          "step <i>", "refresh", "seedui <n>"
+ *   3  clock control    "interval <nv>", "quantize <nv>"     -> [metro]
+ *   4  persistence      flat list                             -> [pattr]
+ */
+
+inlets = 2;
+outlets = 5;
+autowatch = 1; // reload when the file is saved (handy while developing)
+
+// Capture the js object once. Inside nested function calls `this` is not
+// guaranteed to be the jsthis in every Max version, so never rely on it there.
+var self = this;
+
+var OUT_NOTE = 0;
+var OUT_GRACE = 1;
+var OUT_DISPLAY = 2;
+var OUT_CLOCK = 3;
+var OUT_STORE = 4;
+
+// ---------------------------------------------------------------------------
+// CONSTANTS
+// ---------------------------------------------------------------------------
+
+var LIMITS = {
+  minStates: 2,
+  maxStates: 16, // engine limit (same as web prototype)
+  uiStates: 8, // UI slots built in the patch; engine still supports 16
+  minSteps: 1,
+  maxSteps: 512,
+  maxSeed: 16777215, // 2^24-1: largest int a Live (float32) parameter holds exactly
+  maxRules: 32,
+  maxMultiplier: 16,
+  maxRollCount: 4
+};
+
+var MACRO_OCTAVES = 3; // macro at +-1 scales a weight by 2^+-3 = 8x (prototype)
+var ROLL_SEED_SALT = 0x9e3779b9; // roll layer gets its own PRNG stream
+var SERIAL_VERSION = 1;
+var DEFAULT_TEMPO = 120;
+var DIVISIONS = { 4: "4n", 8: "8n", 16: "16n", 32: "32n" };
+
+var DEFAULT_NAMES = ["Kick", "Snare", "Hats", "Perc", "Rest", "Tom", "Ride", "Clap"];
+// GM / Drum Rack default pads. -1 = no note (rest).
+var DEFAULT_NOTES = [36, 38, 42, 37, -1, 45, 51, 39];
+var DEFAULT_NOTE_FALLBACK = 36;
+
+var DEFAULT_MATRIX = [
+  [0.05, 0.2, 0.25, 0.2, 0.3],
+  [0.25, 0.05, 0.3, 0.15, 0.25],
+  [0.1, 0.15, 0.35, 0.15, 0.25],
+  [0.2, 0.2, 0.2, 0.2, 0.2],
+  [0.3, 0.25, 0.15, 0.15, 0.15]
+];
+
+// ---------------------------------------------------------------------------
+// SMALL PURE HELPERS (no mutation of inputs anywhere in this section)
+// ---------------------------------------------------------------------------
+
+/** Shallow copy of `obj` with `changes` applied. Replaces Object.assign. */
+function withChanges(obj, changes) {
+  var out = {};
+  var k;
+  for (k in obj) if (obj.hasOwnProperty(k)) out[k] = obj[k];
+  for (k in changes) if (changes.hasOwnProperty(k)) out[k] = changes[k];
+  return out;
+}
+
+function filled(n, v) {
+  var a = [];
+  for (var i = 0; i < n; i++) a.push(v);
+  return a;
+}
+
+/** Copy of `arr` with index i replaced by v. */
+function replaceAt(arr, i, v) {
+  var out = arr.slice();
+  out[i] = v;
+  return out;
+}
+
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function toNum(v, fallback) {
+  var n = typeof v === "number" ? v : parseFloat(v);
+  return isFinite(n) ? n : fallback;
+}
+
+function toInt(v, fallback) {
+  return Math.round(toNum(v, fallback));
+}
+
+/** State names key the rules, so keep them one Max atom: no spaces/commas. */
+function sanitizeName(raw) {
+  var s = String(raw === undefined ? "" : raw).replace(/[\s,;]+/g, "_");
+  return s.length ? s : "State";
+}
+
+// ---------------------------------------------------------------------------
+// PRNG: mulberry32, exact port of src/engine/prng.ts
+// ---------------------------------------------------------------------------
+
+/** MDN polyfill. Max 8's engine predates Math.imul. */
+function imulPolyfill(a, b) {
+  var ah = (a >>> 16) & 0xffff;
+  var al = a & 0xffff;
+  var bh = (b >>> 16) & 0xffff;
+  var bl = b & 0xffff;
+  return (al * bl + (((ah * bl + al * bh) << 16) >>> 0)) | 0;
+}
+var imul = typeof Math.imul === "function" ? Math.imul : imulPolyfill;
+
+/** Returns a function yielding floats in [0, 1). Seed coerced to uint32. */
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = imul(t ^ (t >>> 15), t | 1);
+    t ^= t + imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// MATRIX: port of src/engine/matrix.ts (every function returns new arrays)
+// ---------------------------------------------------------------------------
+
+function rowSum(row) {
+  var s = 0;
+  for (var j = 0; j < row.length; j++) s += row[j];
+  return s;
+}
+
+/** Scale row to sum 1. Sum <= 0 or non-finite gives uniform (prototype rule). */
+function normalizeRow(row) {
+  var sum = rowSum(row);
+  var out = [];
+  var j;
+  if (!(sum > 0) || !isFinite(sum)) {
+    for (j = 0; j < row.length; j++) out.push(1 / row.length);
+    return out;
+  }
+  for (j = 0; j < row.length; j++) out.push(row[j] / sum);
+  return out;
+}
+
+function normalizeMatrix(m) {
+  return m.map(normalizeRow);
+}
+
+/** Append a state: new row uniform 1/N; new column 1/N in old rows, renormalized. */
+function addStateToMatrix(m) {
+  var n = m.length + 1;
+  var u = 1 / n;
+  var rows = m.map(function (row) {
+    return normalizeRow(normalizeRow(row).concat([u]));
+  });
+  return rows.concat([filled(n, u)]);
+}
+
+/** Drop row k and column k, renormalize rows. */
+function removeStateFromMatrix(m, k) {
+  return m
+    .filter(function (_, i) {
+      return i !== k;
+    })
+    .map(function (row) {
+      return normalizeRow(
+        row.filter(function (_, j) {
+          return j !== k;
+        })
+      );
+    });
+}
+
+/** Multiply one column entry per row by `factor`, renormalize. */
+function scaleColumn(m, colOf, factor) {
+  return m.map(function (row, i) {
+    var target = colOf(i);
+    var scaled = normalizeRow(row).map(function (v, j) {
+      return j === target ? v * factor : v;
+    });
+    return normalizeRow(scaled);
+  });
+}
+
+/** Stickiness s in [-1, 1]: self weight * 2^(3s), others keep their ratios. */
+function applyStickiness(m, s) {
+  return scaleColumn(
+    m,
+    function (i) {
+      return i;
+    },
+    Math.pow(2, s * MACRO_OCTAVES)
+  );
+}
+
+/** Density d in [-1, 1]: rest column * 2^(-3d). No rest state: identity. */
+function applyDensity(m, d, restIndex) {
+  if (restIndex < 0 || restIndex >= m.length) return normalizeMatrix(m);
+  return scaleColumn(
+    m,
+    function () {
+      return restIndex;
+    },
+    Math.pow(2, -d * MACRO_OCTAVES)
+  );
+}
+
+/** base -> stickiness -> density. The base matrix is never modified. */
+function effectiveMatrix(base, density, stickiness, restIndex) {
+  return applyDensity(applyStickiness(base, stickiness), density, restIndex);
+}
+
+// ---------------------------------------------------------------------------
+// SAMPLER: port of src/engine/sampler.ts
+// ---------------------------------------------------------------------------
+
+/**
+ * CDF walk: draw r in [0,1), walk the row's cumulative sum until it exceeds r.
+ * Row is normalized on read. Float round-off falls back to last non-zero entry.
+ */
+function sampleIndex(row, r) {
+  var p = normalizeRow(row);
+  var acc = 0;
+  var lastNonZero = 0;
+  for (var j = 0; j < p.length; j++) {
+    if (p[j] <= 0) continue;
+    lastNonZero = j;
+    acc += p[j];
+    if (r < acc) return j;
+  }
+  return lastNonZero;
+}
+
+// ---------------------------------------------------------------------------
+// LAYER 2: STEP-WEIGHT RULES (bias the draw, never the stored matrix)
+// Rule: { state: "Snare", type: "mod", n: 3, k: 0, multiplier: 2 }
+//       { state: "Snare", type: "list", steps: [3, 7, 19], multiplier: 2 }
+// "step" = 0-based index of the step being drawn. Step 0 is the start state
+// (never drawn), so rules can only affect steps >= 1.
+// FUTURE EXTENSION (out of scope): continuous accent-curve editor.
+// ---------------------------------------------------------------------------
+
+var RULE_MOD_RE = /^(\S+)\s+step\s*%\s*(\d+)\s*==?\s*(\d+)\s*(?:x|\*|:|->)?\s*(\d*\.?\d+)\s*$/i;
+var RULE_LIST_RE = /^(\S+)\s+step\s+in\s*\[?\s*([\d\s]+?)\s*\]?\s*(?:x|\*|:|->)?\s*(\d*\.?\d+)\s*$/i;
+
+/**
+ * Parse "Snare step % 3 == 0 x2" or "Snare step in [3, 7, 19] x2".
+ * Returns { ok: true, rule } or { ok: false, error }.
+ */
+function parseRuleText(text) {
+  var s = String(text).replace(/,/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+  var m = RULE_MOD_RE.exec(s);
+  if (m) {
+    var n = parseInt(m[2], 10);
+    var k = parseInt(m[3], 10);
+    if (n < 1) return { ok: false, error: "modulo N must be >= 1" };
+    if (k >= n) return { ok: false, error: "k must be < N in step % N == k" };
+    return validateRule({ state: sanitizeName(m[1]), type: "mod", n: n, k: k, multiplier: parseFloat(m[4]) });
+  }
+  m = RULE_LIST_RE.exec(s);
+  if (m) {
+    var steps = m[2]
+      .split(" ")
+      .filter(function (x) {
+        return x.length > 0;
+      })
+      .map(function (x) {
+        return parseInt(x, 10);
+      });
+    return validateRule({ state: sanitizeName(m[1]), type: "list", steps: steps, multiplier: parseFloat(m[3]) });
+  }
+  return {
+    ok: false,
+    error: 'cannot parse "' + s + '". Use: Snare step % 3 == 0 x2   or   Snare step in [3 7 19] x2'
+  };
+}
+
+function validateRule(rule) {
+  if (!isFinite(rule.multiplier) || rule.multiplier < 0 || rule.multiplier > LIMITS.maxMultiplier)
+    return { ok: false, error: "multiplier must be 0.." + LIMITS.maxMultiplier };
+  if (rule.type === "list" && rule.steps.length === 0) return { ok: false, error: "step list is empty" };
+  return { ok: true, rule: rule };
+}
+
+function ruleToText(rule) {
+  var cond = rule.type === "mod" ? "step % " + rule.n + " == " + rule.k : "step in [" + rule.steps.join(", ") + "]";
+  return rule.state + "  " + cond + "  x" + rule.multiplier;
+}
+
+function ruleMatchesStep(rule, t) {
+  if (rule.type === "mod") return t % rule.n === rule.k;
+  return rule.steps.indexOf(t) >= 0;
+}
+
+/** Map rules to state indices by (case-insensitive) name. Unknown names dropped. */
+function resolveRules(rules, states) {
+  var out = [];
+  for (var r = 0; r < rules.length; r++) {
+    for (var i = 0; i < states.length; i++) {
+      if (states[i].name.toLowerCase() === rules[r].state.toLowerCase()) {
+        out.push({ index: i, rule: rules[r] });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Read-only on `row`. If no rule matches step t, returns `row` itself (so the
+ * no-rules path is bit-identical to the web prototype). Otherwise returns a
+ * NEW row with matching entries multiplied (several rules on one state
+ * multiply together), renormalized to sum 1.
+ */
+function applyStepRules(row, resolved, t) {
+  var adjusted = null;
+  for (var r = 0; r < resolved.length; r++) {
+    if (!ruleMatchesStep(resolved[r].rule, t)) continue;
+    if (adjusted === null) adjusted = row.slice();
+    adjusted[resolved[r].index] = adjusted[resolved[r].index] * resolved[r].rule.multiplier;
+  }
+  return adjusted === null ? row : normalizeRow(adjusted);
+}
+
+/**
+ * Generate `steps` state indices. Step 0 IS the start state; each later step
+ * is drawn from the previous step's (rule-adjusted) effective row. Exactly one
+ * PRNG draw per step, so rules change probabilities but never shift the
+ * random stream.
+ */
+function generateSequence(matrix, startIndex, steps, seed, resolvedRules) {
+  var rand = mulberry32(seed);
+  var out = [];
+  var cur = startIndex;
+  for (var t = 0; t < steps; t++) {
+    if (t > 0) cur = sampleIndex(applyStepRules(matrix[cur], resolvedRules, t), rand());
+    out.push(cur);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// LAYER 1: ROLL PASS (grace notes; reads the sequence, never writes it)
+// ---------------------------------------------------------------------------
+
+function rollSeedFor(seed) {
+  return ((seed >>> 0) ^ ROLL_SEED_SALT) >>> 0;
+}
+
+/**
+ * Returns a NEW array, one entry per step: [] or a list of grace events
+ * { delayFrac, velScale } (delayFrac = fraction of the step length).
+ * One draw per step from its own PRNG stream, always, so changing one state's
+ * chance never reshuffles the others. Rest steps never roll.
+ *
+ * Grace k of `count` sits at offset + (1 - offset) * (k - 1) / count, i.e.
+ * count=1 -> exactly at `offset`, more hits spread from offset to step end.
+ */
+function computeRolls(sequence, states, chances, roll, seed) {
+  var rand = mulberry32(rollSeedFor(seed));
+  var out = [];
+  for (var i = 0; i < sequence.length; i++) {
+    var s = sequence[i];
+    var r = rand();
+    var chance = chances[s] === undefined ? 0 : chances[s];
+    var events = [];
+    if (!states[s].isRest && r < chance) {
+      for (var k = 1; k <= roll.count; k++) {
+        events.push({
+          delayFrac: roll.offset + ((1 - roll.offset) * (k - 1)) / roll.count,
+          velScale: roll.velScale
+        });
+      }
+    }
+    out.push(events);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// DEVICE STATE (single object, replaced, never edited in place)
+// ---------------------------------------------------------------------------
+
+function defaultStates(n) {
+  var out = [];
+  for (var i = 0; i < n; i++) out.push(defaultStateAt(i));
+  return out;
+}
+
+function defaultStateAt(i) {
+  var name = i < DEFAULT_NAMES.length ? DEFAULT_NAMES[i] : "State" + (i + 1);
+  var note = i < DEFAULT_NOTES.length ? DEFAULT_NOTES[i] : DEFAULT_NOTE_FALLBACK + i;
+  return { name: name, note: note, isRest: name === "Rest" };
+}
+
+var dev = {
+  // structure: persisted in the [pattr] blob
+  states: defaultStates(5),
+  matrix: DEFAULT_MATRIX.map(function (r) {
+    return r.slice();
+  }),
+  rules: [],
+  ruleSel: 0, // index selected in rules_menu (owned here, not by [umenu]/[i])
+  // scalars: persisted by their live.* objects
+  steps: 16,
+  seed: 1234,
+  seeded: true,
+  startIndex: 0,
+  density: 0,
+  stickiness: 0,
+  velocity: 100,
+  gate: 0.5,
+  division: 16,
+  autoRegen: false,
+  rollChance: filled(LIMITS.maxStates, 0),
+  roll: { count: 1, offset: 0.5, velScale: 0.55 },
+  // derived
+  sequence: [],
+  rolls: [],
+  activeSeed: 1234, // seed that produced `sequence` (differs from `seed` when unseeded)
+  dirty: false,
+  // playback
+  tempo: DEFAULT_TEMPO,
+  lastAbsStep: -1,
+  tickCount: -1,
+  playedSinceRegen: false,
+  ready: false
+};
+
+function setDev(changes) {
+  dev = withChanges(dev, changes);
+}
+
+function restIndexOf(states) {
+  for (var i = 0; i < states.length; i++) if (states[i].isRest) return i;
+  return -1;
+}
+
+/** Full regeneration from current params. `seedOverride` used by unseeded mode. */
+function regenerateWith(seed) {
+  var eff = effectiveMatrix(dev.matrix, dev.density, dev.stickiness, restIndexOf(dev.states));
+  var start = clamp(dev.startIndex, 0, dev.states.length - 1);
+  var seq = generateSequence(eff, start, dev.steps, seed, resolveRules(dev.rules, dev.states));
+  setDev({
+    sequence: seq,
+    rolls: computeRolls(seq, dev.states, dev.rollChance, dev.roll, seed),
+    activeSeed: seed,
+    dirty: false,
+    playedSinceRegen: false
+  });
+}
+
+function randomSeed() {
+  return Math.floor(Math.random() * (LIMITS.maxSeed + 1)); // live randomness only picks seeds
+}
+
+/** Roll params changed: recompute ONLY the roll layer. Sequence untouched. */
+function recomputeRolls() {
+  setDev({ rolls: computeRolls(dev.sequence, dev.states, dev.rollChance, dev.roll, dev.activeSeed) });
+}
+
+/** Params that affect the sequence changed: regenerate or flag as dirty. */
+function paramsChanged() {
+  if (!dev.ready) return;
+  if (dev.autoRegen) regenerateWith(dev.seeded ? dev.seed : randomSeed());
+  else setDev({ dirty: true });
+  refreshUI();
+}
+
+function structureChanged() {
+  store();
+  paramsChanged();
+}
+
+// ---------------------------------------------------------------------------
+// PERSISTENCE: flat list for [pattr] (Live saves it with the set)
+// [version, N, (name, note, isRest) x N, matrix N*N row-major,
+//  R, per rule: name, type(0=mod,1=list), multiplier, mod: n k | list: count idx...]
+// ---------------------------------------------------------------------------
+
+var lastStored = "";
+
+function serialize() {
+  var out = [SERIAL_VERSION, dev.states.length];
+  var i;
+  for (i = 0; i < dev.states.length; i++) out.push(dev.states[i].name, dev.states[i].note, dev.states[i].isRest ? 1 : 0);
+  for (i = 0; i < dev.matrix.length; i++) out = out.concat(dev.matrix[i]);
+  out.push(dev.rules.length);
+  for (i = 0; i < dev.rules.length; i++) {
+    var r = dev.rules[i];
+    if (r.type === "mod") out.push(r.state, 0, r.multiplier, r.n, r.k);
+    else out = out.concat([r.state, 1, r.multiplier, r.steps.length], r.steps);
+  }
+  return out;
+}
+
+/** Parse untrusted list. Returns { ok, states, matrix, rules } or { ok:false, error }. */
+function deserialize(list) {
+  var p = 0;
+  function next() {
+    if (p >= list.length) throw new Error("data truncated at item " + p);
+    return list[p++];
+  }
+  try {
+    if (toInt(next(), -1) !== SERIAL_VERSION) return { ok: false, error: "unknown data version" };
+    var n = toInt(next(), 0);
+    if (n < LIMITS.minStates || n > LIMITS.maxStates) return { ok: false, error: "bad state count " + n };
+    var states = [];
+    var i, j;
+    for (i = 0; i < n; i++) {
+      states.push({ name: sanitizeName(next()), note: clamp(toInt(next(), -1), -1, 127), isRest: toInt(next(), 0) === 1 });
+    }
+    var matrix = [];
+    for (i = 0; i < n; i++) {
+      var row = [];
+      for (j = 0; j < n; j++) row.push(Math.max(0, toNum(next(), 0)));
+      matrix.push(row);
+    }
+    var count = clamp(toInt(next(), 0), 0, LIMITS.maxRules);
+    var rules = [];
+    for (i = 0; i < count; i++) {
+      var name = sanitizeName(next());
+      var type = toInt(next(), 0);
+      var mult = toNum(next(), 1);
+      var res;
+      if (type === 0) {
+        res = validateRule({ state: name, type: "mod", n: Math.max(1, toInt(next(), 1)), k: Math.max(0, toInt(next(), 0)), multiplier: mult });
+      } else {
+        var len = clamp(toInt(next(), 0), 0, LIMITS.maxSteps);
+        var steps = [];
+        for (j = 0; j < len; j++) steps.push(toInt(next(), 0));
+        res = validateRule({ state: name, type: "list", steps: steps, multiplier: mult });
+      }
+      if (res.ok) rules.push(res.rule);
+    }
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+function enforceOneRest(states) {
+  var seen = false;
+  return states.map(function (s) {
+    if (!s.isRest) return s;
+    if (seen) return withChanges(s, { isRest: false });
+    seen = true;
+    return s;
+  });
+}
+
+function store() {
+  var data = serialize();
+  lastStored = data.join(" ");
+  outlet(OUT_STORE, data);
+}
+
+// ---------------------------------------------------------------------------
+// PLAYBACK (runs in Max's scheduler thread: see .immediate below)
+// ---------------------------------------------------------------------------
+
+function stepMs() {
+  return (60000 / dev.tempo) * (4 / dev.division);
+}
+
+/** Play pattern step for absolute step counter `abs`. */
+function playAbsStep(abs) {
+  if (abs === dev.lastAbsStep) return; // duplicate tick (rounding / double bang)
+  setDev({ lastAbsStep: abs });
+  if (dev.sequence.length === 0) return;
+  var idx = abs % dev.sequence.length;
+  if (idx === 0 && !dev.seeded && dev.playedSinceRegen) {
+    regenerateWith(randomSeed()); // unseeded: fresh pattern every cycle
+    outlet(OUT_DISPLAY, "refresh"); // UI update deferred to low priority
+  }
+  setDev({ playedSinceRegen: true });
+  outlet(OUT_DISPLAY, "step", idx);
+  emitStep(idx);
+}
+
+function emitStep(idx) {
+  var st = dev.states[dev.sequence[idx]];
+  if (!st || st.isRest || st.note < 0) return;
+  var len = stepMs();
+  var dur = Math.max(1, Math.round(len * dev.gate));
+  outlet(OUT_NOTE, [st.note, dev.velocity, dur]);
+  var graces = dev.rolls[idx] || [];
+  for (var g = 0; g < graces.length; g++) {
+    var delay = Math.round(len * graces[g].delayFrac);
+    var gvel = clamp(Math.round(dev.velocity * graces[g].velScale), 1, 127);
+    var gdur = Math.max(1, Math.min(dur, Math.round(len - delay)));
+    outlet(OUT_GRACE, [st.note, gvel, gdur, delay]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// UI SYNC (low priority only: patcher scripting is unsafe in the scheduler)
+// UI objects are found by scripting name (Inspector > Scripting Name).
+// ---------------------------------------------------------------------------
+
+var warnedMissing = {};
+
+function ui(name) {
+  var obj = self.patcher ? self.patcher.getnamed(name) : null;
+  if (!obj && !warnedMissing[name]) {
+    warnedMissing[name] = true;
+    post("markov.js: no UI object named '" + name + "' (ok if you skipped that UI)\n");
+  }
+  return obj;
+}
+
+function uiSet(name) {
+  var obj = ui(name);
+  if (!obj) return;
+  var args = arrayfromargs(arguments).slice(1);
+  obj.message.apply(obj, ["set"].concat(args));
+}
+
+function laneText(stateIndex) {
+  var shown = Math.min(dev.sequence.length, 64);
+  var s = "";
+  for (var i = 0; i < shown; i++) s += dev.sequence[i] === stateIndex ? (dev.rolls[i].length ? "r" : "x") : ".";
+  return dev.sequence.length > shown ? s + "..." : s;
+}
+
+function refreshUI() {
+  var n = dev.states.length;
+  var r, c;
+  for (r = 0; r < LIMITS.uiStates; r++) {
+    var active = r < n;
+    for (c = 0; c < LIMITS.uiStates; c++) {
+      var cell = ui("cell_" + r + "_" + c);
+      if (!cell) continue;
+      cell.hidden = !(active && c < n);
+      if (active && c < n) cell.message("set", dev.matrix[r][c]);
+    }
+    if (active) {
+      uiSet("name_" + r, dev.states[r].name);
+      uiSet("note_" + r, dev.states[r].note);
+      uiSet("rest_" + r, dev.states[r].isRest ? 1 : 0);
+      uiSet("sum_" + r, "sum " + rowSum(dev.matrix[r]).toFixed(3));
+      uiSet("lane_" + r, dev.states[r].isRest ? "(rest)" : laneText(r));
+    } else {
+      uiSet("name_" + r, "-");
+      uiSet("sum_" + r, "");
+      uiSet("lane_" + r, "");
+    }
+  }
+  var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
+  uiSet("start_name", start ? start.name : "?");
+  uiSet("status", (dev.dirty ? "changed: press Regenerate" : "ok") + "  seed " + dev.activeSeed);
+  var menu = ui("rules_menu");
+  if (menu) {
+    menu.message("clear");
+    for (var i = 0; i < dev.rules.length; i++) menu.message("append", ruleToText(dev.rules[i]));
+    // "clear" resets the menu display to item 0; put it back on the selected
+    // rule. "set" changes the display without output, so there is no loop.
+    if (dev.rules.length) menu.message("set", dev.ruleSel);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MESSAGE HANDLERS (Max calls the global function named like the message)
+// ---------------------------------------------------------------------------
+
+/** From [live.thisdevice]: device fully loaded, live.* values restored. */
+function loaded() {
+  setDev({ ready: true });
+  retimeClock();
+  regenerateWith(dev.seeded ? dev.seed : randomSeed());
+  refreshUI();
+}
+
+function refreshui() {
+  refreshUI();
+}
+
+function regenerate() {
+  regenerateWith(dev.seeded ? dev.seed : randomSeed());
+  refreshUI();
+}
+
+/** New random seed. Sent to the seed live.numbox, which sends `seed` back. */
+function dice() {
+  outlet(OUT_DISPLAY, "seedui", randomSeed());
+}
+
+function seed(v) {
+  setDev({ seed: clamp(toInt(v, dev.seed), 0, LIMITS.maxSeed) });
+  // matches prototype dice/seed behavior: a new seed always regenerates
+  if (dev.ready) regenerate();
+}
+
+function seeded(v) {
+  setDev({ seeded: toInt(v, 1) !== 0 });
+  paramsChanged();
+}
+
+function steps(v) {
+  setDev({ steps: clamp(toInt(v, dev.steps), LIMITS.minSteps, LIMITS.maxSteps) });
+  paramsChanged();
+}
+
+/** 1-based from the UI. */
+function start(v) {
+  setDev({ startIndex: clamp(toInt(v, 1) - 1, 0, LIMITS.maxStates - 1) });
+  paramsChanged();
+}
+
+function density(v) {
+  setDev({ density: clamp(toNum(v, 0), -1, 1) });
+  paramsChanged();
+}
+
+function stickiness(v) {
+  setDev({ stickiness: clamp(toNum(v, 0), -1, 1) });
+  paramsChanged();
+}
+
+function autoregen(v) {
+  setDev({ autoRegen: toInt(v, 0) !== 0 });
+}
+
+function velocity(v) {
+  setDev({ velocity: clamp(toInt(v, 100), 1, 127) });
+}
+
+function gate(v) {
+  setDev({ gate: clamp(toNum(v, 0.5), 0.01, 1) });
+}
+
+/** Step size as note division: 4, 8, 16 or 32. Also retimes the [metro]. */
+function rate(v) {
+  var d = toInt(v, 16);
+  if (!DIVISIONS[d]) {
+    post("markov.js: rate must be 4, 8, 16 or 32\n");
+    return;
+  }
+  setDev({ division: d, lastAbsStep: -1 });
+  retimeClock();
+}
+
+/** Keep [metro] interval and grid quantize equal to the step division. */
+function retimeClock() {
+  outlet(OUT_CLOCK, "interval", DIVISIONS[dev.division]);
+  outlet(OUT_CLOCK, "quantize", DIVISIONS[dev.division]);
+}
+
+/** [live.menu] index 0..3 -> 4/8/16/32. */
+function ratemenu(v) {
+  rate([4, 8, 16, 32][clamp(toInt(v, 2), 0, 3)]);
+}
+
+// ---- matrix -----------------------------------------------------------------
+
+function cell(r, c, v) {
+  r = toInt(r, -1);
+  c = toInt(c, -1);
+  var n = dev.matrix.length;
+  var val = toNum(v, NaN);
+  if (r < 0 || r >= n || c < 0 || c >= n || !(val >= 0)) return;
+  setDev({ matrix: replaceAt(dev.matrix, r, replaceAt(dev.matrix[r], c, val)) });
+  structureChanged();
+}
+
+function normalize() {
+  setDev({ matrix: normalizeMatrix(dev.matrix) });
+  structureChanged();
+}
+
+function normalizerow(r) {
+  r = toInt(r, -1);
+  if (r < 0 || r >= dev.matrix.length) return;
+  setDev({ matrix: replaceAt(dev.matrix, r, normalizeRow(dev.matrix[r])) });
+  structureChanged();
+}
+
+// ---- states -----------------------------------------------------------------
+
+function numstates(v) {
+  var target = clamp(toInt(v, dev.states.length), LIMITS.minStates, LIMITS.maxStates);
+  var states = dev.states;
+  var matrix = dev.matrix;
+  while (states.length < target) {
+    states = states.concat([uniqueDefaultState(states)]);
+    matrix = addStateToMatrix(matrix);
+  }
+  while (states.length > target) {
+    matrix = removeStateFromMatrix(matrix, states.length - 1);
+    states = states.slice(0, states.length - 1);
+  }
+  if (states === dev.states) return;
+  setDev({ states: enforceOneRest(states), matrix: matrix });
+  // old indices are invalid now: always regenerate (prototype behavior)
+  store();
+  if (dev.ready) regenerate();
+}
+
+function uniqueDefaultState(states) {
+  var s = defaultStateAt(states.length);
+  var taken = states.map(function (x) {
+    return x.name.toLowerCase();
+  });
+  var name = s.name;
+  var k = 2;
+  while (taken.indexOf(name.toLowerCase()) >= 0) name = s.name + k++;
+  var hasRest = restIndexOf(states) >= 0;
+  return { name: name, note: s.isRest && hasRest ? DEFAULT_NOTE_FALLBACK : s.note, isRest: s.isRest && !hasRest };
+}
+
+/** statename i <name>   (also accepts [textedit]'s "text <name>" form) */
+function statename(i) {
+  var args = arrayfromargs(arguments).slice(1);
+  if (args[0] === "text") args = args.slice(1);
+  i = toInt(i, -1);
+  if (i < 0 || i >= dev.states.length || args.length === 0) return;
+  var name = sanitizeName(args.join("_"));
+  for (var k = 0; k < dev.states.length; k++) {
+    if (k !== i && dev.states[k].name.toLowerCase() === name.toLowerCase()) {
+      post("markov.js: state name '" + name + "' already used\n");
+      refreshUI();
+      return;
+    }
+  }
+  setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { name: name })) });
+  store();
+  refreshUI();
+}
+
+function statenote(i, v) {
+  i = toInt(i, -1);
+  if (i < 0 || i >= dev.states.length) return;
+  var note = clamp(toInt(v, 36), -1, 127);
+  setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { note: note })) });
+  store(); // note mapping does not change the sequence
+}
+
+/** Only one rest state: setting one clears the others. */
+function staterest(i, v) {
+  i = toInt(i, -1);
+  if (i < 0 || i >= dev.states.length) return;
+  var on = toInt(v, 0) !== 0;
+  var states = dev.states.map(function (s, k) {
+    if (k === i) return withChanges(s, { isRest: on });
+    return on && s.isRest ? withChanges(s, { isRest: false }) : s;
+  });
+  setDev({ states: states });
+  structureChanged();
+}
+
+// ---- roll layer -------------------------------------------------------------
+
+/** rollchance <slot 0-based> <0..1> */
+function rollchance(i, v) {
+  i = toInt(i, -1);
+  if (i < 0 || i >= LIMITS.maxStates) return;
+  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0), 0, 1)) });
+  recomputeRolls();
+}
+
+function rollcount(v) {
+  setDev({ roll: withChanges(dev.roll, { count: clamp(toInt(v, 1), 1, LIMITS.maxRollCount) }) });
+  recomputeRolls();
+}
+
+/** 0..0.95 of the step length. */
+function rolloffset(v) {
+  setDev({ roll: withChanges(dev.roll, { offset: clamp(toNum(v, 0.5), 0, 0.95) }) });
+  recomputeRolls();
+}
+
+function rollvel(v) {
+  setDev({ roll: withChanges(dev.roll, { velScale: clamp(toNum(v, 0.55), 0.05, 1) }) });
+  recomputeRolls();
+}
+
+// ---- step-weight rules ------------------------------------------------------
+
+/** rule <free text>. Also bound to "text" so a [textedit] can connect directly. */
+function rule() {
+  var text = arrayfromargs(arguments).join(" ");
+  if (dev.rules.length >= LIMITS.maxRules) {
+    post("markov.js: max " + LIMITS.maxRules + " rules\n");
+    return;
+  }
+  var res = parseRuleText(text);
+  if (!res.ok) {
+    post("markov.js: rule rejected: " + res.error + "\n");
+    return;
+  }
+  var known = resolveRules([res.rule], dev.states).length > 0;
+  if (!known) post("markov.js: warning: no state named '" + res.rule.state + "', rule kept but inactive\n");
+  // Select the rule just added, so the menu shows it.
+  setDev({ rules: dev.rules.concat([res.rule]), ruleSel: dev.rules.length });
+  structureChanged();
+}
+
+function text() {
+  rule.apply(this, arrayfromargs(arguments));
+}
+
+/** Clamp a selection index into the rule list (0 when the list is empty). */
+function clampRuleSel(i, count) {
+  return count > 0 ? clamp(i, 0, count - 1) : 0;
+}
+
+/** selectrule <index 0-based>: from [umenu rules_menu] outlet 0. */
+function selectrule(i) {
+  setDev({ ruleSel: clampRuleSel(toInt(i, 0), dev.rules.length) });
+}
+
+/**
+ * removerule            removes the rule selected in the menu
+ * removerule <index>    removes that rule (0-based)
+ */
+function removerule() {
+  var i = arguments.length ? toInt(arguments[0], -1) : dev.ruleSel;
+  if (i < 0 || i >= dev.rules.length) return;
+  var rest = dev.rules.filter(function (_, k) {
+    return k !== i;
+  });
+  setDev({ rules: rest, ruleSel: clampRuleSel(i, rest.length) });
+  structureChanged();
+}
+
+function clearrules() {
+  setDev({ rules: [], ruleSel: 0 });
+  structureChanged();
+}
+
+// ---- clock ------------------------------------------------------------------
+
+/**
+ * pos bars beats units resolution tempo tsnum tsden   (from [transport])
+ * Pattern position is derived from song position, so it stays phase-locked
+ * to Live's bar grid even when you start playback mid-song.
+ */
+function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
+  var res = toNum(resolution, 480) || 480;
+  var num = toNum(tsnum, 4) || 4;
+  var den = toNum(tsden, 4) || 4;
+  var bpm = toNum(tempo, 0);
+  if (bpm > 0) setDev({ tempo: bpm });
+  var ticksPerBeat = (res * 4) / den;
+  var total = ((toNum(bars, 1) - 1) * num + (toNum(beats, 1) - 1)) * ticksPerBeat + toNum(units, 0);
+  var stepTicks = (res * 4) / dev.division;
+  playAbsStep(Math.max(0, Math.round(total / stepTicks)));
+}
+pos.immediate = 1;
+
+/** Fallback clock: plain bang per step from [metro] (counts from `reset`). */
+function bang() {
+  setDev({ tickCount: dev.tickCount + 1 });
+  playAbsStep(dev.tickCount);
+}
+bang.immediate = 1;
+
+function reset() {
+  setDev({ tickCount: -1, lastAbsStep: -1 });
+}
+reset.immediate = 1;
+
+function tempo(v) {
+  var bpm = toNum(v, 0);
+  if (bpm > 0) setDev({ tempo: bpm });
+}
+tempo.immediate = 1;
+
+// ---- persistence restore (inlet 1, from [pattr]) ----------------------------
+
+function list() {
+  var args = arrayfromargs(arguments);
+  if (inlet !== 1) {
+    post("markov.js: lists belong in the right inlet (pattr)\n");
+    return;
+  }
+  if (args.join(" ") === lastStored) return; // our own value echoed back
+  var res = deserialize(args);
+  if (!res.ok) {
+    post("markov.js: could not restore saved data: " + res.error + "\n");
+    return;
+  }
+  lastStored = args.join(" ");
+  setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0 });
+  if (dev.ready) regenerate();
+}
+
+// ---- debugging --------------------------------------------------------------
+
+function dump() {
+  post("---- markov.js ----\n");
+  post("states: " + dev.states.map(function (s) { return s.name + "(" + s.note + (s.isRest ? ",rest" : "") + ")"; }).join(" ") + "\n");
+  for (var r = 0; r < dev.matrix.length; r++) post("row " + r + ": " + dev.matrix[r].join(" ") + "  sum " + rowSum(dev.matrix[r]) + "\n");
+  post("seed " + dev.seed + " active " + dev.activeSeed + " seeded " + dev.seeded + " steps " + dev.steps + "\n");
+  post("density " + dev.density + " stickiness " + dev.stickiness + " rules " + dev.rules.map(ruleToText).join(" | ") + "\n");
+  post("sequence: " + dev.sequence.map(function (i) { return dev.states[i].name; }).join(" ") + "\n");
+}
+
+function anything() {
+  post("markov.js: unknown message '" + messagename + "'\n");
+}
+
+// ---------------------------------------------------------------------------
+// TEST HOOK: exposes pure functions when loaded by the Node test harness.
+// `module` does not exist inside Max, so this line is inert there.
+// ---------------------------------------------------------------------------
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    mulberry32: mulberry32,
+    imulPolyfill: imulPolyfill,
+    normalizeRow: normalizeRow,
+    addStateToMatrix: addStateToMatrix,
+    removeStateFromMatrix: removeStateFromMatrix,
+    effectiveMatrix: effectiveMatrix,
+    sampleIndex: sampleIndex,
+    parseRuleText: parseRuleText,
+    resolveRules: resolveRules,
+    applyStepRules: applyStepRules,
+    generateSequence: generateSequence,
+    computeRolls: computeRolls,
+    serialize: serialize,
+    deserialize: deserialize,
+    getDev: function () { return dev; }
+  };
+}

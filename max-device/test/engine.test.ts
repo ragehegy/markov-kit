@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import { mulberry32 } from '../../src/engine/prng';
+import { effectiveMatrix, addState, removeState } from '../../src/engine/matrix';
+import { generate } from '../../src/engine/sampler';
+import { DEFAULT_MATRIX } from '../../src/defaults';
+import { loadMaxJs } from './loadMaxJs';
+
+const SEEDS = [0, 1, 1234, 42, 0xdeadbeef, 16777215];
+
+describe('parity with web prototype', () => {
+  it.each([false, true])('mulberry32 identical (imul polyfill=%s)', (noImul) => {
+    const { api } = loadMaxJs({ noImul });
+    for (const seed of SEEDS) {
+      const a = mulberry32(seed);
+      const b = api.mulberry32(seed);
+      for (let i = 0; i < 1000; i++) expect(b()).toBe(a());
+    }
+  });
+
+  it('polyfill matches Math.imul', () => {
+    const { api } = loadMaxJs();
+    const r = mulberry32(7);
+    for (let i = 0; i < 5000; i++) {
+      const a = (r() * 2 ** 32) | 0;
+      const b = (r() * 2 ** 32) | 0;
+      expect(api.imulPolyfill(a, b)).toBe(Math.imul(a, b));
+    }
+  });
+
+  it('sequence identical with macros and no rules', () => {
+    const { api } = loadMaxJs({ noImul: true });
+    for (const seed of SEEDS)
+      for (const [d, s] of [[0, 0], [0.5, -0.3], [-1, 1]]) {
+        const ts = generate(effectiveMatrix(DEFAULT_MATRIX, { density: d, stickiness: s, restIndex: 4 }), 0, 256, seed);
+        const js = api.generateSequence(api.effectiveMatrix(DEFAULT_MATRIX, d, s, 4), 0, 256, seed, []);
+        expect(Array.from(js)).toEqual(ts);
+      }
+  });
+
+  it('add/remove state matches prototype', () => {
+    const { api } = loadMaxJs();
+    expect(api.addStateToMatrix(DEFAULT_MATRIX)).toEqual(addState(DEFAULT_MATRIX));
+    expect(api.removeStateFromMatrix(DEFAULT_MATRIX, 2)).toEqual(removeState(DEFAULT_MATRIX, 2));
+  });
+});
+
+describe('step-weight rules', () => {
+  const states = ['Kick', 'Snare', 'Hats', 'Perc', 'Rest'].map((name) => ({ name, isRest: name === 'Rest' }));
+
+  it('parses modulo and list forms', () => {
+    const { api } = loadMaxJs();
+    const a = api.parseRuleText('Snare step % 3 == 0 x2.0');
+    expect(a.ok).toBe(true);
+    expect(a.rule).toMatchObject({ state: 'Snare', type: 'mod', n: 3, k: 0, multiplier: 2 });
+    const b = api.parseRuleText('Snare step in [3, 7, 19] 2');
+    expect(b.rule).toMatchObject({ type: 'list', multiplier: 2 });
+    expect(Array.from(b.rule.steps)).toEqual([3, 7, 19]);
+    expect(api.parseRuleText('Snare step % 3 == 5 x2').ok).toBe(false);
+    expect(api.parseRuleText('garbage').ok).toBe(false);
+  });
+
+  it('adjusts only matching steps, renormalizes, never mutates the row', () => {
+    const { api } = loadMaxJs();
+    const row = [0.25, 0.25, 0.25, 0.25, 0];
+    const frozen = row.slice();
+    const rules = api.resolveRules([api.parseRuleText('Snare step % 2 == 0 x3').rule], states);
+    expect(api.applyStepRules(row, rules, 1)).toBe(row); // no match: same reference
+    const adj = api.applyStepRules(row, rules, 2);
+    expect(adj[1]).toBeCloseTo(0.5);
+    expect(adj.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(1);
+    expect(row).toEqual(frozen);
+  });
+
+  it('multiplier 0 forbids a state on matching steps; matrix untouched', () => {
+    const { api } = loadMaxJs();
+    const m = DEFAULT_MATRIX.map((r) => r.slice());
+    const frozen = JSON.stringify(m);
+    const rules = api.resolveRules([api.parseRuleText('Kick step % 4 == 0 x0').rule], states);
+    const seq = api.generateSequence(m, 0, 512, 99, rules);
+    for (let t = 4; t < 512; t += 4) expect(seq[t]).not.toBe(0);
+    expect(JSON.stringify(m)).toBe(frozen);
+  });
+
+  it('boost raises frequency on matching steps', () => {
+    const { api } = loadMaxJs();
+    const rules = api.resolveRules([api.parseRuleText('Snare step % 2 == 0 x8').rule], states);
+    const base = api.generateSequence(DEFAULT_MATRIX, 0, 512, 5, []);
+    const biased = api.generateSequence(DEFAULT_MATRIX, 0, 512, 5, rules);
+    const count = (s: number[]) => s.filter((v, t) => t % 2 === 0 && v === 1).length;
+    expect(count(biased)).toBeGreaterThan(count(base) * 2);
+  });
+});
+
+describe('roll layer', () => {
+  const states = [{ isRest: false }, { isRest: false }, { isRest: true }];
+
+  it('never changes the sequence and skips rests', () => {
+    const { api } = loadMaxJs();
+    const seq = [0, 1, 2, 0, 2, 1, 0, 0];
+    const frozen = seq.slice();
+    const rolls = api.computeRolls(seq, states, [1, 0, 1], { count: 2, offset: 0.5, velScale: 0.5 }, 1);
+    expect(seq).toEqual(frozen);
+    rolls.forEach((ev: unknown[], i: number) => {
+      if (seq[i] === 0) expect(ev.length).toBe(2);
+      else expect(ev.length).toBe(0);
+    });
+    expect(rolls[0][0].delayFrac).toBeCloseTo(0.5);
+    expect(rolls[0][1].delayFrac).toBeCloseTo(0.75);
+  });
+
+  it('deterministic for a seed; chance of one state does not reshuffle another', () => {
+    const { api } = loadMaxJs();
+    const seq = api.generateSequence(DEFAULT_MATRIX, 0, 128, 3, []);
+    const st = [0, 1, 2, 3, 4].map((i) => ({ isRest: i === 4 }));
+    const roll = { count: 1, offset: 0.5, velScale: 0.5 };
+    const a = api.computeRolls(seq, st, [0.5, 0, 0, 0, 0], roll, 3);
+    const b = api.computeRolls(seq, st, [0.5, 0.9, 0, 0, 0], roll, 3);
+    seq.forEach((s: number, i: number) => {
+      if (s === 0) expect(b[i].length).toBe(a[i].length);
+    });
+    expect(JSON.stringify(api.computeRolls(seq, st, [0.5, 0, 0, 0, 0], roll, 3))).toBe(JSON.stringify(a));
+  });
+});
+
+describe('device glue', () => {
+  it('serialize/deserialize round-trip, rejects junk', () => {
+    const { g, api } = loadMaxJs();
+    g.rule('Snare', 'step', 'in', '[3,', '7]', 'x2');
+    g.rule('Kick step % 4 == 0 x1.5');
+    const data = api.serialize();
+    const back = api.deserialize(data);
+    expect(back.ok).toBe(true);
+    expect(back.rules.length).toBe(2);
+    expect(back.matrix).toEqual(DEFAULT_MATRIX);
+    expect(api.deserialize([9, 1]).ok).toBe(false);
+    expect(api.deserialize([1, 5, 'Kick']).ok).toBe(false);
+  });
+
+  it('removerule with no index removes the rule selected in the menu', () => {
+    const { g, api } = loadMaxJs();
+    g.rule('Kick step % 4 == 0 x2');
+    g.rule('Snare step % 4 == 2 x3');
+    const texts = () => api.getDev().rules.map((r: { state: string }) => r.state);
+
+    g.selectrule(0);
+    g.removerule();
+    expect(texts()).toEqual(['Snare']);
+
+    g.rule('Hats step % 2 == 1 x2');
+    expect(api.getDev().ruleSel).toBe(1); // new rule is selected
+    g.selectrule(1);
+    g.removerule();
+    expect(texts()).toEqual(['Snare']);
+    expect(api.getDev().ruleSel).toBe(0); // clamped after removing the last item
+
+    g.selectrule(9); // out of range: clamped, never removes the wrong one
+    g.removerule();
+    expect(texts()).toEqual([]);
+    g.removerule(); // empty list: no-op
+    expect(texts()).toEqual([]);
+  });
+
+  it('removerule <index> still works', () => {
+    const { g, api } = loadMaxJs();
+    g.rule('Kick step % 4 == 0 x2');
+    g.rule('Snare step % 4 == 2 x3');
+    g.removerule(1);
+    expect(api.getDev().rules.map((r: { state: string }) => r.state)).toEqual(['Kick']);
+  });
+
+  it('pos clock plays notes, dedupes, phase-locks to song position', () => {
+    const { g, outlets } = loadMaxJs();
+    g.loaded();
+    outlets.length = 0;
+    // bar 2, beat 1, 0 ticks at 4/4, 16ths => abs step 16 => idx 0 of 16
+    g.pos(2, 1, 0, 480, 120, 4, 4);
+    g.pos(2, 1, 1, 480, 120, 4, 4); // jitter, same step: ignored
+    const steps = outlets.filter((o) => o.n === 2 && o.args[0] === 'step');
+    expect(steps).toEqual([{ n: 2, args: ['step', 0] }]);
+    const notes = outlets.filter((o) => o.n === 0);
+    expect(notes.length).toBeLessThanOrEqual(1);
+    if (notes.length) expect(notes[0].args).toEqual([36, 100, 63]); // start = Kick, 125ms * 0.5
+  });
+
+  it('numstates grows and shrinks keeping a stochastic matrix', () => {
+    const { g, api } = loadMaxJs();
+    g.loaded();
+    g.numstates(8);
+    expect(api.getDev().states.length).toBe(8);
+    expect(api.getDev().states.filter((s: { isRest: boolean }) => s.isRest).length).toBe(1);
+    g.numstates(3);
+    const d = api.getDev();
+    expect(d.matrix.length).toBe(3);
+    d.matrix.forEach((r: number[]) => expect(r.reduce((a, b) => a + b, 0)).toBeCloseTo(1));
+    expect(Math.max(...d.sequence)).toBeLessThan(3);
+  });
+
+  it('cell edit never alters generation layers input except the matrix itself', () => {
+    const { g, api } = loadMaxJs();
+    g.loaded();
+    const before = api.getDev().matrix;
+    g.cell(0, 0, 0.9);
+    expect(before[0][0]).toBe(0.05); // old matrix object untouched
+    expect(api.getDev().matrix[0][0]).toBe(0.9);
+    expect(api.getDev().dirty).toBe(true);
+  });
+});
+
+describe('builder script', () => {
+  it('is syntactically valid JS', async () => {
+    const { readFileSync } = await import('node:fs');
+    const vm = await import('node:vm');
+    const src = readFileSync(new URL('../markov_ui_builder.js', import.meta.url), 'utf8');
+    expect(() => new vm.Script(src)).not.toThrow();
+  });
+
+  it('rate retimes metro interval and quantize', () => {
+    const { g, outlets } = loadMaxJs();
+    g.rate(8);
+    expect(outlets.filter((o) => o.n === 3).map((o) => o.args)).toEqual([
+      ['interval', '8n'],
+      ['quantize', '8n'],
+    ]);
+  });
+});

@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #222; background: #f4f4f4; }
+#app { max-width: 1200px; margin: 0 auto; padding: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 18px; margin: 4px 0 10px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px; }
+h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: #777; margin-left: 6px; }
+.panel { background: #fff; border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; }
+.top { display: grid; grid-template-columns: 300px 1fr; gap: 10px; }
+.top .panel { margin-bottom: 0; }
+.top { margin-bottom: 10px; }
+button { font: inherit; padding: 3px 8px; cursor: pointer; }
+button.primary { font-weight: bold; }
+input[type=number] { width: 90px; font: inherit; }
+input.short { width: 60px; }
+.hint, .stale { color: #a60; }
+.hint { color: #777; margin: 4px 0 0; }
+
+.state-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.state-row .name { flex: 1; min-width: 0; font: inherit; }
+.state-row input[type=color] { width: 28px; height: 22px; padding: 0; border: 1px solid #ccc; }
+
+.graph-wrap { position: relative; }
+.graph { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+.graph-opts { display: flex; gap: 14px; }
+.edge { fill: none; opacity: .55; }
+.edge.zero { opacity: .08; }
+.node text { fill: #fff; font-size: 11px; font-weight: bold; paint-order: stroke; stroke: rgba(0,0,0,.45); stroke-width: 2px; pointer-events: none; }
+.edge-label { cursor: pointer; }
+.edge-label rect { fill: #fff; stroke: #bbb; }
+.edge-label text { font-size: 10px; fill: #222; }
+.edge-label:hover rect { stroke: #000; }
+.edge-editor { position: absolute; width: 64px; z-index: 2; }
+
+table.matrix { border-collapse: collapse; }
+table.matrix th, table.matrix td { padding: 2px 4px; text-align: center; vertical-align: top; }
+table.matrix tr th:first-child { text-align: left; padding-left: 6px; }
+table.matrix input { width: 64px; }
+.eff { font-size: 10px; color: #999; min-height: 12px; }
+td.sum { font-variant-numeric: tabular-nums; padding-top: 5px !important; }
+td.sum.bad { color: #c00; font-weight: bold; }
+.row-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.controls label { display: inline-flex; gap: 4px; align-items: center; }
+.macro input[type=range] { width: 120px; }
+.macro-val { width: 36px; font-variant-numeric: tabular-nums; }
+.stationary { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 10px; }
+.pi { padding-left: 4px; font-variant-numeric: tabular-nums; }
+
+.strip { display: grid; gap: 2px; user-select: none; touch-action: none; cursor: grab; }
+.cell { height: 26px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px;
+  font-weight: bold; border-left: 1px solid transparent; opacity: .35; text-shadow: 0 0 2px rgba(0,0,0,.6); }
+.cell.rest { background: #eee; color: #999; text-shadow: none; }
+.cell.beat { border-left: 3px solid #333; }
+.cell.in-slice { opacity: 1; outline: 2px solid #000; outline-offset: -2px; }
+.cell.slice-start { box-shadow: inset 3px 0 0 #000; }
+
+table.lanes { border-collapse: collapse; margin-top: 8px; }
+table.lanes th { text-align: left; padding: 2px 8px 2px 6px; font-weight: normal; }
+table.lanes td { width: 22px; height: 20px; border: 1px solid #ddd; text-align: center; color: #fff; font-size: 11px; }
+table.lanes td.beat { border-left: 2px solid #555; }
+pre.json { max-height: 260px; overflow: auto; background: #f8f8f8; padding: 8px; font-size: 11px; }
+details { margin-top: 8px; }
+textarea { width: 100%; font: 12px monospace; }
+.error { color: #c00; margin-top: 4px; }
+.status { color: #070; }
+.node { cursor: default; }
+.graph.focusing .edge:not(.hot) { opacity: .04; }
+.graph.focusing .edge-label:not(.hot) { display: none; }
+.graph.focusing .edge.hot { opacity: .9; }
