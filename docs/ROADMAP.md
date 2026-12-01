@@ -9,7 +9,101 @@ and step-weight rules all play, and they survive saving and reopening a Set. The
 prototype and the device produce the same pattern for the same seed (106 tests).
 Everything is pushed to `main`.
 
+## Decisions (2026-12-01)
+
+| Topic | Decision |
+|---|---|
+| Name | **Markov Kit** (device file `Markov Kit.amxd`, repo `markov-kit`) |
+| License | **MIT** |
+| Supported for v0.1.0 | **Live 11 Suite (or Standard + Max for Live), macOS only.** Live 12 and Windows come later. |
+| v0.1.0 scope | All phases 1 to 6, including polish and project hygiene |
+| Publishing | **GitHub Releases** for the PoC. **maxforlive.com** is the next target and a **blocker** for the public launch: prompt the owner to create the listing when Phase 5 is reached (it needs their account). |
+| Repo focus | The device and its docs come first; the web simulator is a secondary tool |
+| Demo media | Open: screenshots and a GIF can be made by Claude; audio or video needs the owner |
+
 Phases below are in order. Each phase ends with something shippable.
+
+---
+
+## Repository structure (recommended)
+
+The repo opens on the device: a musician who lands on GitHub sees the download and a
+"start here" link first. Code people find everything one level down.
+
+```
+markov-kit/
+├── README.md               landing page: what it is, GIF, Download, "start here" per audience
+├── LICENSE                 MIT
+├── CHANGELOG.md
+│
+├── device/                 THE PRODUCT: the Max for Live device
+│   ├── Markov Kit.amxd     latest frozen build (also attached to each GitHub Release)
+│   ├── presets/            .adv presets (Four on the floor, Broken beat, ...)
+│   ├── src/
+│   │   └── markov.js       engine + device glue (ES5, the file the [js] object loads)
+│   ├── tools/              one-shot patch scripts, not part of the device
+│   │   ├── markov_ui_builder.js
+│   │   └── markov_layout.js
+│   └── test/               Node tests: parity with the simulator engine, layout script
+│
+├── docs/
+│   ├── README.md           docs index: pick your path
+│   ├── user/               musicians, producers, power users
+│   │   ├── QUICK_START.md
+│   │   ├── CONTROLS.md
+│   │   ├── RECIPES.md
+│   │   ├── RULES.md
+│   │   ├── LIVE_WORKFLOWS.md
+│   │   └── FAQ.md
+│   ├── concepts/
+│   │   └── MARKOV_BASICS.md
+│   ├── build/              Max for Live developers (today's max-device/docs)
+│   │   ├── ARCHITECTURE.md
+│   │   ├── PATCH_GUIDE.md
+│   │   ├── UI_WALKTHROUGH.md        (was STEP6_UI_WALKTHROUGH.md)
+│   │   ├── LAYOUT.md                (was LAYOUT_BRIEF.md)
+│   │   └── PRESENTATION_CHECKLIST.md
+│   ├── dev/                code contributors
+│   │   ├── CONTRIBUTING.md
+│   │   ├── ENGINE.md
+│   │   ├── SIMULATOR.md             (was docs/simulator-design.md)
+│   │   └── RELEASING.md
+│   ├── ROADMAP.md
+│   └── assets/             screenshots, GIFs, diagrams used by the docs
+│
+├── simulator/              SECONDARY: the web prototype (design playground, engine reference)
+│   ├── index.html
+│   ├── src/                engine/, ui/, store.ts, main.ts (unchanged inside)
+│   └── vite.config.ts
+│
+├── package.json            dev tooling only: vitest, vite, typescript (scripts for both parts)
+├── tsconfig.json
+└── .github/
+    ├── workflows/test.yml  build + both test suites on push and PR
+    └── ISSUE_TEMPLATE/     bug report, feature request
+```
+
+Why this shape:
+
+* **`device/` is the first folder** and holds only what ships, plus its source and tests.
+  The helper scripts move to `tools/` so nobody mistakes them for part of the device.
+* **Docs are split by reader, not by component.** `user/` never mentions code; `build/` and
+  `dev/` never explain what a kick drum is.
+* **`simulator/` is clearly secondary** but still one command away (`npm run sim`). Its
+  engine stays the reference the device tests compare against.
+* **One `package.json` at the root** keeps a single `npm install` and `npm test` for
+  everything, so contributors don't juggle two projects.
+* **Committed `.amxd` plus Releases:** the file in `device/` is always the latest build;
+  Releases keep every version with its changelog.
+
+What the move touches (all mechanical, tests catch mistakes):
+
+- [ ] `git mv` folders; rename `Markov Drum.amxd` to `device/Markov Kit.amxd`.
+- [ ] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
+- [ ] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
+- [ ] Fix every relative link in the docs (a link checker script in CI keeps them fixed).
+- [ ] The device itself doesn't change: users keep `markov.js` next to the `.amxd`, and the
+      frozen build embeds it.
 
 ---
 
@@ -25,9 +119,11 @@ Phases below are in order. Each phase ends with something shippable.
         Seed 1234, Steps 16, no rules.
 - [ ] **Version the device.** Show `v0.1.0` in the device (status line or a small comment)
       and in the file name: `Markov Drum v0.1.0.amxd`.
-- [ ] **License.** Pick one (MIT is the simplest for code and the device) and add `LICENSE`.
-- [ ] **Name check.** Keep "Ableton" and "Max" out of the device name and logo; use them
-      only to say what it runs in ("a Max for Live device for Ableton Live").
+- [ ] **License:** add MIT `LICENSE`.
+- [ ] **Rename to Markov Kit** everywhere (device file, device title, docs). Keep "Ableton"
+      and "Max" out of the name; use them only to say what it runs in.
+- [ ] **Restructure the repo** (see "Repository structure" below) before writing new docs,
+      so links are written once.
 - [ ] **Release build process** written down in `docs/dev/RELEASING.md` (see Phase 3), so
       every release repeats the steps above.
 
@@ -56,47 +152,24 @@ One landing page routes each reader to the docs written for them.
 | Max for Live developers | Open the patch, change it, rebuild it | Patch architecture, building from source (existing guides) |
 | JS / TS developers | Work on the engine, add features, keep parity | Engine architecture, testing, contributing, releasing |
 
-### Target structure
-
-```
-README.md                      landing page: what it is, GIF, Download button, "start here" per audience
-docs/
-  README.md                    docs index by audience
-  user/
-    QUICK_START.md             install, first groove, 5 screenshots          (musicians)
-    CONTROLS.md                every control in plain words                  (musicians)
-    RECIPES.md                 settings for common grooves                   (musicians)
-    RULES.md                   rule syntax with examples                     (power users)
-    LIVE_WORKFLOWS.md          automation, Push/MIDI mapping, record to clip (power users)
-    FAQ.md                     troubleshooting, requirements                 (everyone)
-  concepts/
-    MARKOV_BASICS.md           states, matrix, seed, macros, explained with pictures
-  max/                         moved from max-device/docs/
-    ARCHITECTURE.md, PATCH_GUIDE.md, STEP6_UI_WALKTHROUGH.md,
-    LAYOUT_BRIEF.md, PRESENTATION_CHECKLIST.md
-  dev/
-    CONTRIBUTING.md            setup, tests, code style, PR process
-    ENGINE.md                  engine layers, parity rule, where code lives
-    RELEASING.md               the release checklist as a repeatable process
-  simulator-design.md          (existing, web prototype design)
-```
+Where each doc lives: see **Repository structure** below.
 
 ### Checklist
 
 - [ ] Root `README.md` rewritten as a landing page (device first, web simulator second).
 - [ ] `docs/README.md` index by audience.
-- [ ] `user/QUICK_START.md` with requirements stated up front: **Live 11 or 12 Suite, or
-      Standard with the Max for Live add-on.** Live Intro/Lite can't run it.
+- [ ] `user/QUICK_START.md` with requirements stated up front: **Live 11 Suite, or Live 11
+      Standard with the Max for Live add-on, on macOS.** Live Intro/Lite can't run it.
 - [ ] `user/CONTROLS.md`, `user/RECIPES.md`, `user/RULES.md`, `user/LIVE_WORKFLOWS.md`, `user/FAQ.md`.
 - [ ] `concepts/MARKOV_BASICS.md` (link the web simulator as a playground).
-- [ ] Move `max-device/docs/*` to `docs/max/` and fix links.
 - [ ] `dev/CONTRIBUTING.md`, `dev/ENGINE.md`, `dev/RELEASING.md`.
 - [ ] Screenshots and one short GIF of the device playing; a 20-second audio or video demo.
 
 ## Phase 4: Test before publishing
 
 - [ ] Fresh install on a clean User Library (no loose `.js` files next to it).
-- [ ] Live 11 **and** Live 12; macOS **and** Windows (ask a tester for Windows).
+- [ ] Live 11 on macOS (supported target). Live 12 and Windows are out of scope for v0.1.0;
+      the docs say so.
 - [ ] Two instances in one Set (no shared state between them).
 - [ ] Tempo changes, 3/4 and 7/8 time, starting playback mid-song.
 - [ ] Stop transport during a roll: no stuck notes.
@@ -110,7 +183,9 @@ docs/
 - [ ] `CHANGELOG.md`.
 - [ ] GitHub repo description, topics (`max-for-live`, `ableton-live`, `markov-chain`,
       `drum-machine`, `generative-music`), social preview image.
-- [ ] Optional: list it on maxforlive.com and link back to the repo.
+- [ ] **BLOCKER for public launch: maxforlive.com listing.** Owner action: create the
+      listing (account, description, screenshots, download link to the GitHub Release).
+      Claude prompts for this when Phase 5 starts and prepares the text and images.
 
 ## Phase 6: Project hygiene (can run alongside)
 
@@ -119,6 +194,8 @@ docs/
 - [ ] Coverage report for the engine and device tests.
 
 ## Later (after v0.1.0)
+
+- Live 12 and Windows support (test, then update requirements).
 
 - Import and export patterns between the web simulator and the device (same seed, same groove).
 - Accent curve as a new rule type.
