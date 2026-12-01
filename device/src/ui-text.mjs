@@ -26,6 +26,7 @@ export const CONTROLS = {
   'Clear Rules': { shortName: 'Clear Rules', title: 'Clear all rules', text: 'Delete all step-weight rules.' },
   Pattern: { shortName: 'Pattern', title: 'Pattern', text: 'Show or hide the pattern view next to the controls.' },
   Edit: { shortName: 'Edit', title: 'Edit', text: 'Show or hide the editor: drums, the chance table, rolls and rules.' },
+  'Chance Mode': { shortName: 'Mode', title: 'Size | Edge', text: 'Size: drag a segment, the row rebalances. Edge: drag the border between two neighbours; only those two change.' },
   Page: { shortName: 'Page', title: 'Editor page', text: 'Chance: the next-drum chances. Rolls: extra hits per drum. Rules: favour or block a drum on chosen steps. Drums: names, notes, rest and start drum.' },
 };
 
@@ -39,6 +40,7 @@ for (let i = 1; i <= 8; i += 1) {
 
 /** Other UI objects, keyed by Scripting Name. A trailing * matches a numbered family (cell_0_0 ...). */
 export const OBJECTS = {
+  chance_view: { title: 'Next drum', text: 'One bar per drum: how likely each drum is to play next. Drag a coloured segment to change it (Size or Edge mode). Click a row to read its numbers below.' },
   'start_*': { title: 'Start', text: 'The drum that plays on step 1. Pick one.' },
   'note_name_*': { title: 'Note name', text: 'The note as Live names it (36 = C1). "off" = this drum is silent.' },
   'row_name_*': { title: 'Drum now', text: 'Row = the drum playing now; the numbers are the chances of each next drum.' },

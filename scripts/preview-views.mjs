@@ -53,7 +53,7 @@ function svgGraphics() {
 function render(viewFile, model, head, w, h) {
   const view = load(`device/src/ui/${viewFile}`).module.exports;
   const g = svgGraphics();
-  if (viewFile === 'pattern_view.js') view.draw(g, model, head, w, h);
+  if (viewFile === 'pattern_view.js' || viewFile === 'chance_view.js') view.draw(g, model, head, w, h);
   else view.draw(g, model, w, h);
   return `<svg width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${g.parts.join('')}</svg>`;
 }
@@ -85,6 +85,18 @@ const CHIPS = [
   ['Drum chips, 8 drums', chipsModel((m) => m.numstates(8))],
 ];
 
+function chanceModel(setup) {
+  const m = load('device/src/markov.js');
+  m.loaded();
+  setup(m);
+  return m.module.exports.chanceModel();
+}
+
+const CHANCE = [
+  ['Chance bars, default (Kick selected)', chanceModel(() => {}), 0],
+  ['Chance bars, 8 drums, Hats selected', chanceModel((m) => m.numstates(8)), 2],
+];
+
 const out = process.argv[2];
 if (!out) {
   console.error('usage: node scripts/preview-views.mjs <out.html>');
@@ -92,7 +104,8 @@ if (!out) {
 }
 const html = `<!doctype html><meta charset="utf-8"><body style="background:#2f2f2f;color:#d2d2d2;font:13px Arial;padding:16px">
 ${CASES.map(([title, model, head]) => `<h3 style="font-weight:500">${title}</h3>${render('pattern_view.js', model, head, 200, 157)}`).join('\n')}
+${CHANCE.map(([title, model, sel]) => `<h3 style="font-weight:500">${title}</h3>${render('chance_view.js', model, sel, 268, 120)}`).join('\n')}
 ${CHIPS.map(([title, model]) => `<h3 style="font-weight:500">${title}</h3>${render('drum_chips.js', model, -1, 10, 96)}`).join('\n')}
 </body>`;
 writeFileSync(out, html);
-console.info(`preview: ${CASES.length + CHIPS.length} views -> ${out}`);
+console.info(`preview: ${CASES.length + CHIPS.length + CHANCE.length} views -> ${out}`);

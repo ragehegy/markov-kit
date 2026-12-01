@@ -59,7 +59,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 | 1 ✅ done (owner checked) | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
 | 2 ✅ done (owner checked) | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
 | 3 ✅ done (owner checked) | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
-| 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
+| 4 ✅ built, awaiting visual check | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
 | 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
 | 6 | **Clip output** | Spike first; then Play/Clip, write to the playing clip or create one, loop length, keep the user's own notes, Lock forced on in Clip mode | L, risk |
 | 7 | **Docs and media** | User docs, screenshots and GIF for the new UI; presets; release drafts updated | M |
@@ -77,6 +77,17 @@ behaviour with the most risk, and the device works fully in Play mode without it
   shows the playing seed; locking keeps it. The status line is hidden.
 - Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
   switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
+
+## Milestone 4 notes (built 2026-12-01)
+
+- `device/src/ui/chance_view.js` ([jsui]) draws one stacked bar per drum (incl. Rest), initials on
+  segments of 12 % or more, selected row bold white, footer "After Kick:  K 5  S 20 ...".
+- Drag: **Size** (segment weight changes by row sum / 160 per px, row rebalances) or **Edge**
+  (border between two neighbours; only they change; total kept). The view sends `setrow r w...`
+  to markov.js once, on mouse release; markov.js validates it (one weight per drum, >= 0, not all 0).
+- Header: "Next drum after…", **Size | Edge** (stored, not automatable) and **Even out**.
+- The 64 number boxes are out of view (still in the patch). Not done: the col-resize mouse
+  cursor in Edge mode (jsui can't set it in Max 8.1 the way the design shows).
 
 ## Milestone 3 notes (built 2026-12-01)
 

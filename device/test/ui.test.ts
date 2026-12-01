@@ -17,7 +17,7 @@ describe('page switching', () => {
   it('starts on the Chance page: the chance table shown, drums, rolls and rules hidden', () => {
     const { find, long } = setup();
     expect(find('cell_0_0').hidden).toBe(false);
-    expect(find('row_name_0').hidden).toBe(false);
+    expect(find('chance_view').hidden).toBe(false);
     expect(find('pg_chance_lbl_title').hidden).toBe(false);
     expect(long('States').hidden).toBe(true);
     expect(find('name_0').hidden).toBe(true);
@@ -47,8 +47,6 @@ describe('page switching', () => {
     expect(find('cell_4_4').hidden).toBe(false);
     expect(find('cell_0_5').hidden).toBe(true);
     expect(find('cell_5_0').hidden).toBe(true);
-    expect(find('col_name_5').hidden).toBe(true);
-    expect(find('row_name_5').hidden).toBe(true);
     g.page(3);
     expect(find('name_4').hidden).toBe(false);
     expect(find('name_5').hidden).toBe(true);
@@ -75,7 +73,6 @@ describe('name labels', () => {
     const { find } = setup();
     expect(find('lane_0').text).toMatch(/^Kick +[x.r]/);
     expect(find('lane_4').text).toBe('Rest  (rest)');
-    expect(find('col_name_1').text).toBe('Snare');
     expect(find('roll_name_2').text).toBe('Hats');
     expect(find('roll_name_6').text).toBe('');
   });

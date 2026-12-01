@@ -6,8 +6,8 @@
 // Pattern and Edit fold out (toggles at the bottom of Feel); markov.js hides them, sends
 // the device width, and slides the editor left when Pattern is closed.
 // Editor: tab bar (Chance | Rolls | Rules | Drums) over a 268 x 136 content area.
-// Milestone 3 builds Drums and Rolls as designed; Chance (milestone 4) and Rules (milestone 5)
-// show the earlier controls, resized to fit, until then.
+// Drums, Rolls and Chance are as designed; Rules (milestone 5) shows the earlier controls,
+// resized to fit, until then.
 
 /** Fold-out widths (core strip, Pattern panel, Editor). markov.js mirrors these. */
 export const PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
@@ -22,13 +22,6 @@ const PATTERN_X = 183;
 const EDIT_X = PANEL_WIDTHS.core + PANEL_WIDTHS.pattern; // 389, as laid out with Pattern open
 const X0 = EDIT_X + 7; // 396: editor content (1 px separator + 6 px padding)
 const TOP = 26; // content area starts under the tab bar
-
-// Chance page (placeholder grid until milestone 4)
-const CH_NAME_W = 38;
-const CH_CELL_X = X0 + 40;
-const CH_CELL_W = 28;
-const CH_ROW = 13;
-const CH_TOP = TOP + 14;
 
 // Rolls page
 const ROLL_PITCH = 22;
@@ -60,8 +53,8 @@ export const CONTROLS = {
   Velocity: [131, 72, 44, 48],
   Pattern: [86, 151, 43, 14],
   Edit: [132, 151, 43, 14],
-  // Chance page
-  Normalize: [X0 + 208, 148, 60, 14],
+  // Chance page header
+  Normalize: [X0 + 208, TOP, 60, 14],
   // Rolls page (right column)
   'Roll Count': [X0 + 212, TOP + 1, 30, 14],
   'Roll Offset': [X0 + 180, TOP + 22, 44, 48],
@@ -109,9 +102,7 @@ export const OBJECTS = {
 };
 
 export function familyRect(varname) {
-  let m = /^cell_(\d+)_(\d+)$/.exec(varname);
-  if (m) return [CH_CELL_X + Number(m[2]) * CH_CELL_W, CH_TOP + Number(m[1]) * CH_ROW, CH_CELL_W - 1, CH_ROW - 1];
-  m = /^(name|note|rest|lane)_(\d+)$/.exec(varname);
+  const m = /^(name|note|rest|lane)_(\d+)$/.exec(varname);
   if (!m) return null;
   const i = Number(m[2]);
   const y = DR_TOP + i * DR_ROW;
@@ -124,7 +115,7 @@ export function familyRect(varname) {
 /** Objects taken out of the device view (kept in the patch): the status line (Apply's look carries
  * it), the text lanes and step box (the pattern view replaces them), and the Start number box and
  * its name (the Start radios replace them; the parameter stays for automation). */
-export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/, /^start_name$/];
+export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/, /^start_name$/, /^cell_\d+_\d+$/];
 
 /** live.* controls taken out of view by Long Name (still parameters). */
 export const HIDE_CONTROLS = ['Start'];
@@ -142,6 +133,8 @@ export const DRUM_ROW = DR_ROW;
 export const JSUI_VIEWS = [
   { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true },
   { varname: 'drum_chips', file: 'drum_chips.js', rect: [X0, DR_TOP, 10, 8 * DR_ROW], playhead: false },
+  // Chance bars: its outlet (setrow ...) goes into markov.js.
+  { varname: 'chance_view', file: 'chance_view.js', rect: [X0, TOP + 16, 268, 120], playhead: false, toDevice: true },
 ];
 
 /** Start radios on the Drums page: a toggle per drum, wired `prepend startslot <i>` into markov.js. */
@@ -164,7 +157,7 @@ export const LABELS = [
   { id: 'steps', page: null, text: 'Steps', rect: [6, 99, 32, 14] },
   { id: 'rate', page: null, text: 'Rate', rect: [38, 99, 38, 14] },
   // Chance page
-  { id: 'title', page: 'chance', text: 'Row = drum now, column = next drum', rect: [X0, 148, 200, 14] },
+  { id: 'title', page: 'chance', text: 'Next drum after\u2026', rect: [X0, TOP + 1, 110, 12] },
   // Rolls page
   { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
   // Rules page
@@ -181,14 +174,22 @@ export const LABELS = [
 
 /** Labels markov.js fills in (chance headers, roll names, note names, version). */
 export const NAME_LABELS = [
-  ...Array.from({ length: 8 }, (_, c) => ({ varname: `col_name_${c}`, rect: [CH_CELL_X + c * CH_CELL_W, TOP, CH_CELL_W - 1, 12] })),
-  ...Array.from({ length: 8 }, (_, r) => ({ varname: `row_name_${r}`, rect: [X0, CH_TOP + r * CH_ROW, CH_NAME_W, 12] })),
   ...Array.from({ length: 8 }, (_, i) => ({ varname: `roll_name_${i}`, rect: [X0 + i * ROLL_PITCH, TOP + 100, ROLL_PITCH, 12] })),
   ...Array.from({ length: 8 }, (_, i) => ({ varname: `note_name_${i}`, rect: [DR_NOTE_NAME_X, DR_TOP + i * DR_ROW, 26, DR_ROW], size: 8 })),
   { varname: 'version_label', rect: [X0 + 228, 154, 40, 12], size: 8 },
 ];
 
 /** The Page tab (Chance / Rolls / Rules / Drums) and its cord into markov.js. */
+/** Chance page Size | Edge switch: stored, not automatable; its value goes straight to the view. */
+export const CHANCE_MODE_TAB = {
+  varname: 'chance_mode',
+  longName: 'Chance Mode',
+  items: ['Size', 'Edge'],
+  lines: 1,
+  rect: [X0 + 120, TOP, 80, 14],
+  target: 'chance_view',
+};
+
 export const PAGE_TAB = {
   varname: 'page_tab',
   prependVarname: 'page_prepend',

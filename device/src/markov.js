@@ -705,13 +705,13 @@ function laneText(stateIndex) {
 
 var PAGE_NAMES = ["chance", "rolls", "rules", "drums"];
 var PAGE_VARNAMES = [
-  /^(cell|col_name|row_name)_\d/,
+  /^(cell_\d+_\d+|chance_view|chance_mode)$/,
   /^roll_name_\d/,
   /^(rule_entry|rules_menu)$/,
   /^((name|note|note_name|rest|start)_\d+|drum_chips|version_label|start_name)$/
 ];
 var PAGE_LONGNAMES = [
-  ["Normalize"],
+  ["Normalize", "Chance Mode"],
   ["Roll 1", "Roll 2", "Roll 3", "Roll 4", "Roll 5", "Roll 6", "Roll 7", "Roll 8", "Roll Count", "Roll Offset", "Roll Velocity"],
   ["Remove Rule", "Clear Rules"],
   ["States", "Start", "Reset"]
@@ -732,7 +732,7 @@ function slotOf(obj, longName) {
   var v = obj.varname || "";
   var cell = /^cell_(\d+)_(\d+)$/.exec(v);
   if (cell) return Math.max(parseInt(cell[1], 10), parseInt(cell[2], 10));
-  var slot = /^(name|note|note_name|rest|start|col_name|row_name|roll_name)_(\d+)$/.exec(v);
+  var slot = /^(name|note|note_name|rest|start|roll_name)_(\d+)$/.exec(v);
   if (slot) return parseInt(slot[2], 10);
   var roll = /^Roll (\d)$/.exec(longName || "");
   return roll ? parseInt(roll[1], 10) - 1 : -1;
@@ -892,6 +892,21 @@ function patternModel() {
   return { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
 }
 
+/** The Chance page's model: every drum with its colour and its raw row of weights. */
+function chanceModel() {
+  var colors = drumColors();
+  var rows = [];
+  for (var i = 0; i < dev.states.length; i++) {
+    rows.push({ name: dev.states[i].name, color: colors[i], isRest: dev.states[i].isRest, weights: dev.matrix[i].slice() });
+  }
+  return { rows: rows };
+}
+
+function sendChanceView() {
+  var view = self.patcher ? self.patcher.getnamed("chance_view") : null;
+  if (view) view.message("model", JSON.stringify(chanceModel()));
+}
+
 function sendPatternView() {
   var view = self.patcher ? self.patcher.getnamed("pattern_view") : null;
   if (view) view.message("model", JSON.stringify(patternModel()));
@@ -942,8 +957,6 @@ function refreshUI() {
       uiSet("rest_" + r, dev.states[r].isRest ? 1 : 0);
       uiSet("sum_" + r, "sum " + rowSum(dev.matrix[r]).toFixed(3));
       uiSet("lane_" + r, laneText(r));
-      uiSet("col_name_" + r, dev.states[r].name.slice(0, 5));
-      uiSet("row_name_" + r, dev.states[r].name.slice(0, 6));
       uiSet("roll_name_" + r, dev.states[r].name.slice(0, 4));
       uiSet("note_name_" + r, noteName(dev.states[r].note));
       uiSet("start_" + r, r === dev.startIndex ? 1 : 0);
@@ -951,8 +964,6 @@ function refreshUI() {
       uiSet("name_" + r, "-");
       uiSet("sum_" + r, "");
       uiSet("lane_" + r, "");
-      uiSet("col_name_" + r, "");
-      uiSet("row_name_" + r, "");
       uiSet("roll_name_" + r, "");
       uiSet("note_name_" + r, "");
       uiSet("start_" + r, 0);
@@ -963,6 +974,7 @@ function refreshUI() {
   applyStates();
   applyDrumColors();
   sendPatternView();
+  sendChanceView();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -1137,6 +1149,29 @@ function cell(r, c, v) {
   var val = toNum(v, NaN);
   if (r < 0 || r >= n || c < 0 || c >= n || !(val >= 0)) return;
   setDev({ matrix: replaceAt(dev.matrix, r, replaceAt(dev.matrix[r], c, val)) });
+  structureChanged();
+}
+
+/**
+ * setrow <r> <w0> <w1> ...: a whole row from the Chance page (dragged bars). Stored as given;
+ * rows are scaled when the pattern is built. Ignored unless it has one weight per drum, all
+ * numbers >= 0, and not all zero.
+ */
+function setrow(r) {
+  var values = arrayfromargs(arguments).slice(1);
+  var row = toInt(r, -1);
+  var n = dev.states.length;
+  if (row < 0 || row >= n || values.length !== n) return;
+  var weights = [];
+  var total = 0;
+  for (var i = 0; i < n; i++) {
+    var w = typeof values[i] === "number" ? values[i] : parseFloat(values[i]);
+    if (!isFinite(w) || w < 0) return;
+    weights.push(w);
+    total += w;
+  }
+  if (total <= 0) return;
+  setDev({ matrix: replaceAt(dev.matrix, row, weights) });
   structureChanged();
 }
 
@@ -1406,6 +1441,7 @@ if (typeof module !== "undefined" && module.exports) {
     drumColors: drumColors,
     REST_COLOR: REST_COLOR,
     patternModel: patternModel,
+    chanceModel: chanceModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf
   };

@@ -79,3 +79,45 @@ describe('drum colours', () => {
     expect(long('Roll 2').attrs.slidercolor?.slice(0, 3)).toEqual(view.DRUM_COLORS[1]);
   });
 });
+
+describe('Chance page', () => {
+  it('sends the chance view each drum with its colour and raw row weights', () => {
+    const { find, api } = setup();
+    const m = JSON.parse(String(find('chance_view').attrs.model?.[0]));
+    expect(m.rows.map((r: { name: string }) => r.name)).toEqual(['Kick', 'Snare', 'Hats', 'Perc', 'Rest']);
+    expect(m.rows[0].weights).toEqual(api.getDev().matrix[0]);
+    expect(m.rows[4].isRest).toBe(true);
+    expect(m.rows[4].color).toEqual(api.REST_COLOR);
+  });
+
+  it('setrow stores an edited row as given (not normalised), leaves other rows, marks changes', () => {
+    const { g, api } = setup();
+    const before = api.getDev().matrix.map((r: number[]) => r.slice());
+    g.setrow(1, 0.5, 0, 0.5, 0, 1);
+    const m = api.getDev().matrix;
+    expect(m[1]).toEqual([0.5, 0, 0.5, 0, 1]);
+    expect(m[0]).toEqual(before[0]);
+    expect(api.getDev().dirty).toBe(true);
+  });
+
+  it('setrow ignores bad input: wrong row, wrong length, negative or non-numbers, all zero', () => {
+    const { g, api } = setup();
+    const before = JSON.stringify(api.getDev().matrix);
+    g.setrow(9, 1, 1, 1, 1, 1);
+    g.setrow(0, 1, 1);
+    g.setrow(0, 1, -1, 1, 1, 1);
+    g.setrow(0, 1, 'x', 1, 1, 1);
+    g.setrow(0, 0, 0, 0, 0, 0);
+    expect(JSON.stringify(api.getDev().matrix)).toBe(before);
+  });
+
+  it('the chance view and the Size | Edge tab belong to the Chance page', () => {
+    const { g, find } = setup();
+    expect(find('chance_view').hidden).toBe(false);
+    expect(find('chance_mode').hidden).toBe(false);
+    g.page(3);
+    expect(find('chance_view').hidden).toBe(true);
+    expect(find('chance_mode').hidden).toBe(true);
+  });
+});
+

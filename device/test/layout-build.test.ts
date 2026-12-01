@@ -51,7 +51,8 @@ describe('device layout', () => {
       const v = l.page ? `pg_${l.page}_lbl_${l.id}` : `ui_lbl_${l.id}`;
       expect(byVar(v)?.text).toBe(l.text);
     }
-    expect(byVar('col_name_7')).toBeDefined();
+    expect(byVar('note_name_7')).toBeDefined();
+    expect(byVar('col_name_0')).toBeUndefined(); // the chance view replaced the grid's labels
     expect(byVar('roll_name_0')).toBeDefined();
     expect(byLong('Roll 1')?.showname).toBe(0);
   });
@@ -156,6 +157,21 @@ describe('device layout', () => {
     expect(lastRow[1] + lastRow[3]).toBeLessThanOrEqual(r(byLong('States')!)[1]);
     expect(byVar('name_0')!.fontsize).toBe(8);
     expect(byVar('note_0')!.fontsize).toBe(8);
+  });
+
+  it('Chance page: drawn bars send rows into markov.js; Size | Edge tab feeds the view; grid out of view', () => {
+    const view = byVar('chance_view')!;
+    const tab = byVar('chance_mode')!;
+    const markov = byVar('markov')!;
+    expect(view.maxclass).toBe('jsui');
+    expect(view.filename).toBe('chance_view.js');
+    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Size', 'Edge']);
+    expect(tab.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    expect(links).toContain(`${view.id}>${markov.id}`);
+    expect(links).toContain(`${tab.id}>${view.id}`);
+    expect(doc.patcher.parameters[tab.id]).toEqual(['Chance Mode', 'Chance Mode', 0]);
+    expect(byVar('cell_3_3')!.presentation).toBe(0);
   });
 
   it('gives every box a unique id and every cord valid ends', () => {

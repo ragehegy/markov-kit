@@ -29,12 +29,14 @@ export function recorder() {
   return { g, ops };
 }
 
-export function loadJsui(file: string) {
+export function loadJsui(file: string, extra: Record<string, unknown> = {}) {
   const posts: string[] = [];
   const sandbox: Record<string, unknown> = {
     module: { exports: {} },
     post: (s: string) => posts.push(s),
     arrayfromargs: (a: ArrayLike<unknown>) => Array.prototype.slice.call(a),
+    outlet: () => {},
+    ...extra,
   };
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(new URL(`../src/ui/${file}`, import.meta.url), 'utf8'), sandbox, { filename: file });

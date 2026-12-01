@@ -5,6 +5,7 @@
 import {
   ACCENT,
   ACCENT_TEXT,
+  CHANCE_MODE_TAB,
   CONTROLS,
   CONVERT,
   DEVICE_WIDTH,
@@ -35,6 +36,7 @@ export const GENERATED = [
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
   /^drum_chips$/,
+  /^chance_(view|mode)$/,
   /^start_\d+(_prepend)?$/,
   /^(note_name|row_name)_\d+$/,
   /^version_label$/,
@@ -76,33 +78,38 @@ function comment(id, varname, text, rect, y, opts = {}) {
 }
 
 function pageTab(id, y) {
+  return liveTab(id, PAGE_TAB, y);
+}
+
+/** A stored-only live.tab (a view switch, not automatable). */
+function liveTab(id, spec, y) {
   return {
     box: {
       id,
       maxclass: 'live.tab',
-      num_lines_patching: PAGE_TAB.lines,
-      num_lines_presentation: PAGE_TAB.lines,
+      num_lines_patching: spec.lines,
+      num_lines_presentation: spec.lines,
       numinlets: 1,
       numoutlets: 3,
       outlettype: ['', '', 'float'],
       parameter_enable: 1,
       patching_rect: [PATCH_X, y, 50, 60],
       presentation: 1,
-      presentation_rect: PAGE_TAB.rect,
+      presentation_rect: spec.rect,
       saved_attribute_attributes: {
         valueof: {
-          parameter_enum: PAGE_TAB.items,
+          parameter_enum: spec.items,
           parameter_initial: [0],
           parameter_initial_enable: 1,
           parameter_invisible: 1,
-          parameter_longname: PAGE_TAB.longName,
-          parameter_mmax: PAGE_TAB.items.length - 1,
-          parameter_shortname: PAGE_TAB.longName,
+          parameter_longname: spec.longName,
+          parameter_mmax: spec.items.length - 1,
+          parameter_shortname: spec.longName,
           parameter_type: 2,
           parameter_unitstyle: 9,
         },
       },
-      varname: PAGE_TAB.varname,
+      varname: spec.varname,
     },
   };
 }
@@ -308,6 +315,8 @@ export function applyLayout(doc) {
   const widthPrepend = newobj(newId(), 'width_prepend', 'prepend setwidth', (y += 30));
   const widthOutlet = WIDTH_ROUTE.selectors.indexOf('width');
   const views = JSUI_VIEWS.map((view) => ({ view, box: jsuiBox(newId(), view, (y += 170)) }));
+  const modeTab = liveTab(newId(), CHANCE_MODE_TAB, (y += 70));
+  const modeTarget = views.find(({ view }) => view.varname === CHANCE_MODE_TAB.target);
   const radios = START_RADIOS.map((spec) => {
     const toggle = toggleBox(newId(), spec, (y += 30));
     const pre = newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30));
@@ -324,9 +333,12 @@ export function applyLayout(doc) {
     line(widthPrepend.box.id, thisDevice.box.id),
     ...views.filter(({ view }) => view.playhead).map(({ box }) => line(route.box.id, box.box.id, 0)),
     ...radios.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
+    ...views.filter(({ view }) => view.toDevice).map(({ box }) => line(box.box.id, markov.box.id)),
+    ...(modeTarget ? [line(modeTab.box.id, modeTarget.box.box.id)] : []),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
+  parameters[modeTab.box.id] = [CHANCE_MODE_TAB.longName, CHANCE_MODE_TAB.longName, 0];
   for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
 
   const missing = [
@@ -336,9 +348,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre])],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1, missing } };
 }
