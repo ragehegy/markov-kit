@@ -6,8 +6,7 @@
 // Pattern and Edit fold out (toggles at the bottom of Feel); markov.js hides them, sends
 // the device width, and slides the editor left when Pattern is closed.
 // Editor: tab bar (Chance | Rolls | Rules | Drums) over a 268 x 136 content area.
-// Drums, Rolls and Chance are as designed; Rules (milestone 5) shows the earlier controls,
-// resized to fit, until then.
+// Every page is as designed; the Rules page is one drawn view (rules_view.js).
 
 /** Fold-out widths (core strip, Pattern panel, Editor). markov.js mirrors these. */
 export const PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
@@ -59,9 +58,6 @@ export const CONTROLS = {
   'Roll Count': [X0 + 212, TOP + 1, 30, 14],
   'Roll Offset': [X0 + 180, TOP + 22, 44, 48],
   'Roll Velocity': [X0 + 224, TOP + 22, 44, 48],
-  // Rules page (placeholder until milestone 5)
-  'Remove Rule': [X0, 80, 60, 14],
-  'Clear Rules': [X0 + 66, 80, 60, 14],
   // Drums page footer
   States: [X0 + 34, 152, 28, 14],
   Reset: [X0 + 74, 152, 44, 14],
@@ -81,8 +77,6 @@ export const CONVERT = {
   Velocity: { maxclass: 'live.dial' },
   Normalize: { maxclass: 'live.text', mode: 0, text: 'Even out' },
   Reset: { maxclass: 'live.text', mode: 0, text: 'Reset' },
-  'Remove Rule': { maxclass: 'live.text', mode: 0, text: 'Remove' },
-  'Clear Rules': { maxclass: 'live.text', mode: 0, text: 'Clear' },
 };
 for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider' };
 
@@ -96,10 +90,7 @@ export const NEW_TOGGLES = [
 export const HIDE_DIAL_NAME = Array.from({ length: 8 }, (_, i) => `Roll ${i + 1}`);
 
 /** Other objects by Scripting Name. */
-export const OBJECTS = {
-  rule_entry: [X0, TOP + 2, 268, 26],
-  rules_menu: [X0, TOP + 32, 268, 16],
-};
+export const OBJECTS = {};
 
 export function familyRect(varname) {
   const m = /^(name|note|rest|lane)_(\d+)$/.exec(varname);
@@ -114,11 +105,21 @@ export function familyRect(varname) {
 
 /** Objects taken out of the device view (kept in the patch): the status line (Apply's look carries
  * it), the text lanes and step box (the pattern view replaces them), and the Start number box and
- * its name (the Start radios replace them; the parameter stays for automation). */
-export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/, /^start_name$/, /^cell_\d+_\d+$/];
+ * its name (the Start radios replace them; the parameter stays for automation), and the typed-rule
+ * entry and menu (the Rules view replaces them; markov.js still takes `rule <text>`). */
+export const HIDE_FROM_VIEW = [
+  /^sum_\d+$/,
+  /^status$/,
+  /^lane_\d+$/,
+  /^step_num$/,
+  /^start_name$/,
+  /^cell_\d+_\d+$/,
+  /^rule_entry$/,
+  /^rules_menu$/,
+];
 
 /** live.* controls taken out of view by Long Name (still parameters). */
-export const HIDE_CONTROLS = ['Start'];
+export const HIDE_CONTROLS = ['Start', 'Remove Rule', 'Clear Rules'];
 
 /** Font sizes set on existing objects (Drums page rows use 8 px to fit 14 px rows). */
 export const FONT_SIZES = [{ pattern: /^(name|note)_\d+$/, size: 8 }];
@@ -131,10 +132,13 @@ export const DRUM_ROW = DR_ROW;
  * `playhead`: the clock's step number (display route, outlet 0) goes straight into the view.
  */
 export const JSUI_VIEWS = [
-  { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true },
+  // Pattern grid: on the Rules page its clicks (patternclick ...) go into markov.js.
+  { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true, toDevice: true },
   { varname: 'drum_chips', file: 'drum_chips.js', rect: [X0, DR_TOP, 10, 8 * DR_ROW], playhead: false },
   // Chance bars: its outlet (setrow ...) goes into markov.js.
   { varname: 'chance_view', file: 'chance_view.js', rect: [X0, TOP + 16, 268, 120], playhead: false, toDevice: true },
+  // Rules page: rule list and editor; its outlet (ruleadd, ruleedit ...) goes into markov.js.
+  { varname: 'rules_view', file: 'rules_view.js', rect: [X0, TOP, 268, 136], playhead: false, toDevice: true },
 ];
 
 /** Start radios on the Drums page: a toggle per drum, wired `prepend startslot <i>` into markov.js. */
@@ -160,10 +164,6 @@ export const LABELS = [
   { id: 'title', page: 'chance', text: 'Next drum after\u2026', rect: [X0, TOP + 1, 110, 12] },
   // Rolls page
   { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
-  // Rules page
-  { id: 'hint', page: 'rules', text: 'Type a rule, press Return. Examples:', rect: [X0, 100, 268, 12] },
-  { id: 'ex1', page: 'rules', text: 'Kick step % 4 == 0 x16   kick on the beats', rect: [X0, 114, 268, 12] },
-  { id: 'ex2', page: 'rules', text: 'Snare step in [4 12] x0   no snare on 4, 12', rect: [X0, 128, 268, 12] },
   // Drums page
   { id: 'name', page: 'drums', text: 'Name', rect: [DR_NAME_X, TOP, 70, 11], size: 8 },
   { id: 'note', page: 'drums', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },

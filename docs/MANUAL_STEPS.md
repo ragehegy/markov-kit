@@ -40,6 +40,21 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## UI v2, milestone 5 (rules editor)
+
+- [ ] Reload the device (Claude left a fresh copy on a new MIDI track), **Edit** > **Rules**: a
+      hint says "Add a rule…"; Add, Delete and Clear sit below the list.
+- [ ] **Add**: "Kick · every 4 · ×2" appears, selected; the editor shows Kick, Every 4 from 1,
+      and the strip lights steps 5, 9, 13. With **Pattern** open, those steps get orange rings.
+- [ ] ◀ ▶ changes the drum; drag the Every / from numbers up and down; **Steps** and strip
+      clicks toggle single steps (step 1 stays locked).
+- [ ] Drag **Strength** fully left: it reads "Never", the rings and strip turn red; at the tick
+      it reads "No change"; fully right reads "×16". Apply (or Auto) changes the pattern.
+- [ ] In the Pattern panel, click a step on the rule's row (toggles it) and on another drum's
+      row (the rule moves there).
+- [ ] Add 2 or 3 rules, click between them in the list, Delete one, then Clear. Save and reopen
+      the Set: the rules come back.
+
 ## UI v2, milestone 4 (chance bars)
 
 - [x] Reload the device, **Edit** > **Chance**: one coloured bar per drum, initials on wide

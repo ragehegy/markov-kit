@@ -5,13 +5,17 @@
  *   model <json>   whole view from markov.js: { steps, dirty, rows: [{ name, color, cells }] }
  *                  cells = one char per step: "x" hit, "r" hit with roll, "." none.
  *                  color = index into DRUM_COLORS. The rest drum is not sent.
+ *                  rule (optional, Rules page only) = { row, steps: [0-based], strong }: the
+ *                  selected rule, drawn as inner rings (accent = boost, red = weaken/never).
  *   <int>          playhead step (0-based), straight from the clock.
+ * Out:
+ *   patternclick <drum name> <step>   a click on a step while a rule is shown (step 1 never).
  *
  * Design: docs/build/UI_V2_PLAN.md (milestone 2). Step numbers show 1-based.
  */
 
 inlets = 1;
-outlets = 0;
+outlets = 1;
 
 // Drum hues from the design: oklch(0.74 0.13 H), H = 35, 90, 150, 205, 255, 305, 350.
 var DRUM_COLORS = [
@@ -32,7 +36,8 @@ var COLORS = {
   text: [0.549, 0.549, 0.549, 1],
   accent: [1, 0.612, 0.227, 1],
   ring: [1, 1, 1, 1],
-  notch: [0, 0, 0, 0.45]
+  notch: [0, 0, 0, 0.45],
+  weaken: [0.878, 0.376, 0.306, 1]
 };
 
 var PAD = 4;
@@ -141,6 +146,31 @@ function drawRow(g, L, row, r, head, alpha) {
   }
 }
 
+/** The selected rule's steps as inner rings on its drum's row. */
+function drawRule(g, L, rule) {
+  if (!rule || rule.row < 0) return;
+  var y = L.gridY + rule.row * (L.rowH + GAP);
+  var c = rule.strong ? COLORS.accent : COLORS.weaken;
+  g.set_source_rgba(c[0], c[1], c[2], c[3]);
+  g.set_line_width(1);
+  for (var i = 0; i < rule.steps.length; i++) {
+    var local = rule.steps[i] - L.page.start;
+    if (local < 0 || local >= L.page.shown) continue;
+    var x = L.gridX + local * (L.cellW + GAP);
+    g.rectangle(x + 1.5, y + 1.5, L.cellW - 3, L.rowH - 3);
+    g.stroke();
+  }
+}
+
+/** The { row, step } under a point, or null. */
+function cellAt(L, rows, x, y) {
+  if (x < L.gridX || y < L.gridY || L.rowH <= 0) return null;
+  var i = Math.floor((x - L.gridX) / (L.cellW + GAP));
+  var r = Math.floor((y - L.gridY) / (L.rowH + GAP));
+  if (i >= L.page.shown || r >= rows) return null;
+  return { row: r, step: L.page.start + i };
+}
+
 function draw(g, v, head, w, h) {
   var alpha = v.dirty ? DIM : 1;
   var L = layout(v, head, w, h);
@@ -153,6 +183,7 @@ function draw(g, v, head, w, h) {
     text(g, lab.accent ? COLORS.accent : COLORS.text, alpha, lab.x, PAD + HEADER - 1, lab.text);
   }
   for (var r = 0; r < v.rows.length; r++) drawRow(g, L, v.rows[r], r, head, alpha);
+  drawRule(g, L, v.rule);
 }
 
 // ---------------------------------------------------------------------------
@@ -173,12 +204,19 @@ function paint() {
 function model(json) {
   try {
     var v = JSON.parse(arrayfromargs(arguments).join(" "));
-    view = { steps: v.steps || 0, dirty: !!v.dirty, rows: v.rows || [] };
+    view = { steps: v.steps || 0, dirty: !!v.dirty, rows: v.rows || [], rule: v.rule || null };
   } catch (e) {
     post("pattern_view: bad model (" + e.message + ")\n");
     return;
   }
   mgraphics.redraw();
+}
+
+function onclick(x, y, but) {
+  if (!view.rule) return;
+  var size = mgraphics.size;
+  var hit = cellAt(layout(view, playhead, size[0], size[1]), view.rows.length, x, y);
+  if (hit && hit.step > 0) outlet(0, ["patternclick", view.rows[hit.row].name, hit.step]);
 }
 
 function msg_int(i) {
@@ -188,5 +226,5 @@ function msg_int(i) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { layout: layout, pageFor: pageFor, draw: draw, DRUM_COLORS: DRUM_COLORS, COLORS: COLORS };
+  module.exports = { layout: layout, pageFor: pageFor, cellAt: cellAt, draw: draw, DRUM_COLORS: DRUM_COLORS, COLORS: COLORS };
 }

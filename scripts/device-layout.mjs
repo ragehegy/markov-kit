@@ -37,6 +37,7 @@ export const GENERATED = [
   /^pattern_view$/,
   /^drum_chips$/,
   /^chance_(view|mode)$/,
+  /^rules_view$/,
   /^start_\d+(_prepend)?$/,
   /^(note_name|row_name)_\d+$/,
   /^version_label$/,

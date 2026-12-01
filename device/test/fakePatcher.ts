@@ -80,6 +80,7 @@ export function deviceObjects(): FakeObj[] {
     obj('jsui', 'pattern_view'),
     obj('jsui', 'drum_chips'),
     obj('jsui', 'chance_view'),
+    obj('jsui', 'rules_view'),
     obj('live.tab', 'chance_mode', 'Chance Mode'),
     obj('comment', 'version_label'),
     obj('live.numbox', 'live.numbox[3]', 'Start'),

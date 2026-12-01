@@ -330,6 +330,60 @@ function ruleMatchesStep(rule, t) {
   return rule.steps.indexOf(t) >= 0;
 }
 
+/** The 0-based steps (< steps) a rule fires on. */
+function ruleStepList(rule, steps) {
+  if (rule.type !== "mod") return rule.steps.slice();
+  var out = [];
+  for (var t = 0; t < steps; t++) if (t % rule.n === rule.k) out.push(t);
+  return out;
+}
+
+/** Toggle one step (> 0) of a rule; the result is a step list. Returns a new rule. */
+function toggleRuleStep(rule, step, steps) {
+  var list = ruleStepList(rule, steps).filter(function (s) {
+    return s !== 0;
+  });
+  var at = list.indexOf(step);
+  var next = at >= 0 ? list.filter(function (s) {
+    return s !== step;
+  }) : list.concat([step]);
+  next.sort(function (a, b) {
+    return a - b;
+  });
+  return { state: rule.state, type: "list", steps: next, multiplier: rule.multiplier };
+}
+
+/**
+ * A rule sent by the Rules view (untrusted JSON): checks every field and returns
+ * { ok: true, rule } with a clean copy, or { ok: false, error }.
+ */
+function ruleFromInput(raw) {
+  if (!raw || typeof raw !== "object") return { ok: false, error: "rule must be an object" };
+  if (typeof raw.state !== "string" || !/\S/.test(raw.state)) return { ok: false, error: "rule needs a drum name" };
+  var state = sanitizeName(raw.state);
+  var multiplier = Number(raw.multiplier);
+  if (raw.type === "mod") {
+    var n = Number(raw.n);
+    var k = Number(raw.k);
+    if (Math.floor(n) !== n || n < 1 || n > LIMITS.maxSteps) return { ok: false, error: "every N must be 1.." + LIMITS.maxSteps };
+    if (Math.floor(k) !== k || k < 0 || k >= n) return { ok: false, error: "from must be 1..N" };
+    return validateRule({ state: state, type: "mod", n: n, k: k, multiplier: multiplier });
+  }
+  if (raw.type === "list" && raw.steps instanceof Array) {
+    var steps = [];
+    for (var i = 0; i < raw.steps.length; i++) {
+      var t = Number(raw.steps[i]);
+      if (Math.floor(t) !== t || t < 0 || t >= LIMITS.maxSteps) return { ok: false, error: "steps must be 1.." + LIMITS.maxSteps };
+      if (steps.indexOf(t) < 0) steps.push(t);
+    }
+    steps.sort(function (a, b) {
+      return a - b;
+    });
+    return validateRule({ state: state, type: "list", steps: steps, multiplier: multiplier });
+  }
+  return { ok: false, error: "rule type must be mod or list" };
+}
+
 /** Map rules to state indices by (case-insensitive) name. Unknown names dropped. */
 function resolveRules(rules, states) {
   var out = [];
@@ -707,13 +761,13 @@ var PAGE_NAMES = ["chance", "rolls", "rules", "drums"];
 var PAGE_VARNAMES = [
   /^(cell_\d+_\d+|chance_view|chance_mode)$/,
   /^roll_name_\d/,
-  /^(rule_entry|rules_menu)$/,
+  /^rules_view$/,
   /^((name|note|note_name|rest|start)_\d+|drum_chips|version_label|start_name)$/
 ];
 var PAGE_LONGNAMES = [
   ["Normalize", "Chance Mode"],
   ["Roll 1", "Roll 2", "Roll 3", "Roll 4", "Roll 5", "Roll 6", "Roll 7", "Roll 8", "Roll Count", "Roll Offset", "Roll Velocity"],
-  ["Remove Rule", "Clear Rules"],
+  [],
   ["States", "Start", "Reset"]
 ];
 
@@ -803,6 +857,7 @@ function pattern(v) {
 function edit(v) {
   setDev({ showEdit: toInt(v, 0) !== 0 });
   panelsChanged();
+  sendPatternView();
 }
 
 function panelsChanged() {
@@ -889,7 +944,43 @@ function patternModel() {
     }
     rows.push({ name: dev.states[s].name, color: rows.length, cells: cells });
   }
-  return { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
+  var model = { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
+  var overlay = ruleOverlay(rows);
+  if (overlay) model.rule = overlay;
+  return model;
+}
+
+/** Rules page open: the selected rule's row and steps, for rings on the Pattern grid. */
+function ruleOverlay(rows) {
+  if (!dev.showEdit || PAGE_NAMES[dev.page] !== "rules" || !dev.rules.length) return null;
+  var r = dev.rules[clampRuleSel(dev.ruleSel, dev.rules.length)];
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].name.toLowerCase() !== r.state.toLowerCase()) continue;
+    var steps = ruleStepList(r, dev.sequence.length).filter(function (t) {
+      return t > 0 && t < dev.sequence.length;
+    });
+    return { row: i, steps: steps, strong: r.multiplier >= 1 };
+  }
+  return null;
+}
+
+/** The Rules page's model: the rules, the selection, and every drum with its colour. */
+function rulesModel() {
+  var colors = drumColors();
+  var drums = [];
+  for (var i = 0; i < dev.states.length; i++) drums.push({ name: dev.states[i].name, color: colors[i] });
+  return {
+    rules: dev.rules,
+    selected: clampRuleSel(dev.ruleSel, dev.rules.length),
+    drums: drums,
+    startIndex: dev.startIndex,
+    steps: dev.steps
+  };
+}
+
+function sendRulesView() {
+  var view = self.patcher ? self.patcher.getnamed("rules_view") : null;
+  if (view) view.message("model", JSON.stringify(rulesModel()));
 }
 
 /** The Chance page's model: every drum with its colour and its raw row of weights. */
@@ -940,6 +1031,7 @@ function applyStates() {
 function page(v) {
   setDev({ page: clamp(toInt(v, 0), 0, PAGE_NAMES.length - 1) });
   applyVisibility();
+  sendPatternView(); // rule rings show only on the Rules page
 }
 
 function refreshUI() {
@@ -975,6 +1067,7 @@ function refreshUI() {
   applyDrumColors();
   sendPatternView();
   sendChanceView();
+  sendRulesView();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -1320,6 +1413,76 @@ function clampRuleSel(i, count) {
 /** selectrule <index 0-based>: from [umenu rules_menu] outlet 0. */
 function selectrule(i) {
   setDev({ ruleSel: clampRuleSel(toInt(i, 0), dev.rules.length) });
+  sendRulesView();
+  sendPatternView();
+}
+
+var DEFAULT_RULE = { type: "mod", n: 4, k: 0, multiplier: 2 };
+
+/** ruleadd: from the Rules view's Add button. A new rule on the first drum, selected. */
+function ruleadd() {
+  if (dev.rules.length >= LIMITS.maxRules) {
+    post("markov.js: max " + LIMITS.maxRules + " rules\n");
+    return;
+  }
+  var drum = dev.states[0];
+  for (var i = 0; i < dev.states.length; i++) {
+    if (!dev.states[i].isRest) {
+      drum = dev.states[i];
+      break;
+    }
+  }
+  var added = withChanges(DEFAULT_RULE, { state: drum.name });
+  setDev({ rules: dev.rules.concat([added]), ruleSel: dev.rules.length });
+  structureChanged();
+  sendRulesView();
+}
+
+function replaceRule(i, res) {
+  if (!res.ok) {
+    post("markov.js: rule edit rejected: " + res.error + "\n");
+    sendRulesView(); // put the view back on the stored rule
+    return;
+  }
+  setDev({ rules: replaceAt(dev.rules, i, res.rule), ruleSel: i });
+  structureChanged();
+  sendRulesView();
+}
+
+/** ruleedit <index> <rule json>: from the Rules view's editor. */
+function ruleedit(i) {
+  var idx = toInt(i, -1);
+  if (idx < 0 || idx >= dev.rules.length) return;
+  var raw;
+  try {
+    raw = JSON.parse(arrayfromargs(arguments).slice(1).join(" "));
+  } catch (e) {
+    post("markov.js: rule edit rejected: bad JSON (" + e.message + ")\n");
+    sendRulesView();
+    return;
+  }
+  replaceRule(idx, ruleFromInput(raw));
+}
+
+/**
+ * patternclick <drum name> <step>: a click on the Pattern grid while the Rules page is open.
+ * The selected rule moves to that drum (keeping its steps, plus the clicked one) or, on its
+ * own drum, the clicked step toggles. Step 0 is the start drum and never changes.
+ */
+function patternclick(name, step) {
+  if (!dev.showEdit || PAGE_NAMES[dev.page] !== "rules" || !dev.rules.length) return;
+  var t = toInt(step, 0);
+  if (t <= 0 || t >= dev.sequence.length) return;
+  var sel = clampRuleSel(dev.ruleSel, dev.rules.length);
+  var r = dev.rules[sel];
+  var drum = sanitizeName(name);
+  if (drum.toLowerCase() === r.state.toLowerCase()) {
+    replaceRule(sel, ruleFromInput(toggleRuleStep(r, t, dev.sequence.length)));
+    return;
+  }
+  var moved = withChanges(r, { state: drum });
+  if (ruleStepList(moved, dev.sequence.length).indexOf(t) < 0) moved = toggleRuleStep(moved, t, dev.sequence.length);
+  replaceRule(sel, ruleFromInput(moved));
 }
 
 /**
@@ -1442,6 +1605,7 @@ if (typeof module !== "undefined" && module.exports) {
     REST_COLOR: REST_COLOR,
     patternModel: patternModel,
     chanceModel: chanceModel,
+    rulesModel: rulesModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf
   };

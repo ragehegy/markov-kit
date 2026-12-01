@@ -88,3 +88,43 @@ describe('pattern view drawing', () => {
     expect(ops.filter((o) => o.op === 'fill').slice(1).every((o) => o.color[3] <= 0.5)).toBe(true);
   });
 });
+
+describe('pattern view: rule rings and clicks (Rules page)', () => {
+  const view = () => FOUR;
+  const ruleModel = (strong: boolean) => ({ ...view(), rule: { row: 1, steps: [4, 12], strong } });
+
+  it('rings the rule steps on its row: accent to boost, red to weaken', () => {
+    for (const strong of [true, false]) {
+      const { g, ops } = recorder();
+      api.draw(g, ruleModel(strong), -1, W, H);
+      const L = api.layout(ruleModel(strong), -1, W, H);
+      const rings = ops.filter((o) => o.op === 'stroke');
+      expect(rings).toHaveLength(2);
+      expect(rings[0].args[0]).toBeCloseTo(L.gridX + 4 * (L.cellW + 1) + 1.5);
+      expect(rings[0].args[1]).toBeCloseTo(L.gridY + (L.rowH + 1) + 1.5);
+      expect(rings[0].color.slice(0, 3)).toEqual(strong ? [1, 0.612, 0.227] : [0.878, 0.376, 0.306]);
+    }
+  });
+
+  it('cellAt finds the row and step under a point', () => {
+    const L = api.layout(view(), -1, W, H);
+    expect(api.cellAt(L, 3, L.gridX + 5 * (L.cellW + 1) + 1, L.gridY + 2 * (L.rowH + 1) + 1)).toEqual({ row: 2, step: 5 });
+    expect(api.cellAt(L, 3, 1, L.gridY + 1)).toBeNull();
+  });
+
+  it('clicks send patternclick only while a rule is shown, never for step 1', () => {
+    const sent: unknown[][] = [];
+    const h = loadJsui('pattern_view.js', { outlet: (_n: number, ...a: unknown[]) => sent.push(a.flat()) });
+    const s = h.sandbox as any;
+    s.mgraphics = { size: [W, H], redraw: () => {} };
+    s.model(JSON.stringify(view()));
+    const L = api.layout(view(), -1, W, H);
+    const at = (step: number, row: number) => [L.gridX + step * (L.cellW + 1) + 1, L.gridY + row * (L.rowH + 1) + 1];
+    s.onclick(...at(3, 0), 1);
+    expect(sent).toEqual([]);
+    s.model(JSON.stringify(ruleModel(true)));
+    s.onclick(...at(3, 0), 1);
+    s.onclick(...at(0, 1), 1);
+    expect(sent).toEqual([['patternclick', view().rows[0].name, 3]]);
+  });
+});

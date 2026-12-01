@@ -139,7 +139,7 @@ describe('device layout', () => {
     expect(byLong('Start')!.presentation).toBe(0);
   });
 
-  it('Rolls are vertical sliders; Even out, Reset, Remove and Clear are labelled buttons', () => {
+  it('Rolls are vertical sliders; Even out and Reset are labelled buttons', () => {
     for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)!.maxclass).toBe('live.slider');
     expect(byLong('Normalize')!.text).toBe('Even out');
     expect(byLong('Reset')!.maxclass).toBe('live.text');
@@ -172,6 +172,20 @@ describe('device layout', () => {
     expect(links).toContain(`${tab.id}>${view.id}`);
     expect(doc.patcher.parameters[tab.id]).toEqual(['Chance Mode', 'Chance Mode', 0]);
     expect(byVar('cell_3_3')!.presentation).toBe(0);
+  });
+
+  it('Rules page: one drawn view wired into markov.js; pattern clicks too; typed-rule controls out of view', () => {
+    const markov = byVar('markov')!;
+    const view = byVar('rules_view')!;
+    expect(view.maxclass).toBe('jsui');
+    expect(view.filename).toBe('rules_view.js');
+    expect(view.presentation_rect).toEqual([396, 26, 268, 136]);
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    expect(links).toContain(`${view.id}>${markov.id}`);
+    expect(links).toContain(`${byVar('pattern_view')!.id}>${markov.id}`);
+    for (const v of ['rule_entry', 'rules_menu']) expect(byVar(v)!.presentation, v).toBe(0);
+    for (const n of ['Remove Rule', 'Clear Rules']) expect(byLong(n)!.presentation, n).toBe(0);
+    expect(boxes.filter((b) => /^pg_rules_lbl_/.test(b.box.varname || ''))).toEqual([]);
   });
 
   it('gives every box a unique id and every cord valid ends', () => {

@@ -23,7 +23,7 @@ describe('page switching', () => {
     expect(find('name_0').hidden).toBe(true);
     expect(find('pg_drums_lbl_title').hidden).toBe(true);
     expect(long('Roll 1').hidden).toBe(true);
-    expect(find('rule_entry').hidden).toBe(true);
+    expect(find('rules_view').hidden).toBe(true);
     expect(find('pg_rules_lbl_title').hidden).toBe(true);
   });
 
@@ -34,9 +34,7 @@ describe('page switching', () => {
     expect(find('roll_name_0').hidden).toBe(false);
     expect(find('cell_0_0').hidden).toBe(true);
     g.page(2);
-    expect(find('rule_entry').hidden).toBe(false);
-    expect(find('rules_menu').hidden).toBe(false);
-    expect(long('Remove Rule').hidden).toBe(false);
+    expect(find('rules_view').hidden).toBe(false);
     expect(long('Roll 1').hidden).toBe(true);
     for (const v of ['status', 'lane_0', 'ui_lbl_play']) expect(find(v).hidden).toBe(false);
     expect(long('Steps').hidden).toBe(false);

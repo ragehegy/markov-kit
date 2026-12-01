@@ -60,7 +60,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 | 2 ✅ done (owner checked) | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
 | 3 ✅ done (owner checked) | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
 | 4 ✅ done (owner checked) | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
-| 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
+| 5 🔨 built, waiting for owner check | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
 | 6 | **Clip output** | Spike first; then Play/Clip, write to the playing clip or create one, loop length, keep the user's own notes, Lock forced on in Clip mode | L, risk |
 | 7 | **Docs and media** | User docs, screenshots and GIF for the new UI; presets; release drafts updated | M |
 
@@ -77,6 +77,29 @@ behaviour with the most risk, and the device works fully in Play mode without it
   shows the playing seed; locking keeps it. The status line is hidden.
 - Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
   switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
+
+## Milestone 5 notes (built 2026-12-01)
+
+- `device/src/ui/rules_view.js` ([jsui]) is the whole Rules page. On the left is the rule list
+  ("Kick · every 4 · ×16", with a colour chip; it scrolls past 8 rules), with **Add / Delete / Clear**
+  below it. On the right is the editor for the selected rule:
+  - drum ◀ ▶ (a device can't open pop-up menus, so the arrows step through the drums, Rest included);
+  - **Every | Steps**;
+  - "Every [n] from [m]" (drag up or down);
+  - a 16-step strip (step 1 is locked to the start drum; a "Steps 17–32 ▸" pager when longer);
+  - **Strength**, with the design's mapping: 0–25 % = never..no change in .05 steps, then log
+    ×1..×16 in .25 steps, with a tick at "no change".
+- The per-rule fields are not Live parameters: they belong to whichever rule is selected, so
+  automating them would jump between rules. Rules are still saved with the Set as before.
+- Messages into markov.js:
+  - `ruleadd`: the first drum, every 4, ×2, selected;
+  - `ruleedit i <json>`: every field is checked; a bad edit is refused and the view resets;
+  - `selectrule`, `removerule` and `clearrules` as before.
+- Pattern view: on the Rules page (with Edit open) it rings the selected rule's steps (accent =
+  boost, red = weaken or never). Clicking a step sends `patternclick <drum> <step>`: on the rule's
+  own drum this toggles the step; on another drum it moves the rule there. Step 1 never changes.
+- The typed-rule entry, the menu and the Remove/Clear buttons are out of view. They stay in the
+  patch as parameters, and markov.js still takes `rule <text>`.
 
 ## Milestone 4 notes (built 2026-12-01)
 
