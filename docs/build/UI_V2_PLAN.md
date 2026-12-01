@@ -2,7 +2,7 @@
 
 Source: the design handoff "Markov Kit, device UI v2 (clip editor first)" from the design
 session (Claude Design project, exported 2026-12-01). This plan maps it onto Live 11 / Max 8
-and the existing engine. **Status: plan, waiting for the owner's decisions (end of this doc).**
+and the existing engine. **Status: approved with the owner's decisions below (2026-12-01).**
 
 ## What the design changes
 
@@ -67,12 +67,11 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 Order is chosen so each milestone is usable on its own; Clip output last because it's new
 behaviour with the most risk, and the device works fully in Play mode without it.
 
-## Decisions needed from the owner
+## Owner's decisions (2026-12-01)
 
-1. **Release scope.** Ship all of v2 (including Clip output) as v0.1.0, or ship v0.1.0 with
-   milestones 1 to 5 (new UI, Play output) and add Clip output in v0.2.0?
-2. **Default output.** The design makes **Clip** the default: the device writes into clips on its
-   track and stays silent itself. Keep Clip as default, or start in Play (today's behaviour) and let
-   users switch?
-3. **Typed rules.** The visual editor replaces typed rules. Drop typing entirely, or keep a small
-   text field for power users?
+1. **Release scope:** v0.1.0 ships milestones 1 to 5 (new UI, Play output). **Clip output
+   (milestone 6) is v0.2.0.** Milestone 7 (docs and media) covers whatever ships.
+2. **Default output: Play.** A fresh device plays live and never touches clips until the user
+   picks Clip. (Changes the design's default; Lock is forced on only while Clip is selected.)
+3. **Rules are visual only.** The typed-rule field is dropped; the visual editor covers every rule
+   the text form could express. Rules saved in existing Sets keep working (same model).

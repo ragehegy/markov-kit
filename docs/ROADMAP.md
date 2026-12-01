@@ -116,7 +116,8 @@ What the move touches (all mechanical, tests catch mistakes):
 
 - [x] Design session (owner, separate chat) from [design/DESIGN_BRIEF.md](design/DESIGN_BRIEF.md):
       handoff "UI v2, clip editor first" received 2026-12-01.
-- [ ] Build UI v2 per [build/UI_V2_PLAN.md](build/UI_V2_PLAN.md) (7 milestones; owner decisions first).
+- [ ] Build UI v2 per [build/UI_V2_PLAN.md](build/UI_V2_PLAN.md): milestones 1-5 for v0.1.0
+      (Play output, visual rules only); Clip output (milestone 6) moves to v0.2.0.
 
 Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).
 
@@ -228,6 +229,8 @@ Where each doc lives: see **Repository structure** below.
       so it's covered by behavior tests, not measured).
 
 ## Later (after v0.1.0)
+
+- v0.2.0: Clip output (writes the pattern into Live clips), per [build/UI_V2_PLAN.md](build/UI_V2_PLAN.md) milestone 6.
 
 - Live 12 and Windows support (test, then update requirements).
 
