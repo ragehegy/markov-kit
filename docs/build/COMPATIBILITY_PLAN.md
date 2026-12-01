@@ -186,7 +186,8 @@ Decisions for you:
 | Live 10 | **Unsupported** | Minimum declared as Live 11.0 / Max 8.1.11; config F dropped; the harness only needs Python 3. |
 | Windows | **Own x64 PC** | Config C on that PC; Windows on ARM stays Tier 2 in Parallels. |
 | Licences | **Live 11 Suite only** | Configs A and B (Live 13, 12) need a Live upgrade licence; 30-day trials work once per computer, so they can't cover every release. Until then, Tier 1 is Live 11 on macOS and Windows, and Live 12/13 are Tier 3 (community) with "not tested yet" in the docs. |
-| When to build it | Decide after the v0.2.0 overview | See [V0_2_0_PLAN.md](V0_2_0_PLAN.md). |
+| When to build it | **After v0.1.1, on a stable 0.1.x, before v0.2.0** (steps 1 to 4); step 5 in v0.2.0 | See [V0_2_0_PLAN.md](V0_2_0_PLAN.md). |
+| Live upgrade | **No** | Tier 1 = Live 11 on macOS and Windows; Live 12/13 stay Tier 3. |
 
 ## Sources
 

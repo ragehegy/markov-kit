@@ -231,9 +231,11 @@ Where each doc lives: see **Repository structure** below.
 
 ## Later (after v0.1.0)
 
-- v0.2.0: Clip output (writes the pattern into Live clips), per [build/UI_V2_PLAN.md](build/UI_V2_PLAN.md) milestone 6.
-
-- Live 12 and Windows support (test, then update requirements).
+- Release order (agreed 2026-12-02): **v0.1.1** fresh-eyes fixes → **stable 0.1.x** with the
+  testing setup and Windows tested → **v0.2.0** Clip output (always its own clip), Push banks,
+  theme colours, rolls in %, version watcher. See [build/V0_2_0_PLAN.md](build/V0_2_0_PLAN.md)
+  and [build/COMPATIBILITY_PLAN.md](build/COMPATIBILITY_PLAN.md).
+- Live 12 / 13: not tested (no upgrade licence); community reports welcome. Live 10: unsupported.
 
 - Import and export patterns between the web simulator and the device (same seed, same groove).
 - Accent curve as a new rule type.

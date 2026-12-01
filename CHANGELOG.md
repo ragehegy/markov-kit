@@ -5,8 +5,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Planned for v0.2.0: Clip output (write the pattern into a clip instead of playing it), see
-[docs/build/UI_V2_PLAN.md](docs/build/UI_V2_PLAN.md).
+Planned: v0.1.1 (fixes from the first user test), a 0.1.x tested on macOS and Windows, then
+v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 
 ## [0.1.0] - 2026-12-01
 

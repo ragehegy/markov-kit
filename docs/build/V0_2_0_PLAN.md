@@ -1,58 +1,60 @@
-# v0.2.0 plan (draft for discussion)
+# Release plan: v0.1.x, then v0.2.0
 
-Theme: **Clip output, plus the compatibility groundwork**. v0.1.0 plays patterns live; v0.2.0
-can also write them into a Live clip, and it's the first release to go through the testing
-setup in [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md).
+Status: agreed with the owner (2026-12-02). Order: **v0.1.1** (fresh-eyes fixes) → a **stable
+0.1.x with the testing setup** → **v0.2.0** (Clip output and the could-haves).
 
-## What's in it
+## Owner's decisions (2026-12-02)
 
-### Must have
+| Question | Answer |
+|---|---|
+| Fresh-eyes fixes | Ship first as **v0.1.1**. |
+| Could-have items | **All in v0.2.0**: Push banks, theme colours, roll sliders in %, version watcher + release-candidate flow. |
+| Where Clip output writes | **Always a new clip**: the device never writes into a clip it didn't create. |
+| Live 12 / 13 | **No upgrade.** They stay "not tested yet" (community reports welcome). Tier 1 is Live 11 on macOS and Windows. |
+| Testing setup | Built **after v0.1.1, on a stable 0.1.x, before v0.2.0 work starts.** |
+
+## Stage 1: v0.1.1 (fresh-eyes fixes)
+
+- Waits for the fresh-eyes results ([release/FRESH_EYES_TEST.md](../release/FRESH_EYES_TEST.md)).
+- Docs and small device fixes only; no new features.
+- Released the v0.1.0 way (manual checks + AbletonMCP load check), since the testing setup
+  doesn't exist yet.
+
+## Stage 2: stable 0.1.x with the testing setup
+
+Steps from [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md), applied to the 0.1 device:
+
+| Step | Content |
+|---|---|
+| 1 | Static checks: ES5-only syntax, Max object allowlist with minimum versions, device metadata (the build declares Live 11.0 / Max 8.1.11 as the minimum), CI on macOS, Windows and Linux. |
+| 2 | `compat/matrix.json`, the generated user-facing compatibility table, the compatibility-report issue template. |
+| 3 | The in-Live test harness with the golden-pattern test. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
+| 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. |
+
+Ends with a **v0.1.2** (or later 0.1.x) release that says "tested on Live 11, macOS and
+Windows" and declares its minimum versions. That's the stable base v0.2.0 builds on.
+
+## Stage 3: v0.2.0
 
 | Item | What the user gets | Size / risk |
 |---|---|---|
-| **Clip output** (UI v2 milestone 6) | A **Play \| Clip** switch in Generate (Play stays the default). In Clip mode the pattern is written as notes into the clip playing on the track (or a new clip in the selected empty slot), loop length = Steps x Rate. New / Apply rewrite only the notes the device wrote; notes you added by hand stay. Lock is forced on while Clip is selected. You then edit, arrange or export it like any clip. | L, the one real technical risk: passing note lists from Max 8.1's JavaScript to Live's clip API (`add_new_notes`, `remove_notes_by_id`, `get_notes_extended`, all from Live 11.0). A 1 to 2 day **spike** decides go / no-go first. |
-| **Fresh-eyes fixes** | Whatever the current test finds (docs or device). | S to M, unknown until the results are in. Could ship early as v0.1.1. |
-| **Declared minimum: Live 11.0 / Max 8.1.11** | Live warns users on older versions; docs and listing say the same. | S |
-| **Windows tested** | Windows 11 moves from "not tested" to supported, on your own PC. | M (machine setup + a test pass, possible font fixes) |
-| **Testing setup, steps 1 to 3** | Static checks and CI on 3 OSes, the compatibility table in the docs, the in-Live golden-pattern test. | S + S + M |
+| **Clip output** | A **Play \| Clip** switch in Generate (Play stays the default). In Clip mode the device creates **its own clip** in the first empty slot of its track (adding a scene if there's none), named after the seed, loop length = Steps x Rate. New / Apply rewrite **only that clip**; clips you made, or ones you've taken over, are never touched. Lock is on while Clip is selected. | L. A 1 to 2 day **spike** first: create a clip and write, read and replace its notes from Max 8.1's JavaScript on Live 11.0.12 (`create_clip`, `add_new_notes`, `remove_notes_by_id`, `get_notes_extended`). Go / no-go. |
+| Push banks | Two banks on Push: Main and Rolls. | S; needs `live.banks` checked in Max 8.1, else parameter order. |
+| Theme colours | The device follows Live's light/dark theme. | S to M; needs `live.colors` checked in Max 8.1, else a two-palette fallback. |
+| Roll sliders in % | Rolls read 0 to 100 %. | S |
+| Version watcher + release candidates | Weekly check for new Live/Max versions; `v0.2.0-rc.N` pre-releases. | S (testing step 5) |
 
-### Could have (pick during the discussion)
+Order inside v0.2.0: spike → Clip output (with harness checks for clip notes) → could-haves →
+`rc.1` as a GitHub pre-release → test matrix (Live 11, macOS and Windows) → `v0.2.0` →
+maxforlive.com update.
 
-| Item | Note |
-|---|---|
-| Push banks (Main, Rolls) | Needs `live.banks` in Max 8.1 checked. |
-| Theme colours (follow Live's light/dark theme) | Needs `live.colors` in Max 8.1 checked; today the colours are fixed for the dark theme. |
-| Roll sliders shown in % | Small display change. |
-| Version watcher and release-candidate flow (testing step 5) | Cheap; useful from v0.2.0 on. |
+Open point for the Clip design: how you get a second clip. Proposal: a **Keep** button that
+leaves the current clip as yours (the device stops managing it) and starts a new one on the
+next New / Apply. Decide before the spike.
 
-### Not in v0.2.0
+## Not planned yet
 
-- Presets (you asked to keep them for later).
-- Live 12 / 13 as tested versions: needs a Live upgrade licence. Until then they're "not
-  tested yet" (community reports welcome).
-- Live 10 and older: unsupported (decided).
-- Roadmap "Later" items: simulator import/export, accent curves, humanize, 2nd-order chains,
+- Presets (later, when you say).
+- Live 12 / 13 as tested versions (no upgrade); Live 10 and older (unsupported).
+- Roadmap "Later" ideas: simulator import/export, accent curves, humanize, 2nd-order chains,
   node-graph view.
-
-## Order of work, and where testing fits
-
-| Phase | Content | Why here |
-|---|---|---|
-| **0. Now** | Testing steps 1 and 2: ES5 and object-allowlist checks, minimum versions written by the build, CI on macOS / Windows / Linux, `compat/matrix.json` + the user-facing compatibility table, compatibility-report issue template. Fresh-eyes fixes when the results arrive (v0.1.1 if they matter to users). | Cheap (about 2 days), and it guards every change that follows, including the Clip work. |
-| **1. Clip spike** | Prove note writing and reading from the device on Live 11.0.12 / Max 8.1.11: write 16 steps, read them back, remove only our notes. Go / no-go. | The biggest unknown; decide before building anything around it. |
-| **2. In-Live test harness** (testing step 3) | Golden-pattern test: device plays seed 1234, the harness checks the notes against the Node engine. | Built right after the spike because Clip output makes it simpler: the device writes its own clip, the harness reads the notes back, so no MIDI-recording track is needed. The same test then guards Clip mode itself. |
-| **3. Clip output build** | Play \| Clip switch, clip writing and rewriting, loop length, keeping the user's notes, docs. | Uses the spike's method and the harness for regression checks. |
-| **4. Windows** | Set up your PC (Live 11 Suite, second authorization), run the harness and the manual checklist, fix fonts or layout if needed. | Needs the harness to make the pass quick and repeatable. |
-| **5. Release candidate** | `v0.2.0-rc.1` as a GitHub pre-release, run the matrix (Live 11 on macOS and Windows), fix, tag `v0.2.0`, update maxforlive.com. Optionally add the version watcher. | First release through the full process. |
-
-Rough size: phases 0 to 2 about a week; phase 3 one to two weeks depending on the spike;
-phases 4 and 5 a few days plus your test time.
-
-## Questions for you
-
-1. Should the fresh-eyes fixes ship as **v0.1.1** first, or roll into v0.2.0?
-2. Which **could-have** items go in?
-3. Clip output: should it **write into the playing clip / selected slot** (the design), or always
-   create a new clip so nothing of yours is ever touched?
-4. Do you plan to **upgrade to Live 12/13**? If so, they become Tier 1 in v0.2.0; if not, they stay
-   community-tested.
