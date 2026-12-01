@@ -21,10 +21,11 @@ Before work starts:
 
 After Claude builds it:
 
-- [ ] In Live, delete Markov Kit from a track and drag it in again from the browser (Live
+- [x] In Live, delete Markov Kit from a track and drag it in again from the browser (Live
       keeps the old version loaded until you do), or reopen your Set.
-- [ ] Look at the new layout: does everything fit, is anything hard to read or click?
-- [ ] Click each page tab (Drums, Rolls, Rules) and check the right controls appear.
+- [x] Look at the new layout: does everything fit, is anything hard to read or click?
+- [x] Click each page tab (Drums, Rolls, Rules) and check the right controls appear.
+      Checked by the owner on 2026-12-01: looks good, the script-written tab works.
 - [ ] Only if Claude reports the script-written tab failed: add it in Max following the
       2-minute instructions Claude gives you.
 

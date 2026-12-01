@@ -1,8 +1,8 @@
 # UI redesign proposal (v0.1.0)
 
 **Status: approved and built (2026-12-01).** Layout data: [device/src/ui-layout.mjs](../../device/src/ui-layout.mjs);
-page switching: `page` in [markov.js](../../device/src/markov.js). Waiting for the owner's visual
-check in Live ([MANUAL_STEPS.md](../MANUAL_STEPS.md)).
+page switching: `page` in [markov.js](../../device/src/markov.js). Checked in Live by the owner: the layout
+fits and the script-written Page tab switches pages.
 
 ## Why
 
@@ -78,8 +78,7 @@ Long Names stay the same, so automation, MIDI mappings and saved Sets are unaffe
 | 4 | Short names (dial labels) updated in `ui-text.mjs`; user docs and the build docs updated to the new layout and words. | low |
 | 5 | Checks: all tests, the device loads in Live via AbletonMCP and lists the new **Page** parameter. Then **your visual check** (below). | n/a |
 
-**Fallback for step 3:** if Live doesn't accept the script-written tab, you'd add it in Max
-once (a 2-minute step with exact instructions), and the build does everything else.
+Step 3 worked: Live accepts the `live.tab` written by the build script, so no Max step was needed.
 
 ## What you approve
 
