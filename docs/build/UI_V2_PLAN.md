@@ -56,7 +56,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 
 | # | Milestone | Contents | Size |
 |---|---|---|---|
-| 1 | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
+| 1 ✅ built, awaiting visual check | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
 | 2 | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
 | 3 | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
 | 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
@@ -66,6 +66,17 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 
 Order is chosen so each milestone is usable on its own; Clip output last because it's new
 behaviour with the most risk, and the device works fully in Play mode without it.
+
+## Milestone 1 notes (built 2026-12-01)
+
+- Core strip as designed: New (accent fill), Seed, Lock, Apply + Auto, Steps, Rate; Busy, Repeats,
+  Length, Velocity (now a dial); Pattern and Edit toggles fold out and set the device width.
+- Placeholders until later milestones: Pattern shows the text lanes (24 steps); Edit holds the v1
+  Drums/Rolls/Rules panel, Reset now in the Drums page footer.
+- Apply lights up (accent text and border) while edits wait; Seed turns accent while unlocked and
+  shows the playing seed; locking keeps it. The status line is hidden.
+- Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
+  switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
 
 ## Owner's decisions (2026-12-01)
 

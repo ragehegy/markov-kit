@@ -3,19 +3,33 @@
 // the name labels markov.js fills in, and the Page tab with its cord into markov.js.
 // Running it twice gives the same result: everything it creates is removed first.
 import {
+  ACCENT,
+  ACCENT_TEXT,
   CONTROLS,
+  CONVERT,
   DEVICE_WIDTH,
   HIDE_DIAL_NAME,
   HIDE_FROM_VIEW,
   LABELS,
   NAME_LABELS,
+  NEW_TOGGLES,
   OBJECTS,
   PAGE_TAB,
   REMOVE,
+  WIDTH_ROUTE,
   familyRect,
 } from '../device/src/ui-layout.mjs';
 
-const GENERATED = [/^ui_lbl_/, /^pg_(drums|rolls|rules)_lbl_/, /^col_name_\d+$/, /^roll_name_\d+$/, /^page_tab$/, /^page_prepend$/];
+const GENERATED = [
+  /^ui_lbl_/,
+  /^pg_(drums|rolls|rules)_lbl_/,
+  /^col_name_\d+$/,
+  /^roll_name_\d+$/,
+  /^page_tab$/,
+  /^page_prepend$/,
+  /^panel_(pattern|edit)(_prepend)?$/,
+  /^width_(defer|prepend)$/,
+];
 const PATCH_X = 2200; // where created objects sit in the (hidden) patching view
 
 function longNameOf(box) {
@@ -99,8 +113,94 @@ function prependPage(id, y) {
   };
 }
 
-function line(from, to) {
-  return { patchline: { destination: [to, 0], source: [from, 0] } };
+function line(from, to, outlet = 0) {
+  return { patchline: { destination: [to, 0], source: [from, outlet] } };
+}
+
+function newobj(id, varname, text, y, outlets = 1) {
+  return {
+    box: {
+      id,
+      maxclass: 'newobj',
+      numinlets: 1,
+      numoutlets: outlets,
+      outlettype: Array(outlets).fill(''),
+      patching_rect: [PATCH_X, y, 110, 22],
+      text,
+      varname,
+    },
+  };
+}
+
+/** A live.text toggle that is stored with the Set but not automatable (a view switch). */
+function liveTextToggle(id, spec, rect, y) {
+  return {
+    box: {
+      id,
+      maxclass: 'live.text',
+      mode: 1,
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ['', ''],
+      parameter_enable: 1,
+      patching_rect: [PATCH_X, y, 44, 15],
+      presentation: 1,
+      presentation_rect: rect,
+      saved_attribute_attributes: {
+        valueof: {
+          parameter_enum: ['off', 'on'],
+          parameter_initial: [0],
+          parameter_initial_enable: 1,
+          parameter_invisible: 1,
+          parameter_longname: spec.longName,
+          parameter_mmax: 1,
+          parameter_shortname: spec.longName,
+          parameter_type: 2,
+        },
+      },
+      text: spec.text,
+      texton: spec.text,
+      varname: spec.varname,
+    },
+  };
+}
+
+/** Turns an existing control into the object type the design asks for, keeping its parameter. */
+function convertBox(box, conv) {
+  if (conv.maxclass === 'live.dial') {
+    const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof };
+    return {
+      ...box,
+      maxclass: 'live.dial',
+      numoutlets: 2,
+      outlettype: ['', 'float'],
+      saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof },
+    };
+  }
+  return {
+    ...box,
+    maxclass: 'live.text',
+    mode: conv.mode,
+    numinlets: 1,
+    numoutlets: 2,
+    outlettype: ['', ''],
+    text: conv.text,
+    texton: conv.text,
+    ...(conv.fontsize ? { fontsize: conv.fontsize } : {}),
+    ...(conv.bold ? { fontface: 1 } : {}),
+    ...(conv.accentFill
+      ? { bgcolor: ACCENT, bgoncolor: ACCENT, activebgcolor: ACCENT, activebgoncolor: ACCENT, textcolor: ACCENT_TEXT, textoncolor: ACCENT_TEXT }
+      : {}),
+  };
+}
+
+function isWidthRoute(box) {
+  return box.maxclass === 'newobj' && /^route step refresh seedui\b/.test(box.text || '');
+}
+
+function withWidthSelector(box) {
+  const selectors = WIDTH_ROUTE.selectors;
+  return { ...box, text: `route ${selectors.join(' ')}`, numoutlets: selectors.length + 1, outlettype: Array(selectors.length + 1).fill('') };
 }
 
 function placeExisting(box, found) {
@@ -115,7 +215,8 @@ function placeExisting(box, found) {
   } else if (box.varname) {
     rect = familyRect(box.varname);
   }
-  let next = box;
+  let next = long && CONVERT[long] ? convertBox(box, CONVERT[long]) : box;
+  if (isWidthRoute(next)) next = withWidthSelector(next);
   if (rect) next = { ...next, presentation: 1, presentation_rect: rect };
   if (matches(HIDE_FROM_VIEW, box.varname)) next = { ...next, presentation: 0 };
   if (long && HIDE_DIAL_NAME.includes(long)) next = { ...next, showname: 0 };
@@ -142,13 +243,33 @@ export function applyLayout(doc) {
   const names = NAME_LABELS.map((n) => comment(newId(), n.varname, '', n.rect, nextY()));
   const tab = pageTab(newId(), nextY());
   const prepend = prependPage(newId(), (y += 70));
+
+  const toggles = NEW_TOGGLES.map((spec) => {
+    const toggle = liveTextToggle(newId(), spec, CONTROLS[spec.longName], (y += 30));
+    const pre = newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30));
+    found.add(`control:${spec.longName}`);
+    return { spec, toggle, pre };
+  });
+
+  const route = kept.find(({ box }) => isWidthRoute(box));
+  const thisDevice = kept.find(({ box }) => box.maxclass === 'newobj' && /^live\.thisdevice\b/.test(box.text || ''));
+  if (!route || !thisDevice) throw new Error('device-layout: width wiring needs the display route and live.thisdevice');
+  const widthDefer = newobj(newId(), 'width_defer', 'deferlow', (y += 30));
+  const widthPrepend = newobj(newId(), 'width_prepend', 'prepend setwidth', (y += 30));
+  const widthOutlet = WIDTH_ROUTE.selectors.indexOf('width');
+
   const lines = [
     ...p.lines.filter((l) => !doomed.has(l.patchline.source[0]) && !doomed.has(l.patchline.destination[0])),
     line(tab.box.id, prepend.box.id),
     line(prepend.box.id, markov.box.id),
+    ...toggles.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
+    line(route.box.id, widthDefer.box.id, widthOutlet),
+    line(widthDefer.box.id, widthPrepend.box.id),
+    line(widthPrepend.box.id, thisDevice.box.id),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
+  for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
 
   const missing = [
     ...Object.keys(CONTROLS).filter((n) => !found.has(`control:${n}`)),
@@ -157,9 +278,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2, missing } };
 }

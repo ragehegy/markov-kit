@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { CONTROLS, DEVICE_WIDTH, LABELS, PAGE_TAB } from '../src/ui-layout.mjs';
+import { CONTROLS, CONVERT, DEVICE_WIDTH, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
 const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Markov Kit.amxd', import.meta.url))));
@@ -18,18 +18,26 @@ describe('device layout', () => {
 
   it('moves controls to their new rects', () => {
     for (const [name, rect] of Object.entries(CONTROLS)) expect(byLong(name)?.presentation_rect).toEqual(rect);
-    expect(byVar('cell_0_0')?.presentation_rect[0]).toBe(716);
-    expect(byVar('lane_0')?.presentation_rect).toEqual([310, 18, 248, 15]);
+    expect(byVar('cell_0_0')?.presentation_rect[0]).toBe(545);
+    expect(byVar('lane_0')?.presentation_rect).toEqual([183, 18, 200, 15]);
   });
 
-  it('fits the device: everything visible is inside 169 px and the device width', () => {
+  it('fits the device: everything is inside 169 px and the widest fold-out', () => {
     for (const { box } of boxes) {
       if (box.presentation !== 1 || !box.presentation_rect) continue;
       const [x, y, w, h] = box.presentation_rect;
       expect(y + h, `${box.varname} bottom`).toBeLessThanOrEqual(169);
-      expect(x + w, `${box.varname} right`).toBeLessThanOrEqual(DEVICE_WIDTH);
+      expect(x + w, `${box.varname} right`).toBeLessThanOrEqual(MAX_WIDTH);
     }
     expect(doc.patcher.devicewidth).toBe(DEVICE_WIDTH);
+    expect(DEVICE_WIDTH).toBe(PANEL_WIDTHS.core);
+  });
+
+  it('keeps the always-visible controls inside the 176 px core strip', () => {
+    for (const name of ['New Seed', 'Seed', 'Seeded', 'Regenerate', 'Auto Regen', 'Steps', 'Rate', 'Density', 'Stickiness', 'Gate', 'Velocity', 'Pattern', 'Edit']) {
+      const [x, , w] = byLong(name)!.presentation_rect;
+      expect(x + w, name).toBeLessThanOrEqual(PANEL_WIDTHS.core);
+    }
   });
 
   it('removes the old labels and headers but no builder wiring', () => {
@@ -58,6 +66,48 @@ describe('device layout', () => {
     expect(links).toContain(`${tab.id}>${prepend.id}`);
     expect(links).toContain(`${prepend.id}>${markov.id}`);
     expect(doc.patcher.parameters[tab.id]).toEqual(['Page', 'Page', 0]);
+  });
+
+  it('converts buttons and toggles to labelled live.text, and Velocity to a dial, keeping Long Names', () => {
+    for (const [name, conv] of Object.entries(CONVERT)) {
+      const box = byLong(name)!;
+      expect(box.maxclass, name).toBe(conv.maxclass);
+      if (conv.maxclass === 'live.text') {
+        expect(box.mode).toBe(conv.mode);
+        expect(box.text).toBe(conv.text);
+      }
+    }
+    expect(byLong('Velocity')!.saved_attribute_attributes.valueof.parameter_mmax).toBe(127);
+  });
+
+  it('adds the Pattern and Edit toggles, stored but not automatable, wired into markov.js', () => {
+    const markov = byVar('markov')!;
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    for (const spec of NEW_TOGGLES) {
+      const toggle = byVar(spec.varname)!;
+      const pre = byVar(`${spec.varname}_prepend`)!;
+      expect(toggle.maxclass).toBe('live.text');
+      expect(toggle.mode).toBe(1);
+      expect(toggle.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
+      expect(pre.text).toBe(`prepend ${spec.message}`);
+      expect(links).toContain(`${toggle.id}>${pre.id}`);
+      expect(links).toContain(`${pre.id}>${markov.id}`);
+      expect(doc.patcher.parameters[toggle.id]).toEqual([spec.longName, spec.longName, 0]);
+    }
+  });
+
+  it('wires "width" from markov.js to live.thisdevice through deferlow and prepend setwidth', () => {
+    const route = boxes.find((b) => (b.box.text || '').startsWith('route step'))!.box;
+    expect(route.text).toBe('route step refresh seedui width');
+    expect(route.numoutlets).toBe(5);
+    const defer = byVar('width_defer')!;
+    const pre = byVar('width_prepend')!;
+    const device = boxes.find((b) => b.box.text === 'live.thisdevice')!.box;
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source.join(':')}>${l.patchline.destination[0]}`);
+    expect(links).toContain(`${route.id}:3>${defer.id}`);
+    expect(links).toContain(`${defer.id}:0>${pre.id}`);
+    expect(links).toContain(`${pre.id}:0>${device.id}`);
+    expect(pre.text).toBe('prepend setwidth');
   });
 
   it('gives every box a unique id and every cord valid ends', () => {

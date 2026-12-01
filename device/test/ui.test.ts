@@ -4,11 +4,13 @@ import { loadMaxJs } from './loadMaxJs';
 
 function setup() {
   const objects = deviceObjects();
-  const { g, api } = loadMaxJs({ patcher: fakePatcher(objects) });
+  const { g, api, outlets } = loadMaxJs({ patcher: fakePatcher(objects) });
   g.loaded();
+  g.edit(1); // the page tests look inside the editor panel
+  g.pattern(1);
   const find = (v: string) => objects.find((o) => o.varname === v) as FakeObj;
   const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
-  return { g, api, find, long };
+  return { g, api, find, long, outlets };
 }
 
 describe('page switching', () => {
@@ -76,7 +78,7 @@ describe('name labels', () => {
     g.steps(64);
     g.regenerate();
     const text = find('lane_0').text as string;
-    expect(text.length).toBeLessThanOrEqual(6 + 32 + 3);
+    expect(text.length).toBeLessThanOrEqual(6 + 24 + 3);
     expect(text.endsWith('...')).toBe(true);
   });
 });

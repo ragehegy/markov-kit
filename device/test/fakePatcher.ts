@@ -6,23 +6,35 @@ export type FakeObj = {
   hidden: boolean;
   text?: string;
   value?: unknown;
+  rect: number[];
+  attrs: Record<string, unknown[]>;
   nextobject: FakeObj | null;
   getattr(name: string): unknown;
+  getboxattr(name: string): unknown;
+  setboxattr(name: string, value: unknown): void;
   message(...args: unknown[]): void;
 };
 
-export function obj(maxclass: string, varname: string, longname?: string): FakeObj {
+export function obj(maxclass: string, varname: string, longname?: string, rect: number[] = [0, 0, 10, 10]): FakeObj {
   const o: FakeObj = {
     maxclass,
     varname,
     longname,
     hidden: false,
+    rect: [...rect],
+    attrs: {},
     nextobject: null,
     getattr: (name) => (name === '_parameter_longname' ? longname ?? null : null),
+    getboxattr: (name) => (name === 'presentation_rect' ? [...o.rect] : null),
+    setboxattr: (name, value) => {
+      if (name === 'presentation_rect') o.rect = [...(value as number[])];
+    },
     message: (cmd, ...args) => {
       if (cmd === 'set') {
         o.text = args.join(' ');
         o.value = args[0];
+      } else {
+        o.attrs[String(cmd)] = args;
       }
     },
   };
@@ -59,6 +71,11 @@ export function deviceObjects(): FakeObj[] {
     obj('comment', 'pg_rules_lbl_title'),
     obj('comment', 'pg_drums_lbl_title'),
     obj('comment', 'ui_lbl_play'),
+    obj('comment', 'ui_lbl_pattern'),
+    obj('number', 'step_num'),
+    obj('live.tab', 'page_tab', 'Page', [393, 18, 42, 132]),
+    obj('live.text', 'live.text[0]', 'Regenerate'),
+    obj('live.numbox', 'live.numbox[2]', 'Seed'),
   );
   return list;
 }

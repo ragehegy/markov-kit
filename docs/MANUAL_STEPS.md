@@ -29,6 +29,16 @@ After Claude builds it:
 - [ ] Only if Claude reports the script-written tab failed: add it in Max following the
       2-minute instructions Claude gives you.
 
+## UI v2, milestone 1 (core strip)
+
+- [ ] Reload the device (delete and re-add from the browser).
+- [ ] It opens 176 px wide: New, Seed, Lock, Apply/Auto, Steps/Rate on the left; Busy, Repeats,
+      Length, Velocity knobs and Pattern / Edit buttons on the right.
+- [ ] Click **Pattern** and **Edit**: the device gets wider and shows the lanes / the old editor
+      panel; turning them off shrinks it back. Try Edit with Pattern off (the editor moves left).
+- [ ] Change Steps: **Apply** lights up; click it and it dims. Untick **Lock**: the Seed turns orange
+      and follows each new loop's seed; tick Lock and the groove stays.
+
 ## Phase 2 leftover: presets (later, when you say so)
 
 - [ ] On the device's title bar, click the **Save Preset** (floppy disk) button and save a

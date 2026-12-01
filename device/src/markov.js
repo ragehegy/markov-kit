@@ -463,6 +463,8 @@ function defaultDev() {
     tickCount: -1,
     playedSinceRegen: false,
     ready: false,
+    showPattern: false, // fold-out panels (saved by their toggles, not the blob)
+    showEdit: false,
     page: 0 // right-hand panel: 0 Drums, 1 Rolls, 2 Rules (saved by the Page tab, not the blob)
   };
 }
@@ -672,7 +674,7 @@ function uiSet(name) {
 }
 
 var LANE_NAME_WIDTH = 6; // characters reserved for the drum name in a pattern lane
-var LANE_STEPS = 32; // steps shown per lane; longer patterns end with "..."
+var LANE_STEPS = 24; // steps shown per lane in the 200 px Pattern panel; longer patterns end with "..."
 
 function padName(name, width) {
   var s = String(name).slice(0, width);
@@ -729,6 +731,41 @@ function slotOf(obj, longName) {
   return roll ? parseInt(roll[1], 10) - 1 : -1;
 }
 
+// ---------------------------------------------------------------------------
+// FOLD-OUT PANELS: the device is a 176 px core strip; Pattern and Edit fold out to
+// the right. Widths mirror PANEL_WIDTHS in ui-layout.mjs (a test keeps them equal).
+// The editor is laid out as if Pattern were open and slides left when it isn't.
+// ---------------------------------------------------------------------------
+
+var PANEL_WIDTHS = { core: 176, pattern: 213, edit: 432 };
+var homeRects = {}; // editor objects' laid-out positions, by Scripting Name
+
+function panelOf(obj, page) {
+  var v = obj.varname || "";
+  if (/^lane_\d+$/.test(v) || v === "step_num" || v === "ui_lbl_pattern" || v === "ui_lbl_step") return "pattern";
+  if (page >= 0 || v === "page_tab") return "edit";
+  return "";
+}
+
+function deviceWidth() {
+  return (
+    PANEL_WIDTHS.core + (dev.showPattern ? PANEL_WIDTHS.pattern : 0) + (dev.showEdit ? PANEL_WIDTHS.edit : 0)
+  );
+}
+
+function slideEditor(obj) {
+  var v = obj.varname || "";
+  if (!v || !obj.getboxattr || !obj.setboxattr) return;
+  if (!homeRects[v]) {
+    var r = obj.getboxattr("presentation_rect");
+    if (!r || r.length < 4) return;
+    homeRects[v] = [r[0], r[1], r[2], r[3]];
+  }
+  var home = homeRects[v];
+  var dx = dev.showPattern ? 0 : -PANEL_WIDTHS.pattern;
+  obj.setboxattr("presentation_rect", [home[0] + dx, home[1], home[2], home[3]]);
+}
+
 function applyVisibility() {
   if (!self.patcher) return;
   var n = dev.states.length;
@@ -736,11 +773,79 @@ function applyVisibility() {
   while (obj) {
     var longName = String(obj.maxclass).indexOf("live.") === 0 ? liveLongName(obj) : "";
     var p = pageOf(obj, longName);
-    if (p >= 0) {
+    var panel = panelOf(obj, p);
+    if (panel === "pattern") {
+      obj.hidden = !dev.showPattern;
+    } else if (panel === "edit") {
       var s = slotOf(obj, longName);
-      obj.hidden = p !== dev.page || (s >= 0 && s >= n);
+      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n);
+      slideEditor(obj);
     }
     obj = obj.nextobject;
+  }
+}
+
+/** pattern 0|1 and edit 0|1: from the Pattern and Edit toggles. */
+function pattern(v) {
+  setDev({ showPattern: toInt(v, 0) !== 0 });
+  panelsChanged();
+}
+
+function edit(v) {
+  setDev({ showEdit: toInt(v, 0) !== 0 });
+  panelsChanged();
+}
+
+function panelsChanged() {
+  applyVisibility();
+  outlet(OUT_DISPLAY, "width", deviceWidth());
+}
+
+// ---------------------------------------------------------------------------
+// CONTROL STATES: Apply lights up while edits wait; Seed turns accent while unlocked.
+// ---------------------------------------------------------------------------
+
+var COLOR_ACCENT = [1, 0.612, 0.227, 1];
+var COLOR_TEXT = [0.824, 0.824, 0.824, 1];
+var COLOR_DIM = [0.549, 0.549, 0.549, 1];
+var COLOR_NONE = [0, 0, 0, 0];
+var liveByName = null;
+
+function findLive(name) {
+  if (!self.patcher) return null;
+  if (!liveByName) {
+    liveByName = {};
+    var obj = self.patcher.firstobject;
+    while (obj) {
+      if (String(obj.maxclass).indexOf("live.") === 0) {
+        var ln = liveLongName(obj);
+        if (ln) liveByName[ln] = obj;
+      }
+      obj = obj.nextobject;
+    }
+  }
+  return liveByName[name] || null;
+}
+
+function setColor(obj, attr, rgba) {
+  try {
+    obj.message(attr, rgba[0], rgba[1], rgba[2], rgba[3]);
+  } catch (e) {
+    // attribute missing on this Max version: leave the control as it is
+  }
+}
+
+function applyStates() {
+  var apply = findLive("Regenerate");
+  if (apply) {
+    var waiting = dev.dirty && !dev.autoRegen;
+    setColor(apply, "textcolor", waiting ? COLOR_ACCENT : COLOR_DIM);
+    setColor(apply, "bordercolor", waiting ? COLOR_ACCENT : COLOR_NONE);
+  }
+  var seedBox = findLive("Seed");
+  if (seedBox) {
+    setColor(seedBox, "textcolor", dev.seeded ? COLOR_TEXT : COLOR_ACCENT);
+    if (!dev.seeded) seedBox.message("set", dev.activeSeed); // show the playing seed (no output)
   }
 }
 
@@ -776,6 +881,7 @@ function refreshUI() {
     }
   }
   applyVisibility();
+  applyStates();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -806,7 +912,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page };
+  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   regenerateWith(dev.seed);
   store();
@@ -864,9 +970,15 @@ function seed(v) {
   if (dev.ready) regenerate();
 }
 
+/**
+ * seeded 0|1 (Lock). Unlocking changes nothing now: new seeds start at the next loop.
+ * Locking keeps the seed that is playing ("catch a good loop"), so nothing needs applying.
+ */
 function seeded(v) {
-  setDev({ seeded: toInt(v, 1) !== 0 });
-  paramsChanged();
+  var on = toInt(v, 1) !== 0;
+  if (on && !dev.seeded) setDev({ seeded: true, seed: dev.activeSeed });
+  else setDev({ seeded: on });
+  refreshUI();
 }
 
 function steps(v) {
@@ -892,6 +1004,8 @@ function stickiness(v) {
 
 function autoregen(v) {
   setDev({ autoRegen: toInt(v, 0) !== 0 });
+  if (dev.autoRegen && dev.dirty && dev.ready) regenerate(); // turning Auto on applies waiting edits
+  applyStates();
 }
 
 function velocity(v) {
@@ -1197,6 +1311,7 @@ if (typeof module !== "undefined" && module.exports) {
     VERSION: VERSION,
     LIVE_DEFAULTS: LIVE_DEFAULTS,
     pageOf: pageOf,
+    PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf
   };
 }
