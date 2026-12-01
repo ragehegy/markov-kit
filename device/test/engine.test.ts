@@ -168,6 +168,66 @@ describe('device glue', () => {
     expect(api.getDev().rules.map((r: { state: string }) => r.state)).toEqual(['Kick']);
   });
 
+  it('init restores the factory state after edits, keeps playback ready', () => {
+    const fresh = loadMaxJs();
+    fresh.g.loaded();
+    const { g, api, outlets } = loadMaxJs();
+    g.loaded();
+    g.statename(2, 'Hat');
+    g.cell(0, 0, 0.5);
+    g.rule('Snare step % 4 == 2 x8');
+    g.steps(12);
+    g.seed(777);
+    g.rollchance(1, 1);
+    g.density(0.4);
+    outlets.length = 0;
+
+    g.init();
+
+    const d = api.getDev();
+    const f = fresh.api.getDev();
+    expect(d.ready).toBe(true);
+    expect(d.states).toEqual(f.states);
+    expect(d.matrix).toEqual(f.matrix);
+    expect(d.rules).toEqual([]);
+    expect(d.ruleSel).toBe(0);
+    for (const k of ['steps', 'seed', 'seeded', 'startIndex', 'density', 'stickiness', 'velocity', 'gate', 'division', 'autoRegen'])
+      expect(d[k]).toEqual(f[k]);
+    expect(d.rollChance).toEqual(f.rollChance);
+    expect(d.roll).toEqual(f.roll);
+    expect(Array.from(d.sequence)).toEqual(Array.from(f.sequence));
+    // the default structure is written to [pattr] so the next save is clean
+    const stored = outlets.filter((o) => o.n === 4);
+    expect(stored.length).toBe(1);
+    expect(stored[0].args).toEqual(fresh.api.serialize());
+  });
+
+  it('live.* defaults used by init match the engine defaults', () => {
+    const { api } = loadMaxJs();
+    const d = api.getDev();
+    const byName = Object.fromEntries(api.LIVE_DEFAULTS);
+    expect(byName['Steps']).toBe(d.steps);
+    expect(byName['Seed']).toBe(d.seed);
+    expect(byName['Seeded']).toBe(d.seeded ? 1 : 0);
+    expect(byName['Auto Regen']).toBe(d.autoRegen ? 1 : 0);
+    expect(byName['States']).toBe(d.states.length);
+    expect(byName['Start']).toBe(d.startIndex + 1);
+    expect([4, 8, 16, 32][byName['Rate']]).toBe(d.division);
+    expect(byName['Velocity']).toBe(d.velocity);
+    expect(byName['Gate']).toBe(d.gate);
+    expect(byName['Density']).toBe(d.density);
+    expect(byName['Stickiness']).toBe(d.stickiness);
+    for (let i = 1; i <= 8; i++) expect(byName[`Roll ${i}`]).toBe(d.rollChance[i - 1]);
+    expect(byName['Roll Count']).toBe(d.roll.count);
+    expect(byName['Roll Offset']).toBe(d.roll.offset);
+    expect(byName['Roll Velocity']).toBe(d.roll.velScale);
+  });
+
+  it('exposes the device version', () => {
+    const { api } = loadMaxJs();
+    expect(api.VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it('pos clock plays notes, dedupes, phase-locks to song position', () => {
     const { g, outlets } = loadMaxJs();
     g.loaded();

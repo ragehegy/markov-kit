@@ -281,7 +281,7 @@ This part is 8x8 + 8x3 objects, so script it rather than wiring it by hand:
 
 **VERIFIED:** the builder's `patcher.newdefault`, `patcher.connect`,
 `Maxobj.varname`, `Maxobj.setattr` and `Maxobj.setboxattr("presentation_rect", ...)`
-calls all work in Max 8, and so do `markov_layout.js`'s (all 32 controls found and
+calls all work in Max 8, and so do `markov_layout.js`'s (all 33 controls found and
 placed). If attribute setting ever fails, it posts "skipped attribute" and goes on. Then just
 drag the objects into place in presentation yourself.
 
@@ -388,4 +388,5 @@ spaces, so it should parse the same as `[3 7 19]`.
 | `rule <text>` / `text <text>`, `selectrule i`, `removerule` (selected) or `removerule i`, `clearrules` | | step-weight rules |
 | `pos bars beats units res tempo num den` | | clock (from transport) |
 | `bang`, `reset`, `tempo f` | | fallback clock |
+| `init` | | factory reset: states, matrix, rules and every knob (from the Reset button) |
 | `refreshui`, `dump` | | UI / debug |

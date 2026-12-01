@@ -50,6 +50,7 @@ var CONTROLS = [
   ["Rate", "Core", 860, 126, 60, 15],
   ["Velocity", "Core", 924, 126, 40, 15],
   ["Normalize", "Core", 860, 148, 15, 15],
+  ["Reset", "Core", 944, 148, 15, 15],
 
   ["Density", "Macros", 1010, 16, 44, 48],
   ["Stickiness", "Macros", 1010, 66, 44, 48],
@@ -86,6 +87,7 @@ var LABELS = [
   ["Start", 908, 90, 30, 14],
   ["Vel", 966, 126, 30, 14],
   ["Normalize", 877, 148, 60, 14],
+  ["Reset", 961, 148, 44, 14],
   ["Count", 1232, 118, 40, 14],
   ["Remove", 1357, 78, 50, 14],
   ["Clear", 1457, 78, 50, 14],

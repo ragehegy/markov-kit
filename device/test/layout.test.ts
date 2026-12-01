@@ -56,7 +56,7 @@ function fullDevice(): Box[] {
     makeBox('prepend'), makeBox('t'), makeBox('route'),
   ];
   for (const n of ['Steps', 'Seed', 'States', 'Start', 'Velocity', 'Roll Count']) list.push(live('live.numbox', n));
-  for (const n of ['New Seed', 'Regenerate', 'Normalize', 'Remove Rule', 'Clear Rules']) list.push(live('live.button', n));
+  for (const n of ['New Seed', 'Regenerate', 'Normalize', 'Reset', 'Remove Rule', 'Clear Rules']) list.push(live('live.button', n));
   for (const n of ['Seeded', 'Auto Regen']) list.push(live('live.toggle', n));
   list.push(live('live.menu', 'Rate'));
   for (const n of ['Gate', 'Density', 'Stickiness', 'Roll Offset', 'Roll Velocity']) list.push(live('live.dial', n));
@@ -65,11 +65,11 @@ function fullDevice(): Box[] {
 }
 
 describe('layout script', () => {
-  it('finds all 32 controls and places them', () => {
+  it('finds all 33 controls and places them', () => {
     const dev = fullDevice();
     const { g, posts } = load(dev);
     g.layout();
-    expect(posts.join('')).toContain('total: 32/32 controls');
+    expect(posts.join('')).toContain('total: 33/33 controls');
     const roll3 = dev.find((b) => b.longname === 'Roll 3')!;
     expect(roll3.box.presentation).toBe(1);
     expect(roll3.box.presentation_rect).toEqual([1232, 16, 44, 48]);
@@ -91,8 +91,8 @@ describe('layout script', () => {
     const out = posts.join('');
     expect(out).toContain('Rolls: 10/11');
     expect(out).toContain('MISSING  Roll 5');
-    expect(out).toContain('Core: 11/12');
-    expect(out).toContain('total: 30/32 controls');
+    expect(out).toContain('Core: 12/13');
+    expect(out).toContain('total: 31/33 controls');
   });
 
   it('re-running layout does not duplicate labels', () => {

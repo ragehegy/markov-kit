@@ -89,6 +89,7 @@ comment label (font size 9) next to or above each one.
 | Rate menu | `860 126 60 15` | (shows its value) |
 | Velocity numbox | `924 126 40 15` | `Vel` at `966 126 30 14` |
 | Normalize button | `860 148 15 15` | `Normalize` at `877 148 60 14` |
+| Reset button | `944 148 15 15` | `Reset` at `961 148 44 14` |
 
 ### Macros (x 1010–1064)
 

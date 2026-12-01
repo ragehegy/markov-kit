@@ -41,6 +41,8 @@ autowatch = 1; // reload when the file is saved (handy while developing)
 // guaranteed to be the jsthis in every Max version, so never rely on it there.
 var self = this;
 
+var VERSION = "0.1.0";
+
 var OUT_NOTE = 0;
 var OUT_GRACE = 1;
 var OUT_DISPLAY = 2;
@@ -427,39 +429,57 @@ function defaultStateAt(i) {
   return { name: name, note: note, isRest: name === "Rest" };
 }
 
-var dev = {
-  // structure: persisted in the [pattr] blob
-  states: defaultStates(5),
-  matrix: DEFAULT_MATRIX.map(function (r) {
-    return r.slice();
-  }),
-  rules: [],
-  ruleSel: 0, // index selected in rules_menu (owned here, not by [umenu]/[i])
-  // scalars: persisted by their live.* objects
-  steps: 16,
-  seed: 1234,
-  seeded: true,
-  startIndex: 0,
-  density: 0,
-  stickiness: 0,
-  velocity: 100,
-  gate: 0.5,
-  division: 16,
-  autoRegen: false,
-  rollChance: filled(LIMITS.maxStates, 0),
-  roll: { count: 1, offset: 0.5, velScale: 0.55 },
-  // derived
-  sequence: [],
-  rolls: [],
-  activeSeed: 1234, // seed that produced `sequence` (differs from `seed` when unseeded)
-  dirty: false,
-  // playback
-  tempo: DEFAULT_TEMPO,
-  lastAbsStep: -1,
-  tickCount: -1,
-  playedSinceRegen: false,
-  ready: false
-};
+/** Factory state. `init` and a fresh device both start from this. */
+function defaultDev() {
+  return {
+    // structure: persisted in the [pattr] blob
+    states: defaultStates(5),
+    matrix: DEFAULT_MATRIX.map(function (r) {
+      return r.slice();
+    }),
+    rules: [],
+    ruleSel: 0, // index selected in rules_menu (owned here, not by [umenu]/[i])
+    // scalars: persisted by their live.* objects
+    steps: 16,
+    seed: 1234,
+    seeded: true,
+    startIndex: 0,
+    density: 0,
+    stickiness: 0,
+    velocity: 100,
+    gate: 0.5,
+    division: 16,
+    autoRegen: false,
+    rollChance: filled(LIMITS.maxStates, 0),
+    roll: { count: 1, offset: 0.5, velScale: 0.55 },
+    // derived
+    sequence: [],
+    rolls: [],
+    activeSeed: 1234, // seed that produced `sequence` (differs from `seed` when unseeded)
+    dirty: false,
+    // playback
+    tempo: DEFAULT_TEMPO,
+    lastAbsStep: -1,
+    tickCount: -1,
+    playedSinceRegen: false,
+    ready: false
+  };
+}
+
+var dev = defaultDev();
+
+/**
+ * Default value of every live.* control, by Long Name, in Live parameter units.
+ * Must match defaultDev() (a test checks this). `init` pushes these to the UI.
+ */
+var LIVE_DEFAULTS = [
+  ["Steps", 16], ["Seed", 1234], ["Seeded", 1], ["Auto Regen", 0],
+  ["States", 5], ["Start", 1], ["Rate", 2], ["Velocity", 100], ["Gate", 0.5],
+  ["Density", 0], ["Stickiness", 0],
+  ["Roll 1", 0], ["Roll 2", 0], ["Roll 3", 0], ["Roll 4", 0],
+  ["Roll 5", 0], ["Roll 6", 0], ["Roll 7", 0], ["Roll 8", 0],
+  ["Roll Count", 1], ["Roll Offset", 0.5], ["Roll Velocity", 0.55]
+];
 
 function setDev(changes) {
   dev = withChanges(dev, changes);
@@ -682,7 +702,7 @@ function refreshUI() {
   }
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
-  uiSet("status", (dev.dirty ? "changed: press Regenerate" : "ok") + "  seed " + dev.activeSeed);
+  uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: press Regenerate" : "ok") + "  seed " + dev.activeSeed);
   var menu = ui("rules_menu");
   if (menu) {
     menu.message("clear");
@@ -703,6 +723,49 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
+}
+
+/**
+ * init: back to the factory state (states, matrix, rules, every knob).
+ * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
+ */
+function init() {
+  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount };
+  dev = withChanges(defaultDev(), keep);
+  regenerateWith(dev.seed);
+  store();
+  retimeClock();
+  pushLiveDefaults();
+  var entry = self.patcher ? self.patcher.getnamed("rule_entry") : null;
+  if (entry) entry.message("clear");
+  refreshUI();
+}
+
+/** Show the defaults on the live.* controls without making them send (set = no output). */
+function pushLiveDefaults() {
+  if (!self.patcher) return;
+  var byName = {};
+  var obj = self.patcher.firstobject;
+  while (obj) {
+    if (String(obj.maxclass).indexOf("live.") === 0) {
+      var ln = liveLongName(obj);
+      if (ln) byName[ln] = obj;
+    }
+    obj = obj.nextobject;
+  }
+  for (var i = 0; i < LIVE_DEFAULTS.length; i++) {
+    var target = byName[LIVE_DEFAULTS[i][0]];
+    if (target) target.message("set", LIVE_DEFAULTS[i][1]);
+  }
+}
+
+function liveLongName(obj) {
+  try {
+    var v = obj.getattr("_parameter_longname");
+    return v instanceof Array ? v.join(" ") : String(v || "");
+  } catch (e) {
+    return "";
+  }
 }
 
 function refreshui() {
@@ -1022,7 +1085,7 @@ function list() {
 // ---- debugging --------------------------------------------------------------
 
 function dump() {
-  post("---- markov.js ----\n");
+  post("---- markov.js v" + VERSION + " ----\n");
   post("states: " + dev.states.map(function (s) { return s.name + "(" + s.note + (s.isRest ? ",rest" : "") + ")"; }).join(" ") + "\n");
   for (var r = 0; r < dev.matrix.length; r++) post("row " + r + ": " + dev.matrix[r].join(" ") + "  sum " + rowSum(dev.matrix[r]) + "\n");
   post("seed " + dev.seed + " active " + dev.activeSeed + " seeded " + dev.seeded + " steps " + dev.steps + "\n");
@@ -1054,6 +1117,8 @@ if (typeof module !== "undefined" && module.exports) {
     computeRolls: computeRolls,
     serialize: serialize,
     deserialize: deserialize,
-    getDev: function () { return dev; }
+    getDev: function () { return dev; },
+    VERSION: VERSION,
+    LIVE_DEFAULTS: LIVE_DEFAULTS
   };
 }

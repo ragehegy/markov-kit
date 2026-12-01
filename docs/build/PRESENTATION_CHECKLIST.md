@@ -1,6 +1,6 @@
 # Presentation checklist
 
-Everything that should be in the device view, by group. **32 controls** you made by
+Everything that should be in the device view, by group. **33 controls** you made by
 hand, plus the builder's grid. The labels, headers and panels come from
 `markov_layout.js` (or make them yourself from [LAYOUT.md](LAYOUT.md)).
 
@@ -27,11 +27,11 @@ hand, plus the builder's grid. The labels, headers and panels come from
 | Group | Count | Objects (Long Name for live.*, Scripting Name otherwise) |
 |---|---|---|
 | Status strip | 2 | `status` comment, `step_num` number box (from `route` outlet 0) |
-| Core | 12 | Steps, Seed, New Seed, Regenerate, Seeded, Auto Regen, States, Start, `start_name` comment, Rate, Velocity, Normalize |
+| Core | 13 | Steps, Seed, New Seed, Regenerate, Seeded, Auto Regen, States, Start, `start_name` comment, Rate, Velocity, Normalize, Reset |
 | Macros | 3 | Density, Stickiness, Gate |
 | Rolls | 11 | Roll 1, Roll 2, Roll 3, Roll 4, Roll 5, Roll 6, Roll 7, Roll 8, Roll Offset, Roll Velocity, Roll Count |
 | Step weights | 4 | `rule_entry` textedit, `rules_menu` umenu, Remove Rule, Clear Rules |
-| **Total** | **32** | |
+| **Total** | **33** | |
 
 The script finds the step number box and the rule textedit by themselves when there
 is only one plain `number` and one `textedit` that the builder didn't make. If you

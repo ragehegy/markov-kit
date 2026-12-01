@@ -196,6 +196,7 @@ is set to **Int** so they still display whole numbers. The JS rounds the values.
 | 10 | `live.numbox` | Velocity / Vel | Int (0-255) | `1 127` | Int | 100 | `[prepend velocity]` |
 | 11 | `live.dial` | Gate / Gate | Float | `0.05 1.` | Float | 0.5 | `[prepend gate]` |
 | 12 | `live.button` | Normalize / Norm | – | – | – | – | `[t b]` → message `normalize` |
+| 13 | `live.button` | Reset / Reset | – | – | – | – | `[t b]` → message `init` (factory reset) |
 
 Wiring details for the buttons (rows 3, 4, 12):
 

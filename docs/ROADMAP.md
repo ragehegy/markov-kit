@@ -102,29 +102,29 @@ What the move touches (all mechanical, tests catch mistakes):
 - [x] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
 - [x] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
 - [x] Fix every relative link in the docs (`npm run check:links`; CI will run it in Phase 6).
-- [ ] The device itself doesn't change: users keep `markov.js` next to the `.amxd`, and the
-      frozen build embeds it.
+- [x] The device itself doesn't change: the frozen `.amxd` embeds `markov.js`, so users
+      only need the `.amxd`.
 
 ---
 
 ## Phase 1: Release blockers (must be done before anyone downloads it)
 
-- [ ] **Ship a clean default state.** The frozen `device/Markov Kit.amxd`
+- [x] **Ship a clean default state.** The frozen `device/Markov Kit.amxd`
       still holds test data (`Hat` state, a 0.50 cell, a Snare rule, status "seed 777").
       A fresh drop would load it.
-  - [ ] Add an `init` message to `markov.js` that restores the defaults (5 states,
-        default matrix, no rules) and a test for it.
-  - [ ] Unfreeze, send `init`, set every `live.*` control to its initial value, refreeze, save.
-  - [ ] Check: drop the device into a **new empty Set**. It must show Kick/Snare/Hats/Perc/Rest,
+  - [x] Add an `init` message to `markov.js` that restores the defaults (5 states,
+        default matrix, no rules) and a test for it. Wired to a new **Reset** button.
+  - [x] Unfreeze, send `init`, set every `live.*` control to its initial value, refreeze, save.
+  - [x] Check: drop the device onto a **new track**. It must show Kick/Snare/Hats/Perc/Rest,
         Seed 1234, Steps 16, no rules.
-- [ ] **Version the device.** Show `v0.1.0` in the device (status line or a small comment)
-      and in the file name: `Markov Kit v0.1.0.amxd`.
+- [x] **Version the device.** `v0.1.0` shows in the status line. The release asset is named
+      `Markov Kit v0.1.0.amxd` (repo file stays `device/Markov Kit.amxd`).
 - [x] **License:** add MIT `LICENSE`.
-- [ ] **Rename to Markov Kit** everywhere (device file, device title, docs). Keep "Ableton"
+- [x] **Rename to Markov Kit** everywhere (device file, device title, docs). Keep "Ableton"
       and "Max" out of the name; use them only to say what it runs in.
 - [x] **Restructure the repo** (see "Repository structure" below) before writing new docs,
       so links are written once.
-- [ ] **Release build process** written down in `docs/dev/RELEASING.md` (see Phase 3), so
+- [x] **Release build process** written down in `docs/dev/RELEASING.md` (see Phase 3), so
       every release repeats the steps above.
 
 ## Phase 2: Device polish for musicians
@@ -135,7 +135,7 @@ What the move touches (all mechanical, tests catch mistakes):
 - [ ] **Clear labels.** Rename Short Names users see in automation lanes
       (`Dice` to `New Seed`, `Norm` to `Normalize`, `R.Vel` to `Roll Vel`).
 - [ ] **Hint text in the empty rule box**, for example `e.g. Snare step % 4 == 2 x3`.
-- [ ] **Reset button** (sends `init`) so users can get back to a known start.
+- [x] **Reset button** (sends `init`) so users can get back to a known start. (Done in Phase 1.)
 - [ ] **Colors and spacing** pass: one accent color, section panels, readable at 100% zoom.
 - [ ] **Presets:** 3 to 5 `.adv` presets (Four on the floor, Broken beat, Sparse hats,
       Fills), saved from Live.
