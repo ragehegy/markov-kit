@@ -212,7 +212,7 @@ Where each doc lives: see **Repository structure** below.
 
 ## Phase 5: Publish
 
-- [ ] Tag `v0.1.0`; GitHub Release with the `.amxd`, presets and a short changelog.
+- [x] Tag `v0.1.0`; GitHub Release with the device zipped (`Markov Kit.amxd` inside; GitHub turns spaces in asset names into dots) and a short changelog (2026-12-01). Presets come later.
 - [x] `CHANGELOG.md` (draft, updated for UI v2 on 2026-12-01). Release text, repo settings
       and the maxforlive.com listing are drafted in [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [x] GitHub repo description and topics (set 2026-12-01). Social preview image waits for the

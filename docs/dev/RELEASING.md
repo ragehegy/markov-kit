@@ -75,7 +75,8 @@ the test track afterwards.
 
 1. Update `CHANGELOG.md`.
 2. Commit and push, then tag: `git tag v<version> && git push --tags`.
-3. Create a GitHub Release from the tag. Attach the `.amxd` renamed to
-   `Markov Kit v<version>.amxd`, plus the presets.
-4. **maxforlive.com listing** (owner action, needs their account): update the listing with
-   the new file and changelog.
+3. Create a GitHub Release from the tag. Attach `Markov-Kit-v<version>.zip` holding a folder
+   with `Markov Kit.amxd` (and the presets). Don't attach the bare `.amxd`: GitHub turns the
+   spaces into dots, and Live shows the file name as the device's title.
+4. **maxforlive.com listing** (owner action, needs their account): upload
+   `device/Markov Kit.amxd` and update the text: https://maxforlive.com/library/device/17588/markov-kit

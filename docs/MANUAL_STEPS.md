@@ -42,12 +42,12 @@ After Claude builds it:
 
 ## UI v2, milestone 7 (docs)
 
-- [ ] Skim [Quick start](user/QUICK_START.md), [Controls](user/CONTROLS.md) and
-      [Rules](user/RULES.md) next to the device: does every name match what you see?
+- [x] Skim [Quick start](user/QUICK_START.md), [Controls](user/CONTROLS.md) and
+      [Rules](user/RULES.md) next to the device. Owner: done (2026-12-01).
 - [x] Read the [Recipes](user/RECIPES.md) "Four on the floor" table and try it: Kick on
       steps 1, 5, 9, 13 every time. Owner: recipes OK (2026-12-01).
-- [ ] Approve the updated [CHANGELOG](../CHANGELOG.md) and
-      [release drafts](release/RELEASE_v0.1.0.md) text.
+- [x] Approve the updated [CHANGELOG](../CHANGELOG.md) and
+      [release drafts](release/RELEASE_v0.1.0.md) text (publishing approved 2026-12-01).
 
 ## UI v2, milestone 5 (rules editor)
 
@@ -110,7 +110,7 @@ After Claude builds it:
       `controls-overview.png`, `hero.gif` (16 real frames, one per step, 64 BPM).
 - [x] Rules screenshot: the owner clicked **Rules** (the tab doesn't take background clicks);
       Claude added three rules and took `docs/assets/rules-page.png` (2026-12-01).
-- [ ] Delete the "Markov Kit demo" track from your Set (or keep it to play with).
+- [x] ~~Delete the demo track~~: not needed, the owner moves on to new Live Sets.
 - [x] ~~Record a 20-second audio or screen+audio clip~~: skipped for v0.1.0, the owner does
       audio in a later phase (2026-12-01).
 - [ ] Approve the screenshots and the GIF.
@@ -129,14 +129,14 @@ note lengths in automated tests. You:
       the description? Owner: OK (2026-12-01).
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
       [Quick start](user/QUICK_START.md) alone. Note where they get stuck. In progress
-      (2026-12-01); Claude prompts you with a step-by-step test guide when the rest is ready.
+      (2026-12-01). Step-by-step guide: [release/FRESH_EYES_TEST.md](release/FRESH_EYES_TEST.md).
 
 ## Phase 5: publishing
 
 - [x] Approve the `CHANGELOG.md` and the release text Claude drafts. Owner: publishing
       approved (2026-12-01).
-- [x] Approve creating the `v0.1.0` tag and GitHub Release (public). Approved 2026-12-01; not
-      created yet (see below).
+- [x] Approve creating the `v0.1.0` tag and GitHub Release (public). Published 2026-12-01:
+      https://github.com/ragehegy/markov-kit/releases/tag/v0.1.0 (`Markov-Kit-v0.1.0.zip`).
 - [x] Approve the GitHub repo description and topics. Approved and set by Claude (2026-12-01).
 - [ ] Social preview image: Claude makes it (`docs/assets/social-preview.png`, 1280 x 640) and
       prompts you; then upload it in **Settings > General > Social preview** (no API for it).
@@ -145,7 +145,9 @@ note lengths in automated tests. You:
       anyone else, including the maxforlive.com listing.
 - [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
       (2026-12-01): https://maxforlive.com/library/device/17588/markov-kit Claude updates its description and guide when asked.
-- [ ] Point the listing's download/source links at the GitHub Release once it exists.
+- [ ] Update the maxforlive.com listing: it still has the pre-UI-v2 prototype. Upload
+      `device/Markov Kit.amxd` and the images, and paste the text (or use the Claude prompt)
+      from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md#3-maxforlivecom-listing-owner-updates-it-with-their-account).
 
 ## Phase 6: project hygiene
 
