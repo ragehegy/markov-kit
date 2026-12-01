@@ -41,7 +41,7 @@ listing text below is still to be pasted in by the owner.
 ## 3. maxforlive.com listing (owner updates it with their account)
 
 **Live:** https://maxforlive.com/library/device/17588/markov-kit (created by the owner,
-2026-12-01, with the pre-UI-v2 prototype file). To bring it up to v0.1.0:
+2026-12-01; updated to v0.1.0 the same day with the values below).
 
 **File to upload:** `device/Markov Kit.amxd` in this repo
 (`~/projects/markov-kit/device/Markov Kit.amxd`). It's byte-identical to the copy in your User

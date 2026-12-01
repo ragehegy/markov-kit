@@ -129,7 +129,7 @@ note lengths in automated tests. You:
       the description? Owner: OK (2026-12-01).
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
       [Quick start](user/QUICK_START.md) alone. Note where they get stuck. In progress
-      (2026-12-01). Step-by-step guide: [release/FRESH_EYES_TEST.md](release/FRESH_EYES_TEST.md).
+      (test running 2026-12-01). Step-by-step guide: [release/FRESH_EYES_TEST.md](release/FRESH_EYES_TEST.md).
 
 ## Phase 5: publishing
 
@@ -145,7 +145,7 @@ note lengths in automated tests. You:
       anyone else, including the maxforlive.com listing.
 - [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
       (2026-12-01): https://maxforlive.com/library/device/17588/markov-kit Claude updates its description and guide when asked.
-- [ ] Update the maxforlive.com listing: it still has the pre-UI-v2 prototype. Upload
+- [x] Update the maxforlive.com listing (owner, 2026-12-01: v0.1.0 file, images and text). Upload
       `device/Markov Kit.amxd` and the images, and paste the text (or use the Claude prompt)
       from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md#3-maxforlivecom-listing-owner-updates-it-with-their-account).
 

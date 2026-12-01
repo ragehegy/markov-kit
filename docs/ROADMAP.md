@@ -219,8 +219,7 @@ Where each doc lives: see **Repository structure** below.
       demo-media pass.
 - [x] Repository public (owner, 2026-12-01); `main` protected by a ruleset.
 - [x] **BLOCKER for public launch: maxforlive.com listing.** Created and device uploaded by the
-      owner (2026-12-01). Still to do: final description and guide (Claude, when asked),
-      screenshots, and links to the GitHub Release.
+      owner (2026-12-01) and updated to v0.1.0 with the new file, images, description and guide.
 
 ## Phase 6: Project hygiene (can run alongside)
 
