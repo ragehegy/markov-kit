@@ -1,77 +1,102 @@
 # Controls
 
-The device has three always-visible sections on the left (**Play**, **Feel**, **Pattern**)
-and one panel on the right that shows **Drums**, **Rolls** or **Rules**: pick it with the
-vertical tabs. Hover any control in Live to see the same help in the Info View.
+Markov Kit opens as a narrow strip with two columns, **Generate** and **Feel**. Two buttons at the
+bottom fold out more:
 
-<!-- screenshot: full device with the sections labelled (docs/assets/controls-overview.png) -->
+- **Pattern** shows the pattern view: every drum's hits, step by step.
+- **Edit** shows the editor, with four tabs: **Chance**, **Rolls**, **Rules** and **Drums**.
 
-Names in brackets are the parameter names you see in automation lanes and MIDI mapping.
+Hover any control in Live to see the same help in the Info View. The names below are the ones
+Live shows in automation lanes, MIDI mapping and on Push.
 
-## Play
+<!-- screenshot: full device with Pattern and Edit open (docs/assets/controls-overview.png) -->
+
+## Generate
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| Status line | | Version, whether the pattern is up to date, and the seed it was built from. |
-| **New pattern** (New Seed) | button | Builds a new random pattern. |
-| **Apply changes** (Regenerate) | button | Rebuilds the pattern with your latest edits. |
-| **Reset** | button | Back to the factory state: default drums, chances, knobs, no rules. |
-| **Lock pattern** (Seeded) | on/off (on) | On: the pattern repeats exactly. Off: a new pattern every loop; the status line shows each one's seed so you can keep it. |
-| **Auto apply** (Auto Regen) | on/off (off) | On: every edit applies straight away. Off: edits wait for **Apply changes**. |
+| **New** | button | Builds a new random pattern from a new seed. |
+| **Seed** | 0 to 16,777,215 (1234) | The number the pattern is built from. Same seed and settings, same pattern. Turns orange while **Lock** is off and shows each new loop's seed. |
+| **Lock** | on/off (on) | On: the pattern repeats exactly. Off: a new pattern every loop. Turning Lock back on keeps the one playing. |
+| **Apply** | button | Rebuilds the pattern with your latest edits. It lights up orange while edits are waiting. |
+| **Auto** | on/off (off) | On: every edit applies straight away. Off: edits wait for **Apply**. |
 | **Steps** | 1 to 512 (16) | Length of the pattern. 16 steps at 1/16 = one bar of 4/4. |
 | **Rate** | 1/4, 1/8, 1/16, 1/32 (1/16) | Length of one step. Follows Live's tempo. |
-| **Seed** | 0 to 16,777,215 (1234) | The number the pattern is built from. Same seed and settings, same pattern. |
 
 ## Feel
 
-These shape the groove **without** changing the chance table. Turn them back to 0 and the
-table plays exactly as written.
+These shape the groove **without** changing the chances on the Chance page. Turn them back to 0
+and the chances play exactly as set.
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| **Busy** (Density) | -1 to 1 (0) | Right: busier (silence gets up to 8x less likely). Left: sparser (up to 8x more likely). Needs a drum marked as rest. |
-| **Repeats** (Stickiness) | -1 to 1 (0) | Right: drums repeat themselves (up to 8x more likely). Left: drums change more often. |
-| **Length** (Gate) | 0.05 to 1 (0.5) | Note length as a share of the step. |
-| **Velocity** | 1 to 127 (100) | How hard each main hit plays. |
+| **Busy** | -1 to 1 (0) | Right: busier (silence gets up to 8x less likely). Left: sparser (up to 8x more likely). Needs a drum marked as Rest. |
+| **Repeats** | -1 to 1 (0) | Right: drums repeat themselves (up to 8x more likely). Left: drums change more often. |
+| **Length** | 0.05 to 1 (0.5) | Note length as a share of the step. Applies instantly. |
+| **Velocity** | 1 to 127 (100) | How hard each main hit plays. Applies instantly. |
+| **Pattern**, **Edit** | on/off | Fold the pattern view and the editor out or in. Saved with the Set, not automatable. |
 
 ## Pattern
 
-One line per drum: its name, then `x` = hit, `r` = hit with roll notes, `.` = another drum or
-silence. Patterns longer than 32 steps show their first 32. **step** shows the step playing now.
+One row per drum (Rest isn't shown), one cell per step, numbered from 1.
 
-## Drums page
+- A coloured cell is a hit, in the drum's colour. A dark notch on its right edge means the hit rolls.
+- The lighter column is the step playing now; its number turns orange.
+- Patterns longer than 32 steps show 32 at a time, following the playhead.
+- The whole view dims while edits wait for **Apply**.
+- On the **Rules** tab, rings mark the selected rule's steps and clicks edit the rule. See [Rules](RULES.md).
 
-The drums and the **chance table**: what's likely to play next.
+## Chance tab
+
+What's likely to play **next**. One bar per drum: the bar for Kick shows how likely each drum is
+to follow a Kick. A wider segment = more likely. Segments show the drum's initial when there's
+room (`–` = Rest).
 
 | Control | What it does |
 |---|---|
-| **Drum** | The name. Rules use it, for example `Snare step % 4 == 2 x3`. Names must be different. |
-| **Note** | The MIDI note it plays. Defaults match a Drum Rack: Kick 36, Snare 38, Hats 42, Perc 37. `-1` = silent. |
-| **Rest** | Marks the drum that plays nothing (silence). Only one can be the rest. **Busy** works on it. |
-| Chance table | **Row** = the drum playing now, **column** = the drum on the next step. A bigger number = more likely. Rows don't need to add up to 1; the device scales them. |
-| **Drums** (States), 2 to 8 (5) | How many drums. Added drums are Tom, Ride and Clap, each with an equal share of every row. |
-| **Start**, 1 to 8 (1) | Which drum plays on the first step. Its name shows next to the box. |
-| **Even out rows** (Normalize) | Scales every row to add up to 1, keeping the balance between its numbers. |
+| Click a bar | Selects it. The line at the bottom reads its chances in percent: `After Kick: K 5 S 20 ...` |
+| Drag a segment | Changes that chance. Sent when you let go. |
+| **Size** \| **Edge** | Size: dragging a segment makes it bigger or smaller and the rest of the bar rescales. Edge: dragging moves the border between that segment and the next; only those two change. |
+| **Even out** | Scales every bar so its numbers add up to 1, keeping the balance between them. |
 
-[Markov basics](../concepts/MARKOV_BASICS.md) explains the chance table with a worked example.
+[Markov basics](../concepts/MARKOV_BASICS.md) explains these chances with a worked example.
 
-## Rolls page
+## Rolls tab
 
 A roll adds quick extra hits after a drum, like a drag or flam. Rolls never change which
 drums play.
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| One dial per drum (Roll 1 to Roll 8) | 0 to 1 (0) | Chance that a hit on that drum gets roll notes. 1 = every time. The rest never rolls. |
-| **Hits** (Roll Count) | 1 to 4 (1) | How many extra hits follow. |
-| **Where** (Roll Offset) | 0 to 0.95 (0.5) | Where in the step they start. 0.5 = halfway. More hits spread from there to the end of the step. |
-| **Volume** (Roll Velocity) | 0.05 to 1 (0.55) | Roll hits' loudness as a share of **Velocity**. |
+| One slider per drum (Roll 1 to Roll 8) | 0 to 1 (0) | Chance that a hit on that drum gets roll hits. 1 = every time. The slider has the drum's colour and name. Rest has none. |
+| **Hits** | 1 to 4 (1) | How many extra hits follow. |
+| **Where** | 0 to 0.95 (0.5) | Where in the step they start. 0.5 = halfway. More hits spread from there to the end of the step. |
+| **Volume** | 0.05 to 1 (0.55) | Roll hits' loudness as a share of **Velocity**. |
 
-## Rules page
+## Rules tab
+
+Make a drum more or less likely on chosen steps: a list of rules and an editor for the selected
+one. Everything is explained in [Rules](RULES.md).
 
 | Control | What it does |
 |---|---|
-| Rule box | Type a rule, press **Return**. See [Rules](RULES.md). Two examples are printed below it. |
-| Menu | Your rules. Pick one to select it. |
-| **Remove** | Deletes the selected rule. |
-| **Clear all** | Deletes every rule. |
+| List | Your rules, for example `Kick · every 4 · ×16`. Click one to edit it. |
+| **Add**, **Delete**, **Clear** | Add a rule, delete the selected one, delete them all. |
+| **◀ ▶** | The rule's drum. |
+| **Every** \| **Steps** | Every Nth step (drag the numbers), or exactly the steps switched on in the strip. |
+| Strip | Steps 1 to 16 (more pages for longer patterns). Click to switch a step on or off. Step 1 is locked. |
+| **Strength** | Never ... No change (the tick) ... ×16. |
+
+## Drums tab
+
+| Control | What it does |
+|---|---|
+| Colour chip | The drum's colour, used in the pattern view and on its roll slider. Rest is grey. |
+| **Name** | The drum's name. Rules use it. Names must be different. |
+| **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. |
+| **Rest** | Marks the drum that plays nothing (silence). Only one can be the rest. **Busy** works on it. |
+| **Start** | Which drum plays on step 1. Pick one. |
+| **Drums**, 2 to 8 (5) | How many drums. Added drums are Tom, Ride and Clap, each with an equal share of every bar. |
+| **Reset** | Back to the factory state: default drums, chances and knobs, no rules. |
+
+The device's version shows in the bottom-right corner of the Drums tab.

@@ -26,20 +26,21 @@ Here's the factory Kick row:
 | chance | 0.05 | 0.20 | 0.25 | 0.20 | 0.30 |
 
 So after a kick: 5% another kick, 20% snare, 25% hats, 20% perc, 30% silence. Each row adds up
-to 1 (100%). If you type numbers that don't add up, the device scales the row for you; the
-balance between the numbers is what counts. **Even out rows** writes the scaled numbers back.
-On the device, the matrix is the chance table in the **Drums** tab.
+to 1 (100%). If the numbers don't add up, the device scales the row for you; the
+balance between the numbers is what counts. **Even out** writes the scaled numbers back.
+On the device, each row is one bar on the **Chance** tab: the Kick bar is this row, drawn as
+coloured segments as wide as each chance.
 
 ### Walking the chain
 
-Start on Kick (the **Start** state). For step 1, roll the Kick die: say it lands on Snare.
-For step 2, roll the Snare die. And so on for every step. The pattern lanes show the result.
+Step 1 plays Kick (the **Start** drum). For step 2, roll the Kick die: say it lands on Snare.
+For step 3, roll the Snare die. And so on for every step. The pattern view shows the result.
 
 ## The seed: making randomness repeatable
 
 The "dice rolls" come from a number generator. Give it the same starting number, the **seed**,
 and it produces the same rolls in the same order. That's why seed 1234 always gives the same
-pattern, and why **New pattern** gives a new one. Untick **Lock pattern** and the device
+pattern, and why **New** gives a new one. Turn **Lock** off and the device
 picks a fresh seed every loop.
 
 ## How the controls bend the odds
@@ -56,7 +57,7 @@ your matrix
 ```
 
 Then, as a separate pass, **Rolls** decide which hits get extra roll hits. That pass uses its
-own dice, so turning a roll dial never changes which drums play.
+own dice, so moving a roll slider never changes which drums play.
 
 ## Why a Markov chain sounds musical
 

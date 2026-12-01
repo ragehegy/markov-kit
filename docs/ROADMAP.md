@@ -212,7 +212,7 @@ Where each doc lives: see **Repository structure** below.
 ## Phase 5: Publish
 
 - [ ] Tag `v0.1.0`; GitHub Release with the `.amxd`, presets and a short changelog.
-- [x] `CHANGELOG.md` (draft; finalize after the UI design session). Release text, repo settings
+- [x] `CHANGELOG.md` (draft, updated for UI v2 on 2026-12-01). Release text, repo settings
       and the maxforlive.com listing are drafted in [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [ ] GitHub repo description, topics (`max-for-live`, `ableton-live`, `markov-chain`,
       `drum-machine`, `generative-music`), social preview image.

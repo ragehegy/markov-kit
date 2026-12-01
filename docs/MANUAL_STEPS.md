@@ -40,6 +40,15 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## UI v2, milestone 7 (docs)
+
+- [ ] Skim [Quick start](user/QUICK_START.md), [Controls](user/CONTROLS.md) and
+      [Rules](user/RULES.md) next to the device: does every name match what you see?
+- [ ] Read the [Recipes](user/RECIPES.md) "Four on the floor" table and try it: Kick on
+      steps 1, 5, 9, 13 every time.
+- [ ] Approve the updated [CHANGELOG](../CHANGELOG.md) and
+      [release drafts](release/RELEASE_v0.1.0.md) text.
+
 ## UI v2, milestone 5 (rules editor)
 
 - [x] Reload the device (Claude left a fresh copy on a new MIDI track), **Edit** > **Rules**: a

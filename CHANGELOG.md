@@ -5,7 +5,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Planned for v0.1.0, waiting on the UI design session (see [docs/ROADMAP.md](docs/ROADMAP.md)).
+Planned for v0.2.0: Clip output (write the pattern into a clip instead of playing it), see
+[docs/build/UI_V2_PLAN.md](docs/build/UI_V2_PLAN.md).
 
 ## [0.1.0] - unreleased (draft)
 
@@ -15,14 +16,19 @@ First public release. Tested on Ableton Live 11 (Suite, or Standard with Max for
 
 - Markov-chain drum pattern generator as a Max for Live MIDI effect: place it before a Drum
   Rack, press play.
-- Up to 8 drums with name, MIDI note and a rest flag; an editable chance table for which drum
-  follows which.
-- Seeds: the same seed and settings always give the same pattern; Lock pattern on/off for a
-  fixed groove or a new one every loop.
+- A compact device: Generate and Feel controls in a 176 px strip; the pattern view and the
+  editor (Chance, Rolls, Rules, Drums tabs) fold out.
+- Pattern view: every drum's hits in its own colour, the playing step, roll marks, 32-step pages;
+  dims while edits wait for Apply.
+- Up to 8 drums with name, MIDI note (with Live's note name), a rest flag and a start drum.
+- Chance tab: one bar per drum showing which drum is likely to come next; drag to edit (Size or
+  Edge mode), Even out.
+- Seeds: the same seed and settings always give the same pattern; Lock on/off for a fixed
+  groove or a new one every loop (the Seed box shows each one).
 - Feel controls: Busy (more or less silence), Repeats (drums repeating), Length, Velocity.
 - Rolls: per-drum chance of quick extra hits, with count, position and volume.
-- Step-weight rules: make a drum more or less likely on chosen steps (typed, for example
-  `Kick step % 4 == 0 x16`).
+- Rules: make a drum more or less likely on chosen steps (every Nth step or picked steps,
+  Never to ×16), edited on the Rules tab or by clicking the pattern view.
 - Locked to Live's tempo and song position; incoming MIDI passes through.
 - Every main control is a Live parameter: automation, Push and MIDI mapping.
 - Info View help text on every control; Reset to factory state.

@@ -11,11 +11,14 @@ same groove, every time.
 
 - **Grooves with habits, not noise:** each step depends on the one before, so patterns feel
   played, not random.
-- **Shape it, don't program it:** Density, Stickiness and per-drum grace-note rolls.
+- **Shape it, don't program it:** drag the chances of which drum comes next, turn Busy and
+  Repeats, add per-drum rolls.
 - **Rules for the steps that matter:** "kick on every beat", "no snare on the downbeats",
-  typed in plain text.
-- **Repeatable:** a seed number brings any pattern back. Or switch seeding off for a new
-  groove every bar.
+  set with a few clicks and shown right on the pattern.
+- **Small until you need more:** a narrow strip of controls, with the pattern view and the
+  editor folding out when you want them.
+- **Repeatable:** a seed number brings any pattern back. Or unlock it for a new groove every
+  bar.
 - **Plays with Live:** follows tempo and song position, every control can be automated or
   mapped to Push.
 

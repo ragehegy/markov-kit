@@ -19,7 +19,7 @@ Start with the [Quick start](user/QUICK_START.md): install, first groove, in two
 | Page | For when you want to... |
 |---|---|
 | [Live workflows](user/LIVE_WORKFLOWS.md) | automate it, map it to Push or a controller, record clips, run several copies |
-| [Rules](user/RULES.md) | the full rule syntax |
+| [Rules](user/RULES.md) | the rules editor, step by step |
 
 ## I'm curious how it works
 

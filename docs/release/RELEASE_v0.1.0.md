@@ -1,7 +1,7 @@
 # Release drafts for v0.1.0
 
-**Status: draft.** Update after the UI design session (labels and screenshots will change),
-then the owner approves each part before anything is published.
+**Status: draft.** Text updated for UI v2 (2026-12-01). Screenshots come with the demo-media
+pass; the owner approves each part before anything is published.
 
 ## 1. GitHub Release text
 
@@ -20,10 +20,10 @@ then the owner approves each part before anything is published.
 >
 > **Start here:** [Quick start](https://github.com/ragehegy/markov-kit/blob/main/docs/user/QUICK_START.md)
 >
-> **What's in it:** pattern generation from a chance table of up to 8 drums, seeds and
-> pattern lock, Busy / Repeats / Length / Velocity feel controls, per-drum rolls, step-weight
-> rules, tempo and song-position lock, full Live automation and mapping, hover help on every
-> control. Full list: [CHANGELOG](https://github.com/ragehegy/markov-kit/blob/main/CHANGELOG.md).
+> **What's in it:** a compact strip with a fold-out pattern view and editor; drag-to-edit
+> chances of which drum comes next, up to 8 drums; seeds and pattern lock; Busy / Repeats /
+> Length / Velocity feel controls; per-drum rolls; click-to-edit step rules; tempo and
+> song-position lock; full Live automation and mapping; hover help on every control. Full list: [CHANGELOG](https://github.com/ragehegy/markov-kit/blob/main/CHANGELOG.md).
 >
 > Found a bug or have an idea? [Open an issue](https://github.com/ragehegy/markov-kit/issues/new/choose).
 
@@ -54,9 +54,10 @@ Fields as the site asks for them; paste and adjust.
 - **Description:**
 
   > Markov Kit writes drum patterns for any Drum Rack. Each step depends on the one before,
-  > following a chance table you control: after a kick, how likely is a snare? Turn **Busy**
+  > following chances you drag into shape: after a kick, how likely is a snare? Turn **Busy**
   > for more or less silence, **Repeats** for runs of hats or kicks, add **rolls** to any drum,
-  > and use simple **rules** to put a kick on every beat or keep the snare off the downbeats.
+  > and click **rules** onto the pattern to put a kick on every beat or keep the snare off the
+  > downbeats.
   >
   > Every pattern comes from a seed: the same seed and settings always play the same groove,
   > so you can explore freely and come back to the one you liked. Unlock the pattern for a new
@@ -67,5 +68,6 @@ Fields as the site asks for them; paste and adjust.
   >
   > Docs, source and issues: https://github.com/ragehegy/markov-kit
 
-- **Screenshots:** device default state; the chance table; rolls; rules. (Demo-media pass.)
+- **Screenshots:** the strip with Pattern open; the Chance tab; Rolls; Rules with rings on the
+  pattern. (Demo-media pass.)
 - **Audio/video:** optional 20-second demo recorded by the owner.

@@ -1,9 +1,10 @@
 # Recipes
 
 Starting points for common grooves. Each starts from **Reset** (factory state, seed 1234,
-16 steps at 1/16). Rules go in the **Rules** tab, roll dials are in the **Rolls** tab. The example patterns below are what the device plays with seed 1234:
-`x` = hit, `r` = hit with grace notes, `.` = another drum or a rest. Try **New pattern** for
-variations with the same feel.
+16 steps at 1/16). Rules and roll sliders are in the editor (**Edit**), on the **Rules** and
+**Rolls** tabs. The example patterns below are what the device plays with seed 1234, written
+one character per step: `x` = hit, `r` = hit with roll hits, `.` = another drum or a rest.
+Try **New** for variations with the same feel.
 
 ## Factory default
 
@@ -18,16 +19,16 @@ Perc  ..x........x....
 
 ## Four on the floor
 
-A kick on every beat, everything else free around it. Type these rules one at a time,
-pressing **Return** after each:
+A kick on every beat, everything else free around it. Add these rules (**Add**, then pick the
+drum, **Every** and **Strength**; see [Rules](RULES.md)):
 
-```
-Kick step % 4 == 0 x16
-Snare step % 4 == 0 x0
-Hats step % 4 == 0 x0
-Perc step % 4 == 0 x0
-Rest step % 4 == 0 x0
-```
+| Drum | Steps | Strength |
+|---|---|---|
+| Kick | Every 4 from 1 | ×16 |
+| Snare | Every 4 from 1 | Never |
+| Hats | Every 4 from 1 | Never |
+| Perc | Every 4 from 1 | Never |
+| Rest | Every 4 from 1 | Never |
 
 ```
 Kick  x...xx.xx...x...
@@ -36,22 +37,22 @@ Hats  .........x.x....
 Perc  ..x.............
 ```
 
-Kick on 0, 4, 8 and 12, every time. Why five rules: see
+Kick on steps 1, 5, 9 and 13, every time. Why five rules: see
 [Very likely vs. certain](RULES.md#very-likely-vs-certain).
 
 ## Backbeat
 
 Kick on beats 1 and 3, snare on beats 2 and 4:
 
-```
-Kick step % 8 == 0 x16
-Snare step % 8 == 4 x16
-Snare step % 8 == 0 x0
-Kick step % 8 == 4 x0
-Hats step % 4 == 0 x0
-Perc step % 4 == 0 x0
-Rest step % 4 == 0 x0
-```
+| Drum | Steps | Strength |
+|---|---|---|
+| Kick | Every 8 from 1 | ×16 |
+| Snare | Every 8 from 5 | ×16 |
+| Snare | Every 8 from 1 | Never |
+| Kick | Every 8 from 5 | Never |
+| Hats | Every 4 from 1 | Never |
+| Perc | Every 4 from 1 | Never |
+| Rest | Every 4 from 1 | Never |
 
 ```
 Kick  x....x.xx.......
@@ -60,7 +61,7 @@ Hats  .........x.x....
 Perc  ..x.............
 ```
 
-Add `Hats step % 2 == 1 x8` for offbeat hats.
+Add **Hats, Every 2 from 2, ×8** for offbeat hats.
 
 ## Sparse and minimal
 
@@ -75,7 +76,7 @@ Perc  ..............x.
 
 ## Busy hats
 
-**Busy** to `0.6`, plus the rule `Hats step % 2 == 1 x6`.
+**Busy** to `0.6`, plus the rule **Hats, Every 2 from 2, ×6**.
 
 ```
 Kick  x....x..........
@@ -97,7 +98,7 @@ Perc  ..x.............
 
 ## Snare drags
 
-In the **Rolls** tab: the **Snare** dial to `0.6`, **Hits** to `2`. Some snare hits get two
+In the **Rolls** tab: the **Snare** slider to `0.6`, **Hits** to `2`. Some snare hits get two
 quick extra hits after them (`r`). The drums themselves don't change.
 
 ```
@@ -109,9 +110,9 @@ Perc  ..x........x....
 
 ## A new groove every bar
 
-Untick **Lock pattern**. Each time the pattern loops, the device picks a new seed. When you
-hear one you like, read its seed in the status line, type it into **Seed** and tick
-**Lock pattern** again.
+Turn **Lock** off. Each time the pattern loops, the device picks a new seed and the **Seed**
+box (now orange) shows it. When you hear one you like, turn **Lock** back on: that pattern
+stays. Write the seed down to find it again later.
 
 ## Odd lengths
 

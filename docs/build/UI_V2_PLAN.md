@@ -62,7 +62,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 | 4 ✅ done (owner checked) | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
 | 5 ✅ done (owner checked) | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
 | 6 | **Clip output** | Spike first; then Play/Clip, write to the playing clip or create one, loop length, keep the user's own notes, Lock forced on in Clip mode | L, risk |
-| 7 | **Docs and media** | User docs, screenshots and GIF for the new UI; presets; release drafts updated | M |
+| 7 📝 docs done, media and presets later | **Docs and media** | User docs, screenshots and GIF for the new UI; presets; release drafts updated | M |
 
 Order is chosen so each milestone is usable on its own; Clip output last because it's new
 behaviour with the most risk, and the device works fully in Play mode without it.
@@ -77,6 +77,17 @@ behaviour with the most risk, and the device works fully in Play mode without it
   shows the playing seed; locking keeps it. The status line is hidden.
 - Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
   switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
+
+## Milestone 7 notes (docs, 2026-12-01)
+
+- User docs rewritten for UI v2: Controls (Generate, Feel, Pattern, the four editor tabs), Quick
+  start, Rules (the visual editor, 1-based steps, examples as drum / steps / strength), Recipes
+  (rules as tables), FAQ, Live workflows (automation uses the names shown on the device), Markov
+  basics. README bullets, CHANGELOG and the v0.1.0 release drafts match.
+- Still open: screenshots and the GIF (demo-media pass, `<!-- screenshot: ... -->` markers show
+  where they go) and presets. Both wait for the owner's go.
+- Typed rules (`rule <text>`) still work as a message to markov.js, but the user docs no longer
+  mention them.
 
 ## Milestone 5 notes (built 2026-12-01)
 

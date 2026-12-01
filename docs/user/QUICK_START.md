@@ -29,9 +29,12 @@ Get a groove out of Markov Kit in about two minutes.
 Press Live's **Play**. You hear a kick, snare, hats and percussion pattern, 16 steps long,
 looping in time with Live.
 
-The status line under the device's title reads `v0.1.0  ok  seed 1234`.
-`seed 1234` is the number the pattern was built from. The same seed always gives the
-same pattern.
+The device opens as a narrow strip: **Generate** on the left, **Feel** on the right. The
+**Seed** box shows `1234`, the number the pattern was built from. The same seed always gives
+the same pattern.
+
+Click **Pattern** (bottom right) to see it: one row per drum, one cell per step, with the step
+playing now lit up.
 
 ## 4. Change the groove
 
@@ -39,24 +42,25 @@ Try these one at a time while it plays:
 
 | Do this | What happens |
 |---|---|
-| Click **New pattern** | A new random pattern. Its seed shows in the **Seed** box. |
+| Click **New** | A new random pattern. Its seed shows in the **Seed** box. |
 | Turn **Busy** left or right | Fewer or more hits (more or less silence). |
 | Turn **Repeats** right | Drums repeat themselves more, like runs of hats. |
-| Click the **Rolls** tab, turn the **Snare** dial up | Snare hits get quick extra hits after them. |
+| Click **Edit**, then the **Rolls** tab, raise the **Snare** slider | Snare hits get quick extra hits after them. |
 | Change **Steps** to 12 or 32 | A shorter or longer loop. |
 
-Most changes wait for you: the status line says `changed: click Apply`. Click
-**Apply changes** to hear them, or tick **Auto apply** so every change applies straight away.
+Most changes wait for you: **Apply** lights up orange and the pattern view dims. Click
+**Apply** to hear them, or turn on **Auto** so every change applies straight away.
 
 ## 5. Keep what you like
 
-- Saving your Live Set saves everything: knobs, drums, the matrix and your rules.
+- Saving your Live Set saves everything: knobs, drums, chances and your rules.
 - Write down the **seed** of a pattern you like. Typing it back into **Seed** brings the
   pattern back, as long as the other settings are the same.
-- Lost? Click **Reset** to go back to the factory state.
+- Lost? **Edit** > **Drums** > **Reset** goes back to the factory state.
 
-The right-hand panel has three tabs: **Drums** (sounds and the chance table), **Rolls**
-(extra hits) and **Rules** (step weights). Only one shows at a time.
+The editor (**Edit**) has four tabs: **Chance** (what's likely to play next), **Rolls**
+(extra hits), **Rules** (favour or block a drum on chosen steps) and **Drums** (names, notes,
+rest and start drum). Only one shows at a time.
 
 ## Next
 
