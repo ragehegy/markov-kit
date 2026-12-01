@@ -11,6 +11,7 @@ passes through unchanged. This is a port of the web prototype in this repo
 |---|---|
 | [Markov Kit.amxd](Markov%20Kit.amxd) | The frozen device. Drag it onto a MIDI track in Live. |
 | [src/markov.js](src/markov.js) | The whole engine plus device glue, for one `[js]` object. ES5 (Max 8). Frozen into the .amxd. |
+| [src/ui-text.mjs](src/ui-text.mjs) | The Info View help text and short names for every control. Applied by `npm run build:device`. |
 | [tools/markov_ui_builder.js](tools/markov_ui_builder.js) | One-shot patch script: builds the 8x8 matrix grid and state table. Not part of the device. |
 | [tools/markov_layout.js](tools/markov_layout.js) | One-shot patch script: places every control in the Presentation view and prints a checklist. See [PRESENTATION_CHECKLIST.md](../docs/build/PRESENTATION_CHECKLIST.md). |
 | [presets/](presets/) | Device presets (coming in v0.1.0). |
@@ -62,8 +63,9 @@ Run from the repo root:
 
 ```bash
 npm install
-npm run test:device   # device only
-npm test              # device + simulator
+npm run test:device               # device only
+npm test                          # device + simulator
+npm run build:device -- --install # rebuild the .amxd from src/ and install it in Live
 ```
 
 The tests load `markov.js` in a Node VM with Max's globals stubbed, and check:

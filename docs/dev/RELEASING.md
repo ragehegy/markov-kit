@@ -15,25 +15,33 @@ and publish it. Follow it top to bottom for every release.
    npm run check:links  # docs links
    ```
 
-## 2. Load the new code into the device
+## 2. Build the device (no Max needed)
 
-**Where an unfrozen device reads its files.** Clicking the snowflake to **unfreeze** makes
-Max create a project folder and copy the frozen files into it:
-
-```
-~/Documents/Max 8/Max for Live Devices/<Device Name> Project/code/markov.js
+```bash
+npm run build:device -- --install
 ```
 
-From then on the device loads `markov.js` from that `code/` folder, **not** from the
-folder next to the `.amxd`. Any `.js` file next to the `.amxd` is copied to a
-`discarded/` folder in the project. So:
+[scripts/build-device.mjs](../../scripts/build-device.mjs) edits the frozen `.amxd` directly:
 
-1. In Live, open the device editor (the Edit button in the device title bar).
-2. Click the **snowflake** to unfreeze. The Max Console prints where it wrote the files.
-3. Copy the new `device/src/markov.js` into that project's `code/` folder.
-4. Make the `[js markov.js]` object reload. A one-shot way that needs no wiring: save
-   this as `reload_markov.js` in the same `code/` folder, create a `[js reload_markov.js]`
-   box anywhere (it runs on creation), then delete the box:
+1. embeds the current `device/src/markov.js`,
+2. applies the Info View text and short names from [device/src/ui-text.mjs](../../device/src/ui-text.mjs),
+3. sets the device description with the version,
+4. resets the saved state to the factory defaults (it runs `markov.js` to get them),
+5. with `--install`, copies the result to your User Library.
+
+It fails if any control in `ui-text.mjs` is missing from the patch. The tests in
+`device/test/` check the file format round-trips byte for byte and that the build is
+idempotent.
+
+## 3. Only when the patch itself changes (new objects or cords)
+
+Code and text changes never need Max. Structural changes do:
+
+1. In Live, open the device editor and click the **snowflake** to unfreeze. Max copies the
+   frozen files to `~/Documents/Max 8/Max for Live Devices/Markov Kit Project/code/` and
+   loads `markov.js` from **there** from now on (not from next to the `.amxd`).
+2. Copy the new `device/src/markov.js` into that `code/` folder. To make the `[js]` object
+   reload it, create a one-shot `[js reload_markov.js]` box (it runs on creation) with:
 
    ```js
    inlets = 1;
@@ -42,36 +50,20 @@ folder next to the `.amxd`. Any `.js` file next to the `.amxd` is copied to a
    if (target) target.message("compile");
    ```
 
-5. Check: the status line now shows the new version.
+3. Make the patch change, delete any temporary boxes, click the snowflake to **freeze**
+   (console: `Adding file markov.js`, `freeze complete`), save, close the editor.
+4. Copy the saved `.amxd` from your User Library to `device/Markov Kit.amxd`, then run
+   step 2 above so the text, version and factory state are applied.
 
-## 3. Reset to the factory state
+## 4. Check the file
 
-The device saves whatever state it is in. Before freezing, put it back to defaults:
+`npm test` checks the built device: every control labelled, the current `markov.js`
+embedded, the factory state saved, the build idempotent. To look at the saved state
+yourself:
 
-1. Lock the patch (Cmd-E) and click **Reset** (sends `init`). Everything returns to the
-   factory state: 5 states, default matrix, no rules, empty rule box, every knob at its
-   initial value.
-2. Check the status line: `v<version>  ok  seed 1234`.
-
-## 4. Freeze and save
-
-1. Delete any temporary helper boxes (layout or builder scripts, one-shot scripts).
-2. Click the snowflake to **freeze**. The console should print `Adding file markov.js`
-   and `freeze complete`.
-3. Save (Cmd-S). Close the editor.
-4. Copy the saved `.amxd` from your User Library into the repo:
-
-   ```bash
-   cp ~/Music/Ableton/User\ Library/Presets/MIDI\ Effects/Max\ MIDI\ Effect/Markov\ Kit.amxd device/
-   ```
-
-5. Check the file has no leftover test state. The saved `pattr` data must list the default
-   states and end with `0` (no rules):
-
-   ```bash
-   strings "device/Markov Kit.amxd" | grep -o '"restore" : \[[^]]*\]'
-   strings "device/Markov Kit.amxd" | grep -c "function init()"   # 1 = new code is frozen in
-   ```
+```bash
+node --input-type=module -e "import {parseAmxd,readPatcher} from './scripts/amxd.mjs'; import {readFileSync} from 'node:fs'; const p=readPatcher(parseAmxd(readFileSync('device/Markov Kit.amxd'))).patcher; console.log(p.boxes.find(b=>b.box.varname==='markovdata').box.restore.join(' '))"
+```
 
 ## 5. Fresh-drop test
 

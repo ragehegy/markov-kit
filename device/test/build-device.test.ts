@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
+import * as buildModule from '../../scripts/build-device.mjs';
+import { CONTROLS, RULE_HINT } from '../src/ui-text.mjs';
+
+const { buildDevice } = buildModule;
+
+const DEVICE = readFileSync(new URL('../Markov Kit.amxd', import.meta.url));
+const JS = readFileSync(new URL('../src/markov.js', import.meta.url), 'utf8');
+
+type Box = { box: Record<string, any> };
+
+function boxesOf(bytes: Buffer): Box[] {
+  return readPatcher(parseAmxd(bytes)).patcher.boxes;
+}
+
+describe('build-device', () => {
+  const { bytes, report } = buildDevice(DEVICE, JS);
+  const boxes = boxesOf(bytes);
+
+  it('labels every live.* control and reports none missing', () => {
+    expect(report.missing).toEqual([]);
+    expect(report.controls).toBe(Object.keys(CONTROLS).length);
+    for (const { box } of boxes) {
+      const long = box.saved_attribute_attributes?.valueof?.parameter_longname;
+      if (!long || !CONTROLS[long]) continue;
+      expect(box.annotation_name).toBe(CONTROLS[long].title);
+      expect(box.annotation).toBe(CONTROLS[long].text);
+      expect(box.saved_attribute_attributes.valueof.parameter_shortname).toBe(CONTROLS[long].shortName);
+    }
+  });
+
+  it('keeps the parameter list short names in sync', () => {
+    const params = readPatcher(parseAmxd(bytes)).patcher.parameters;
+    const newSeed = Object.values(params).find((v: any) => v[0] === 'New Seed') as string[];
+    expect(newSeed[1]).toBe('New Seed');
+  });
+
+  it('labels the matrix cells and named objects', () => {
+    const cell = boxes.find((b) => b.box.varname === 'cell_3_4');
+    expect(cell?.box.annotation_name).toBe('Transition');
+    expect(boxes.find((b) => b.box.varname === 'rule_entry')?.box.annotation).toMatch(/press Return/);
+  });
+
+  it('embeds the current markov.js and versions the description', () => {
+    const model = parseAmxd(bytes);
+    const js = model.files.find((f: { name: string }) => f.name === 'markov.js');
+    expect(js.data.toString('utf8')).toBe(JS);
+    expect(readPatcher(model).patcher.description).toMatch(/^Markov Kit v\d+\.\d+\.\d+/);
+  });
+
+  it('ships the factory state no matter what the source device had saved', () => {
+    const { factoryState } = buildModule;
+    const pattr = boxes.find((b) => b.box.varname === 'markovdata');
+    expect(pattr?.box.restore).toEqual(factoryState(JS));
+    expect(pattr?.box.restore.slice(0, 5)).toEqual([1, 5, 'Kick', 36, 0]);
+    expect(pattr?.box.restore.at(-1)).toBe(0); // no rules
+    // a device saved with test data (renamed state, a rule) is cleaned by the build
+    const dirty = readPatcher(parseAmxd(DEVICE));
+    const p = dirty.patcher;
+    const tampered = {
+      ...dirty,
+      patcher: {
+        ...p,
+        boxes: p.boxes.map((b: Box) =>
+          b.box.varname === 'markovdata' ? { box: { ...b.box, restore: [1, 2, 'Hat', 42, 0, 'Rest', -1, 1, 1, 0, 0, 1, 0] } } : b,
+        ),
+      },
+    };
+    const cleaned = buildModule.applyUiText(tampered, '0.1.0', JS).patcher.patcher.boxes;
+    expect(cleaned.find((b: Box) => b.box.varname === 'markovdata').box.restore).toEqual(factoryState(JS));
+  });
+
+  it('is idempotent: one hint box, same bytes on a second run', () => {
+    const again = buildDevice(bytes, JS).bytes;
+    expect(again.equals(bytes)).toBe(true);
+    expect(boxesOf(again).filter((b) => b.box.varname === RULE_HINT.varname)).toHaveLength(1);
+  });
+
+  it('keeps every other box and every patch cord', () => {
+    const before = readPatcher(parseAmxd(DEVICE)).patcher;
+    const after = readPatcher(parseAmxd(bytes)).patcher;
+    const hadHint = before.boxes.some((b: Box) => b.box.varname === RULE_HINT.varname);
+    expect(after.boxes.length).toBe(before.boxes.length + (hadHint ? 0 : 1));
+    expect(after.lines).toEqual(before.lines);
+  });
+});

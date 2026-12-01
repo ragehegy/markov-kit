@@ -129,16 +129,22 @@ What the move touches (all mechanical, tests catch mistakes):
 
 ## Phase 2: Device polish for musicians
 
-- [ ] **Info View text for every control.** Each `live.*` object has Info Title / Info Text
+- [x] **Info View text for every control.** Each `live.*` object has Info Title / Info Text
       in the Inspector. Live shows it in the Info View when you hover. This is the cheapest
       in-app help there is.
-- [ ] **Clear labels.** Rename Short Names users see in automation lanes
+- [x] **Clear labels.** Rename Short Names users see in automation lanes
       (`Dice` to `New Seed`, `Norm` to `Normalize`, `R.Vel` to `Roll Vel`).
-- [ ] **Hint text in the empty rule box**, for example `e.g. Snare step % 4 == 2 x3`.
+- [x] **Hint text under the rule box**: `e.g. Snare step % 4 == 2 x3 then Return`.
 - [x] **Reset button** (sends `init`) so users can get back to a known start. (Done in Phase 1.)
-- [ ] **Colors and spacing** pass: one accent color, section panels, readable at 100% zoom.
+- [x] **Colors and spacing:** keep Live's theme colors (the device follows the user's Live
+      theme); section panels and spacing done in Phase 1.
 - [ ] **Presets:** 3 to 5 `.adv` presets (Four on the floor, Broken beat, Sparse hats,
-      Fills), saved from Live.
+      Fills). Plan: the owner saves **one** preset from Live as a template (one click on the
+      device's Save button); the build script then generates the rest from recipes, so no
+      screen control is needed. Do this after the recipes in Phase 3 are written.
+- [x] **Build without Max:** `npm run build:device` edits the frozen `.amxd` directly
+      (embeds `markov.js`, applies all UI text, resets the factory state). See
+      [dev/RELEASING.md](dev/RELEASING.md).
 
 ## Phase 3: Documentation by audience
 
