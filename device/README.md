@@ -35,6 +35,10 @@ below rebuild the patch from source.
 
 ## Use it
 
+Full user guide: [Quick start](../docs/user/QUICK_START.md) and the other pages in
+[docs/user/](../docs/user/). The short version:
+
+
 1. Put **Markov Kit** on a MIDI track, before a Drum Rack. Press play in Live.
 2. Default states are Kick 36, Snare 38, Hats 42, Perc 37 and Rest. These match the
    standard Drum Rack pads (C1, D1, F#1, C#1). Change a state's note in its row

@@ -10,7 +10,7 @@ export const CONTROLS = {
   Regenerate: { shortName: 'Regenerate', title: 'Regenerate', text: 'Rebuild the pattern from the current seed and settings. Use it after editing when Auto is off.' },
   Seeded: { shortName: 'Seeded', title: 'Seeded', text: 'On: the pattern repeats exactly. Off: a new random pattern every loop (its seed shows in the status line, so you can keep one you like).' },
   'Auto Regen': { shortName: 'Auto Regen', title: 'Auto Regen', text: 'On: every edit rebuilds the pattern right away. Off: edits wait until you press Regenerate.' },
-  States: { shortName: 'States', title: 'States', text: 'How many drum states the chain uses (2 to 8). New states start silent.' },
+  States: { shortName: 'States', title: 'States', text: 'How many drum states the chain uses (2 to 8). Added states (Tom, Ride, Clap) get an equal share of every row; removing one drops the last state.' },
   Start: { shortName: 'Start', title: 'Start State', text: 'Which state plays on the first step of the pattern.' },
   Rate: { shortName: 'Rate', title: 'Rate', text: 'Length of one step: 1/4, 1/8, 1/16 or 1/32 note. Follows Live\'s tempo.' },
   Velocity: { shortName: 'Velocity', title: 'Velocity', text: 'How hard each main hit plays (1 to 127).' },

@@ -1,44 +1,66 @@
 # Markov Kit
 
-A free Max for Live device that writes drum patterns with a Markov chain. Put it in
-front of a Drum Rack, press play, and it plays a groove that follows your rules: how
-likely each drum is to follow another, how busy the pattern is, where the accents fall.
-Same seed, same groove, every time.
+**A free Max for Live device that writes drum patterns with a Markov chain.**
+Put it in front of a Drum Rack, press play, and it plays a groove that follows your
+rules: which drum tends to follow which, how busy it is, where the accents land. Same seed,
+same groove, every time.
 
-**Status:** working proof of concept, heading to v0.1.0. Tested on **Live 11 (Suite, or
-Standard with Max for Live) on macOS**. See the [roadmap](docs/ROADMAP.md).
+<!-- hero image or GIF: the device playing in Live (docs/assets/hero.gif) -->
+
+- **Grooves with habits, not noise:** each step depends on the one before, so patterns feel
+  played, not random.
+- **Shape it, don't program it:** Density, Stickiness and per-drum grace-note rolls.
+- **Rules for the steps that matter:** "kick on every beat", "no snare on the downbeats",
+  typed in plain text.
+- **Repeatable:** a seed number brings any pattern back. Or switch seeding off for a new
+  groove every bar.
+- **Plays with Live:** follows tempo and song position, every control can be automated or
+  mapped to Push.
+
+**Status:** v0.1.0, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**.
+Live 12 and Windows aren't tested yet.
 
 ## Get it
 
-Download [device/Markov Kit.amxd](device/Markov%20Kit.amxd) and drag it onto a MIDI track,
-before a Drum Rack. Press play.
+1. Download **[Markov Kit.amxd](device/Markov%20Kit.amxd)**.
+2. Drag it onto a MIDI track, in front of a Drum Rack.
+3. Press play.
 
-## Start here
+Then read the **[Quick start](docs/user/QUICK_START.md)** (two minutes).
 
-| You are... | Read |
+## Documentation
+
+| You are... | Start here |
 |---|---|
-| A musician or producer | [Device README](device/README.md) (quick start and user guides are coming in v0.1.0) |
-| Curious how it works | [Architecture](docs/build/ARCHITECTURE.md) |
-| Building or changing the Max patch | [Patch guide](docs/build/PATCH_GUIDE.md), [UI walkthrough](docs/build/UI_WALKTHROUGH.md) |
-| Working on the engine or the simulator | [Simulator design](docs/dev/SIMULATOR.md) |
+| A musician or producer | [Quick start](docs/user/QUICK_START.md), [Recipes](docs/user/RECIPES.md), [FAQ](docs/user/FAQ.md) |
+| A Live power user | [Live workflows](docs/user/LIVE_WORKFLOWS.md), [Rules](docs/user/RULES.md) |
+| Curious how it works | [Markov basics](docs/concepts/MARKOV_BASICS.md) |
+| Building Max for Live devices | [Patch guide](docs/build/PATCH_GUIDE.md), [Architecture](docs/build/ARCHITECTURE.md) |
+| A developer | [Contributing](docs/dev/CONTRIBUTING.md), [Engine](docs/dev/ENGINE.md) |
+
+All docs: [docs/](docs/README.md). Plan: [Roadmap](docs/ROADMAP.md).
 
 ## What's in this repo
 
 | Folder | What it is |
 |---|---|
-| [device/](device/) | The Max for Live device: the `.amxd`, its source (`src/markov.js`), patch tools and tests |
-| [docs/](docs/) | Documentation, split by reader: `user/`, `concepts/`, `build/`, `dev/` |
-| [simulator/](simulator/) | A web app for designing patterns in the browser. Same engine, same seeds |
+| [device/](device/) | The device: `Markov Kit.amxd`, its source (`src/`), patch tools and tests |
+| [docs/](docs/) | Documentation, split by reader |
+| [simulator/](simulator/) | A web app to explore the same engine in the browser |
+| [scripts/](scripts/) | Build tools: device builder, `.amxd` reader/writer, link checker |
 
 ## For developers
 
 ```bash
 npm install
-npm test             # all tests: device + simulator
-npm run sim          # open the web simulator
-npm run check:links  # check relative links in the docs
+npm test                           # device + simulator tests
+npm run sim                        # open the web simulator
+npm run build:device -- --install  # rebuild the device from source and install it in Live
 ```
+
+See [Contributing](docs/dev/CONTRIBUTING.md).
 
 ## License
 
-MIT
+[MIT](LICENSE). Ableton Live and Max for Live are products of Ableton AG; Max is a product
+of Cycling '74. Markov Kit isn't affiliated with either.
