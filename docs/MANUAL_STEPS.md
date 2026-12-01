@@ -45,8 +45,9 @@ After Claude builds it:
 
 ## Phase 4: testing
 
-Claude runs the MCP-able tests (fresh install, two copies, tempo and time-signature changes,
-automation). You:
+Claude's part is done (2026-12-01): fresh install, two copies, tempo jumps, full parameter
+ranges, Reset via automation, all in Live via AbletonMCP; time signatures, mid-song start and
+note lengths in automated tests. You:
 
 - [ ] **Stuck notes:** turn a Roll dial up, press stop while it plays, several times. No note
       should keep sounding.
@@ -55,7 +56,8 @@ automation). You:
 - [ ] **Listen:** play each recipe from the [Recipes](user/RECIPES.md) page. Does it sound like
       the description?
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
-      [Quick start](user/QUICK_START.md) alone. Note where they get stuck.
+      [Quick start](user/QUICK_START.md) alone. Note where they get stuck. Best done after the
+      UI design session, since the quick start will change.
 
 ## Phase 5: publishing
 

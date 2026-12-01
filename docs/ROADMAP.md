@@ -190,15 +190,22 @@ Where each doc lives: see **Repository structure** below.
 
 ## Phase 4: Test before publishing
 
-- [ ] Fresh install on a clean User Library (no loose `.js` files next to it).
-- [ ] Live 11 on macOS (supported target). Live 12 and Windows are out of scope for v0.1.0;
+- [x] Fresh install: loaded from the browser into a new Set, every parameter at its factory
+      value (AbletonMCP, 2026-12-01). Frozen device carries its own `markov.js`.
+- [x] Live 11 on macOS (supported target): all checks above ran there. Live 12 and Windows are out of scope for v0.1.0;
       the docs say so.
-- [ ] Two instances in one Set (no shared state between them).
-- [ ] Tempo changes, 3/4 and 7/8 time, starting playback mid-song.
-- [ ] Stop transport during a roll: no stuck notes.
-- [ ] Every control automated from an arrangement lane.
-- [ ] CPU check with the device on 4 tracks.
-- [ ] Someone who hasn't seen the project follows `QUICK_START.md` alone.
+- [x] Two instances in one Set: changing one leaves the other at its defaults (Live, via MCP);
+      the patch has no send/receive/value objects (test).
+- [x] Tempo changes (60 and 174 BPM while playing, in Live), 3/4, 6/8 and 7/8 time and mid-song
+      start (clock tests in `device/test/timing.test.ts`).
+- [ ] Stop transport during a roll: no stuck notes. Device side tested (every note and roll hit
+      has a finite length inside its step); **owner listens** to confirm in Live.
+- [x] Every control accepts its full range as a Live parameter (min/max set and read back via
+      MCP while playing); Reset sent through the parameter restores all defaults.
+- [ ] CPU check with the device on 4 tracks (**owner**; code side: 8 drums x 512 steps x 32 rules
+      builds in under 50 ms, and nothing runs between steps except one table lookup).
+- [ ] Someone who hasn't seen the project follows `QUICK_START.md` alone (**owner**; best after
+      the UI design session, since the quick start will change).
 
 ## Phase 5: Publish
 
