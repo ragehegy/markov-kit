@@ -1,0 +1,20 @@
+name: Idea or feature request
+description: Suggest something that would make Markov Kit better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the musical goal or the moment you got stuck, not just the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: How you imagine it working. Sketches welcome.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you work around it today?

@@ -348,8 +348,10 @@ Hats step % 4 == 2 1.5        "x" is optional
 
 **VERIFIED:** textedit sends the rule on Return. `Kick step in [4 8] x0` and
 `Snare step % 4 == 2 x8` were accepted, and Remove Rule deletes the selected one.
-**VERIFY (not tested):** typing commas, as in `[3, 7, 19]`. js treats commas as
-spaces, so it should parse the same as `[3 7 19]`.
+**Commas, as in `[3, 7, 19]`:** the JS side is tested for every way a comma can arrive (inside
+a word like `[3,` or as its own atom `,`). **VERIFY (not tested in Max):** whether the text box
+ever splits a typed comma into a separate message; if it did, only the part before the comma
+would arrive. Workaround if seen: type spaces instead of commas.
 
 ---
 

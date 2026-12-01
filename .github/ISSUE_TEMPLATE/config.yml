@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Quick start and FAQ
+    url: https://github.com/ragehegy/markov-kit/blob/main/docs/README.md
+    about: Most questions are answered in the docs.

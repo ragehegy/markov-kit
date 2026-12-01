@@ -13,9 +13,11 @@
     "test:device": "vitest run device/test",
     "test:sim": "vitest run simulator/src",
     "check:links": "node scripts/check-links.mjs",
-    "build:device": "node scripts/build-device.mjs"
+    "build:device": "node scripts/build-device.mjs",
+    "coverage": "vitest run --coverage"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

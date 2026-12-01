@@ -203,7 +203,8 @@ Where each doc lives: see **Repository structure** below.
 ## Phase 5: Publish
 
 - [ ] Tag `v0.1.0`; GitHub Release with the `.amxd`, presets and a short changelog.
-- [ ] `CHANGELOG.md`.
+- [x] `CHANGELOG.md` (draft; finalize after the UI design session). Release text, repo settings
+      and the maxforlive.com listing are drafted in [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [ ] GitHub repo description, topics (`max-for-live`, `ableton-live`, `markov-chain`,
       `drum-machine`, `generative-music`), social preview image.
 - [ ] **BLOCKER for public launch: maxforlive.com listing.** Owner action: create the
@@ -213,8 +214,9 @@ Where each doc lives: see **Repository structure** below.
 ## Phase 6: Project hygiene (can run alongside)
 
 - [ ] GitHub Actions: run both test suites and the build on every push and PR.
-- [ ] Issue templates: bug report (Live version, OS, steps) and feature request.
-- [ ] Coverage report for the engine and device tests.
+- [x] Issue templates: bug report (Live version, OS, steps) and feature request.
+- [x] Coverage report: `npm run coverage` (85% statements, 81% branches; markov.js runs in a VM
+      so it's covered by behavior tests, not measured).
 
 ## Later (after v0.1.0)
 

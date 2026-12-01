@@ -8,10 +8,10 @@ Last updated: 2026-12-01.
 
 ## Right now
 
-- [ ] Save your `markov-test` Live Set (Cmd-S in Live). It has unsaved changes from earlier
+- [x] Save your `markov-test` Live Set (Cmd-S in Live). It has unsaved changes from earlier
       tests, including the device swap on track 1.
-- [ ] Hover over 3 or 4 controls on the device and check Live's **Info View** shows the
-      help text (View > Info if it's hidden). Tell Claude if any text is missing or wrong.
+- [x] Hover over 3 or 4 controls on the device and check Live's **Info View** shows the
+      help text (View > Info if it's hidden). Checked by the owner on 2026-12-01: fine.
 
 ## UI redesign
 

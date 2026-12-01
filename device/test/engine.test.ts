@@ -136,6 +136,18 @@ describe('device glue', () => {
     expect(api.deserialize([1, 5, 'Kick']).ok).toBe(false);
   });
 
+  it('reads rules from the text box however commas arrive (inside words or as separate atoms)', () => {
+    const { g, api } = loadMaxJs();
+    g.text('Snare', 'step', 'in', '[3', ',', '7', ',', '19]', 'x2');
+    g.text('Kick', 'step', 'in', '[4,', '8]', 'x0');
+    g.text('Hats', 'step', '%', '4', '==', '2', ',', 'x3');
+    const rules = api.getDev().rules;
+    expect(rules.map((r: { state: string }) => r.state)).toEqual(['Snare', 'Kick', 'Hats']);
+    expect(Array.from(rules[0].steps)).toEqual([3, 7, 19]);
+    expect(Array.from(rules[1].steps)).toEqual([4, 8]);
+    expect(rules[2]).toMatchObject({ type: 'mod', n: 4, k: 2, multiplier: 3 });
+  });
+
   it('removerule with no index removes the rule selected in the menu', () => {
     const { g, api } = loadMaxJs();
     g.rule('Kick step % 4 == 0 x2');

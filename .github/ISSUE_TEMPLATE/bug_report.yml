@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Markov Kit doesn't work or sounds wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check the [FAQ](https://github.com/ragehegy/markov-kit/blob/main/docs/user/FAQ.md) first.
+  - type: input
+    id: live
+    attributes:
+      label: Live version and edition
+      placeholder: Live 11.3.20 Suite
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.2
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Markov Kit version
+      description: Shown at the start of the device's status line, for example v0.1.0.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Step by step, so we can do the same.
+      placeholder: |
+        1. Put Markov Kit before a Drum Rack
+        2. Turned Busy fully right
+        3. Pressed play
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Seed (if it's about a pattern)
+      description: The number after "seed" in the status line.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: A Live Set that shows the problem helps most (File > Collect All and Save, then zip it). Screenshots welcome.
