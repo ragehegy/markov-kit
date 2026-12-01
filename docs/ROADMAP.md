@@ -114,8 +114,9 @@ What the move touches (all mechanical, tests catch mistakes):
       Built without Max; Live loads it (checked via AbletonMCP).
 - [x] Owner checks the new layout in Live ([MANUAL_STEPS.md](MANUAL_STEPS.md)): looks good.
 
-- [ ] Design session (owner, separate chat) from [design/DESIGN_BRIEF.md](design/DESIGN_BRIEF.md);
-      owner shares the draft, then it's adapted and built.
+- [x] Design session (owner, separate chat) from [design/DESIGN_BRIEF.md](design/DESIGN_BRIEF.md):
+      handoff "UI v2, clip editor first" received 2026-12-01.
+- [ ] Build UI v2 per [build/UI_V2_PLAN.md](build/UI_V2_PLAN.md) (7 milestones; owner decisions first).
 
 Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).
 

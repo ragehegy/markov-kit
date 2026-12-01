@@ -1,0 +1,78 @@
+# UI v2: implementation plan
+
+Source: the design handoff "Markov Kit, device UI v2 (clip editor first)" from the design
+session (Claude Design project, exported 2026-12-01). This plan maps it onto Live 11 / Max 8
+and the existing engine. **Status: plan, waiting for the owner's decisions (end of this doc).**
+
+## What the design changes
+
+| Area | Today | v2 |
+|---|---|---|
+| Size | ~1000 px, always | **176 px** by default; **Pattern** and **Edit** fold out (388 / 456 / 668 px) |
+| Main view of notes | text lanes in the device | **Live's clip editor** (new Clip output); a drawn step grid in the device on demand |
+| Generate | buttons + status line | big **New**, Seed, Lock, Apply/Auto (Apply lights up when changes wait), Steps, Rate, **Play/Clip** |
+| Feel | 3 dials + number | 2x2 knobs (Busy, Repeats bipolar; Length, Velocity) |
+| Chance table | 64 number boxes | drawn **stacked bars** per drum, drag to edit (Size or Edge mode) |
+| Rolls | 8 dials | one vertical slider per drum in its colour + Hits, Where, Volume |
+| Rules | typed text | **visual editor**: drum, Every n from m or Steps, a step strip, Strength slider; click steps in the pattern view |
+| Drums | table | rows with colour chip, name, note ("36 C1"), Rest and Start radios, drum count, Reset |
+| Push | 8 controls in default order | two banks: Main and Rolls |
+
+The engine (chance walk, macros, rules model, rolls, seeds) doesn't change. Rules keep the same
+model (drum + every-n or step list + strength); only the way they're entered changes.
+
+## Live 11 / Max 8 adaptations
+
+Installed: **Live 11.0.12, Max 8.1.11**.
+
+| Design says | On Live 11 / Max 8.1 | Impact |
+|---|---|---|
+| `v8ui` for custom drawing | `v8ui` is Max 9 only. Use **`jsui`** (same drawing model, ES5 JavaScript like `markov.js`). | None for users; drawing code is ES5. |
+| Theme colours from `live.colors` | Availability in Max 8.1 to verify; fallback: read colours through stock objects or ship a dark/light palette. | Low |
+| `live.banks` for Push banks | Availability in Max 8.1 to verify; fallback: order parameters so Push's default banks match. | Low |
+| Bipolar Busy/Repeats arcs | Check `live.dial` can draw from centre; fallback: draw the two knobs in `jsui` (design already allows it). | Low |
+| Clip output via `add_new_notes`, `remove_notes_by_id`, `get_notes_extended` | These exist from Live 11.0. Passing note lists from Max 8.1's JavaScript to Live's API needs a **spike** first. | **Medium: the one real technical risk** |
+| "v1.4" version label in the prototype | Use the real version (v0.1.0 / next). | None |
+| Roll 1-7 (rest has no roll) | Keep the 8 existing roll parameters (stable names for saved Sets and automation); show one slider per non-rest drum. | None |
+
+## How it gets built (still no Max editor)
+
+Same route as v1's redesign: `npm run build:device` edits the frozen device file.
+
+- **Stock controls** (`live.text`, `live.tab`, `live.slider`, `live.numbox`, `live.menu`, `live.dial`):
+  written into the patch by the build from a layout data file, like the Page tab was.
+- **Drawn views** (pattern grid, chance bars, rules list, step strip, drum radios if needed):
+  `jsui` objects whose code lives in `device/src/ui/*.js` and is embedded in the device by the build.
+  The `.amxd` tool gains "add an embedded file".
+- **Visual checks without your screen:** the drawing code is tested in Node against a small fake of
+  Max's drawing API, and rendered to PNG previews, compared with the design's screenshots. Your
+  visual check in Live stays the final gate.
+- **Fold-out:** Pattern/Edit toggles send `setwidth` through `live.thisdevice` (with `deferlow`); the
+  saved width is 176 so the device doesn't jump on load.
+
+## Milestones
+
+Each ends with tests, a build, a load check in Live via AbletonMCP, and a short visual check by you.
+
+| # | Milestone | Contents | Size |
+|---|---|---|---|
+| 1 | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
+| 2 | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
+| 3 | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
+| 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
+| 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
+| 6 | **Clip output** | Spike first; then Play/Clip, write to the playing clip or create one, loop length, keep the user's own notes, Lock forced on in Clip mode | L, risk |
+| 7 | **Docs and media** | User docs, screenshots and GIF for the new UI; presets; release drafts updated | M |
+
+Order is chosen so each milestone is usable on its own; Clip output last because it's new
+behaviour with the most risk, and the device works fully in Play mode without it.
+
+## Decisions needed from the owner
+
+1. **Release scope.** Ship all of v2 (including Clip output) as v0.1.0, or ship v0.1.0 with
+   milestones 1 to 5 (new UI, Play output) and add Clip output in v0.2.0?
+2. **Default output.** The design makes **Clip** the default: the device writes into clips on its
+   track and stays silent itself. Keep Clip as default, or start in Play (today's behaviour) and let
+   users switch?
+3. **Typed rules.** The visual editor replaces typed rules. Drop typing entirely, or keep a small
+   text field for power users?
