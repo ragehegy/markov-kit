@@ -3,8 +3,8 @@
 How Markov Kit gets tested across operating systems, Live versions and Max versions before each
 release, and how it keeps up when Ableton or Cycling '74 ship something new.
 
-Status: proposal (2026-12-01), for the owner to approve. Nothing here is built yet except where
-it says so.
+Status: proposal (2026-12-01), under discussion. Owner's decisions so far are in section 9.
+Nothing here is built yet.
 
 ## 1. The landscape
 
@@ -56,9 +56,9 @@ on Max 8.1 through Max 9.
 | Tier | Meaning | Who tests | Configs |
 |---|---|---|---|
 | **1: Supported** | Fully tested every release; bugs block the release. | Automated + owner | Current Live major and the one before (13, 12), plus Live 11 while it's the baseline. macOS Apple silicon, Windows 11 x64. |
-| **2: Works, best effort** | Smoke-tested every release; bugs fixed when practical. | Automated smoke | Live 11.0/11.3 on Intel macOS (or Rosetta), Windows 10, Live 10.1 (only if a license is available), Windows on ARM (Prism), an external standalone Max. |
+| **2: Works, best effort** | Smoke-tested every release; bugs fixed when practical. | Automated smoke | Live 11.3 on Intel macOS (or Rosetta), Windows 10, Windows on ARM (Prism), an external standalone Max. |
 | **3: Community** | Not tested by us; reports welcome. | Users, via the compatibility-report issue | Anything else Ableton supports. |
-| **Unsupported** | Won't load or isn't Max for Live capable. | — | Live 9 and older, Live Intro and Lite, Live Standard without the Max for Live add-on. |
+| **Unsupported** | Won't load, isn't Max for Live capable, or out of scope. | — | **Live 10** (owner's decision), Live 9 and older, Live Intro and Lite, Live Standard without the Max for Live add-on. The device declares Live 11.0 / Max 8.1.11 as its minimum. |
 
 Rules that keep this sustainable:
 
@@ -81,10 +81,9 @@ each OS family, each Max engine (8.1, 8.5, 9) and both CPU architectures at leas
 |---|---|---|---|---|---|
 | A | macOS latest, Apple silicon | 13 latest | bundled | 1 | Full |
 | B | macOS latest, Apple silicon | 12 latest | bundled 9.x | 1 | Full |
-| C | Windows 11 x64 | 12 or 13 latest | bundled | 1 | Full |
+| C | Windows 11 x64 (owner's own PC) | 11 and the newest licensed | bundled | 1 | Full |
 | D | macOS, Apple silicon (Rosetta) or Intel | 11.0.x | bundled 8.1.11 (baseline) | 1 | Full |
 | E | macOS or Windows 10 | 11.3 latest | bundled 8.5.x | 2 | Smoke |
-| F | macOS Intel or Rosetta | 10.1.x | bundled 8.1.x | 2 | Smoke (if licensed) |
 | G | any Tier 1 OS | 12 latest | external standalone Max 9 latest | 2 | Smoke |
 | H | Windows 11 on ARM (Prism) | 12 or 13 | bundled | 2 | Smoke |
 | I | one Tier 1 config | — | — | 1 | Push 2/3 and MIDI mapping, manual |
@@ -124,7 +123,7 @@ against the Node prediction, with no listening needed.
 |---|---|---|
 | macOS Apple silicon (A, B, D via Rosetta) | Your Mac (arm64, macOS 26) | Use it; install Live 12/13 next to 11. |
 | macOS Intel (D, E, F) | An older Intel Mac; a cloud Mac (MacStadium, AWS EC2 Mac) | An old Intel Mac if available; otherwise Rosetta on your Mac covers most of it. |
-| Windows 11 x64 (C) | A mini PC; a cloud Windows VM; a tester's PC | A cheap mini PC or a trusted tester; cloud VMs often lack audio devices and GPU drivers. |
+| Windows 11 x64 (C) | A mini PC; a cloud Windows VM; a tester's PC | **Owner's own x64 PC** (decided). Uses a second Live authorization. |
 | Windows on ARM (H) | Parallels or VMware Fusion on your Mac | Parallels on your Mac (Live 12+ supports Windows on ARM through Prism). |
 | Live licences | Your Live 11 Suite; Live 12/13 upgrade; 30-day trials | Check in your Ableton account which versions your licence covers and how many computers it authorizes. Trials work for one-off checks, not for every release. |
 | Max | Bundled with Live; standalone Max runs devices without a paid licence | Install standalone Max 9 for config G. |
@@ -170,7 +169,6 @@ Time per release, once built: about 10 minutes of automated smoke per config, ab
 | 3 | The Live test harness with the golden-pattern test; run it on configs D and B on your Mac. | M, 3 to 5 days |
 | 4 | Windows config C (PC or tester) and Parallels config H; Live 13 config A; external Max config G. | M, depends on machines |
 | 5 | Version watcher job and the release-candidate flow in RELEASING.md. | S, 1 day |
-| 6 | Live 10 smoke (F), only if you have a Live 10 licence and want Live 10 listed. | S |
 
 Decisions for you:
 
@@ -180,6 +178,15 @@ Decisions for you:
 3. **Licences.** Which Live versions does your account cover?
 4. **Scope.** Should all of this land before v0.2.0, or steps 1 and 2 now and the rest alongside
    Clip output?
+
+## 9. Decisions (2026-12-02)
+
+| Question | Owner's answer | Effect |
+|---|---|---|
+| Live 10 | **Unsupported** | Minimum declared as Live 11.0 / Max 8.1.11; config F dropped; the harness only needs Python 3. |
+| Windows | **Own x64 PC** | Config C on that PC; Windows on ARM stays Tier 2 in Parallels. |
+| Licences | **Live 11 Suite only** | Configs A and B (Live 13, 12) need a Live upgrade licence; 30-day trials work once per computer, so they can't cover every release. Until then, Tier 1 is Live 11 on macOS and Windows, and Live 12/13 are Tier 3 (community) with "not tested yet" in the docs. |
+| When to build it | Decide after the v0.2.0 overview | See [V0_2_0_PLAN.md](V0_2_0_PLAN.md). |
 
 ## Sources
 
