@@ -14,11 +14,14 @@ function setup() {
 }
 
 describe('page switching', () => {
-  it('starts on the Drums page: drum controls shown, rolls and rules hidden', () => {
+  it('starts on the Chance page: the chance table shown, drums, rolls and rules hidden', () => {
     const { find, long } = setup();
     expect(find('cell_0_0').hidden).toBe(false);
-    expect(long('States').hidden).toBe(false);
-    expect(find('pg_drums_lbl_title').hidden).toBe(false);
+    expect(find('row_name_0').hidden).toBe(false);
+    expect(find('pg_chance_lbl_title').hidden).toBe(false);
+    expect(long('States').hidden).toBe(true);
+    expect(find('name_0').hidden).toBe(true);
+    expect(find('pg_drums_lbl_title').hidden).toBe(true);
     expect(long('Roll 1').hidden).toBe(true);
     expect(find('rule_entry').hidden).toBe(true);
     expect(find('pg_rules_lbl_title').hidden).toBe(true);
@@ -44,10 +47,14 @@ describe('page switching', () => {
     expect(find('cell_4_4').hidden).toBe(false);
     expect(find('cell_0_5').hidden).toBe(true);
     expect(find('cell_5_0').hidden).toBe(true);
-    expect(find('name_5').hidden).toBe(true);
     expect(find('col_name_5').hidden).toBe(true);
+    expect(find('row_name_5').hidden).toBe(true);
+    g.page(3);
+    expect(find('name_4').hidden).toBe(false);
+    expect(find('name_5').hidden).toBe(true);
+    expect(find('start_5').hidden).toBe(true);
     g.page(1);
-    expect(long('Roll 5').hidden).toBe(false);
+    expect(long('Roll 4').hidden).toBe(false);
     expect(long('Roll 6').hidden).toBe(true);
     expect(find('roll_name_6').hidden).toBe(true);
     g.numstates(7);
@@ -57,9 +64,9 @@ describe('page switching', () => {
   it('clamps bad page numbers and keeps the page through Reset', () => {
     const { g, api } = setup();
     g.page(9);
-    expect(api.getDev().page).toBe(2);
+    expect(api.getDev().page).toBe(3);
     g.init();
-    expect(api.getDev().page).toBe(2);
+    expect(api.getDev().page).toBe(3);
   });
 });
 

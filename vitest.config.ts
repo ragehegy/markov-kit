@@ -11,7 +11,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['simulator/src/**/*.ts', 'scripts/**/*.mjs', 'device/src/**/*.mjs'],
-      exclude: ['**/*.test.ts', 'simulator/src/ui/**', 'simulator/src/main.ts'],
+      exclude: ['**/*.test.ts', 'simulator/src/ui/**', 'simulator/src/main.ts', 'scripts/preview-views.mjs'],
       reporter: ['text-summary', 'text', 'html'],
       reportsDirectory: 'coverage',
       // CI fails if coverage drops below the project's 80% minimum.

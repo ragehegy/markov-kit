@@ -53,7 +53,8 @@ function svgGraphics() {
 function render(viewFile, model, head, w, h) {
   const view = load(`device/src/ui/${viewFile}`).module.exports;
   const g = svgGraphics();
-  view.draw(g, model, head, w, h);
+  if (viewFile === 'pattern_view.js') view.draw(g, model, head, w, h);
+  else view.draw(g, model, w, h);
   return `<svg width="${w * SCALE}" height="${h * SCALE}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${g.parts.join('')}</svg>`;
 }
 
@@ -72,6 +73,18 @@ const CASES = [
   ['8 drums (7 rows, Rest hidden)', engineModel((m) => { m.numstates(8); m.regenerate(); }), 9],
 ];
 
+function chipsModel(setup) {
+  const m = load('device/src/markov.js');
+  m.loaded();
+  setup(m);
+  return { colors: m.module.exports.drumColors() };
+}
+
+const CHIPS = [
+  ['Drum chips, default (Rest grey)', chipsModel(() => {})],
+  ['Drum chips, 8 drums', chipsModel((m) => m.numstates(8))],
+];
+
 const out = process.argv[2];
 if (!out) {
   console.error('usage: node scripts/preview-views.mjs <out.html>');
@@ -79,6 +92,7 @@ if (!out) {
 }
 const html = `<!doctype html><meta charset="utf-8"><body style="background:#2f2f2f;color:#d2d2d2;font:13px Arial;padding:16px">
 ${CASES.map(([title, model, head]) => `<h3 style="font-weight:500">${title}</h3>${render('pattern_view.js', model, head, 200, 157)}`).join('\n')}
+${CHIPS.map(([title, model]) => `<h3 style="font-weight:500">${title}</h3>${render('drum_chips.js', model, -1, 10, 96)}`).join('\n')}
 </body>`;
 writeFileSync(out, html);
-console.info(`preview: ${CASES.length} views -> ${out}`);
+console.info(`preview: ${CASES.length + CHIPS.length} views -> ${out}`);

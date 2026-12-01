@@ -9,6 +9,7 @@ import {
   CONVERT,
   DEVICE_WIDTH,
   HIDE_DIAL_NAME,
+  HIDE_CONTROLS,
   HIDE_FROM_VIEW,
   JSUI_VIEWS,
   LABELS,
@@ -17,13 +18,14 @@ import {
   OBJECTS,
   PAGE_TAB,
   REMOVE,
+  START_RADIOS,
   WIDTH_ROUTE,
   familyRect,
 } from '../device/src/ui-layout.mjs';
 
 export const GENERATED = [
   /^ui_lbl_/,
-  /^pg_(drums|rolls|rules)_lbl_/,
+  /^pg_(chance|rolls|rules|drums)_lbl_/,
   /^col_name_\d+$/,
   /^roll_name_\d+$/,
   /^page_tab$/,
@@ -31,6 +33,10 @@ export const GENERATED = [
   /^panel_(pattern|edit)(_prepend)?$/,
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
+  /^drum_chips$/,
+  /^start_\d+(_prepend)?$/,
+  /^(note_name|row_name)_\d+$/,
+  /^version_label$/,
 ];
 const PATCH_X = 2200; // where created objects sit in the (hidden) patching view
 
@@ -73,8 +79,8 @@ function pageTab(id, y) {
     box: {
       id,
       maxclass: 'live.tab',
-      num_lines_patching: PAGE_TAB.items.length,
-      num_lines_presentation: PAGE_TAB.items.length,
+      num_lines_patching: PAGE_TAB.lines,
+      num_lines_presentation: PAGE_TAB.lines,
       numinlets: 1,
       numoutlets: 3,
       outlettype: ['', '', 'float'],
@@ -167,8 +173,29 @@ function liveTextToggle(id, spec, rect, y) {
   };
 }
 
+/** A plain Max toggle (not a Live parameter): the Start radios. */
+function toggleBox(id, spec, y) {
+  return {
+    box: {
+      id,
+      maxclass: 'toggle',
+      numinlets: 1,
+      numoutlets: 1,
+      outlettype: ['int'],
+      parameter_enable: 0,
+      patching_rect: [PATCH_X, y, 20, 20],
+      presentation: 1,
+      presentation_rect: spec.rect,
+      varname: spec.varname,
+    },
+  };
+}
+
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
+  if (conv.maxclass === 'live.slider') {
+    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'] };
+  }
   if (conv.maxclass === 'live.dial') {
     const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof };
     return {
@@ -238,7 +265,7 @@ function placeExisting(box, found) {
   let next = long && CONVERT[long] ? convertBox(box, CONVERT[long]) : box;
   if (isWidthRoute(next)) next = withWidthSelector(next);
   if (rect) next = { ...next, presentation: 1, presentation_rect: rect };
-  if (matches(HIDE_FROM_VIEW, box.varname)) next = { ...next, presentation: 0 };
+  if (matches(HIDE_FROM_VIEW, box.varname) || (long && HIDE_CONTROLS.includes(long))) next = { ...next, presentation: 0 };
   if (long && HIDE_DIAL_NAME.includes(long)) next = { ...next, showname: 0 };
   return next;
 }
@@ -260,7 +287,7 @@ export function applyLayout(doc) {
   const nextY = () => (y += 24);
 
   const labels = LABELS.map((l) => comment(newId(), labelVarname(l), l.text, l.rect, nextY(), l));
-  const names = NAME_LABELS.map((n) => comment(newId(), n.varname, '', n.rect, nextY()));
+  const names = NAME_LABELS.map((n) => comment(newId(), n.varname, '', n.rect, nextY(), { size: n.size }));
   const tab = pageTab(newId(), nextY());
   const prepend = prependPage(newId(), (y += 70));
 
@@ -278,6 +305,11 @@ export function applyLayout(doc) {
   const widthPrepend = newobj(newId(), 'width_prepend', 'prepend setwidth', (y += 30));
   const widthOutlet = WIDTH_ROUTE.selectors.indexOf('width');
   const views = JSUI_VIEWS.map((view) => ({ view, box: jsuiBox(newId(), view, (y += 170)) }));
+  const radios = START_RADIOS.map((spec) => {
+    const toggle = toggleBox(newId(), spec, (y += 30));
+    const pre = newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30));
+    return { toggle, pre };
+  });
 
   const lines = [
     ...p.lines.filter((l) => !doomed.has(l.patchline.source[0]) && !doomed.has(l.patchline.destination[0])),
@@ -288,6 +320,7 @@ export function applyLayout(doc) {
     line(widthDefer.box.id, widthPrepend.box.id),
     line(widthPrepend.box.id, thisDevice.box.id),
     ...views.filter(({ view }) => view.playhead).map(({ box }) => line(route.box.id, box.box.id, 0)),
+    ...radios.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
@@ -300,9 +333,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box)],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre])],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2, missing } };
 }

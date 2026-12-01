@@ -18,7 +18,7 @@ describe('device layout', () => {
 
   it('moves controls to their new rects', () => {
     for (const [name, rect] of Object.entries(CONTROLS)) expect(byLong(name)?.presentation_rect).toEqual(rect);
-    expect(byVar('cell_0_0')?.presentation_rect[0]).toBe(545);
+    expect(byVar('cell_0_0')?.presentation_rect[0]).toBe(436);
     expect(byVar('lane_0')?.presentation_rect).toEqual([183, 18, 200, 15]);
   });
 
@@ -61,7 +61,8 @@ describe('device layout', () => {
     const prepend = byVar(PAGE_TAB.prependVarname)!;
     const markov = byVar('markov')!;
     expect(tab.maxclass).toBe('live.tab');
-    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Drums', 'Rolls', 'Rules']);
+    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Chance', 'Rolls', 'Rules', 'Drums']);
+    expect(tab.num_lines_presentation).toBe(1);
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     expect(links).toContain(`${tab.id}>${prepend.id}`);
     expect(links).toContain(`${prepend.id}>${markov.id}`);
@@ -119,6 +120,28 @@ describe('device layout', () => {
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source.join(':')}>${l.patchline.destination[0]}`);
     expect(links).toContain(`${route.id}:0>${view.id}`);
     expect(byVar('lane_0')!.presentation).toBe(0);
+  });
+
+  it('Drums page: Start radios wired as startslot <i>, chips view, note names; Start box out of view', () => {
+    const markov = byVar('markov')!;
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    for (let i = 0; i < 8; i += 1) {
+      const radio = byVar(`start_${i}`)!;
+      const pre = byVar(`start_${i}_prepend`)!;
+      expect(radio.maxclass).toBe('toggle');
+      expect(pre.text).toBe(`prepend startslot ${i}`);
+      expect(links).toContain(`${radio.id}>${pre.id}`);
+      expect(links).toContain(`${pre.id}>${markov.id}`);
+      expect(byVar(`note_name_${i}`)).toBeDefined();
+    }
+    expect(byVar('drum_chips')!.maxclass).toBe('jsui');
+    expect(byLong('Start')!.presentation).toBe(0);
+  });
+
+  it('Rolls are vertical sliders; Even out, Reset, Remove and Clear are labelled buttons', () => {
+    for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)!.maxclass).toBe('live.slider');
+    expect(byLong('Normalize')!.text).toBe('Even out');
+    expect(byLong('Reset')!.maxclass).toBe('live.text');
   });
 
   it('gives every box a unique id and every cord valid ends', () => {

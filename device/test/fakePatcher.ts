@@ -58,6 +58,7 @@ export function deviceObjects(): FakeObj[] {
   for (let i = 0; i < 8; i += 1) {
     list.push(obj('textedit', `name_${i}`), obj('number', `note_${i}`), obj('toggle', `rest_${i}`));
     list.push(obj('comment', `lane_${i}`), obj('comment', `col_name_${i}`), obj('comment', `roll_name_${i}`));
+    list.push(obj('comment', `row_name_${i}`), obj('comment', `note_name_${i}`), obj('toggle', `start_${i}`));
     list.push(obj('live.dial', `live.dial[${i}]`, `Roll ${i + 1}`));
     for (let c = 0; c < 8; c += 1) list.push(obj('flonum', `cell_${i}_${c}`));
   }
@@ -77,6 +78,12 @@ export function deviceObjects(): FakeObj[] {
     obj('live.text', 'live.text[0]', 'Regenerate'),
     obj('live.numbox', 'live.numbox[2]', 'Seed'),
     obj('jsui', 'pattern_view'),
+    obj('jsui', 'drum_chips'),
+    obj('comment', 'version_label'),
+    obj('live.numbox', 'live.numbox[3]', 'Start'),
+    obj('live.text', 'live.text[1]', 'Reset'),
+    obj('comment', 'pg_chance_lbl_title'),
+    obj('comment', 'pg_rolls_lbl_hits'),
   );
   return list;
 }

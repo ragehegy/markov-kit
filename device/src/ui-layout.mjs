@@ -1,15 +1,16 @@
 // Presentation layout of the device, applied by `npm run build:device`.
 // Rects are [x, y, width, height] in device pixels; Live shows a 169 px tall strip.
-// Design: docs/build/UI_V2_PLAN.md (UI v2, milestone 1: the 176 px core strip).
+// Design: docs/build/UI_V2_PLAN.md (UI v2).
 //
-//   Core 0-176 (Generate 0-84, Feel 85-176) | Pattern panel 177-389 | Edit panel 389-821
+//   Core 0-176 (Generate 0-84, Feel 85-176) | Pattern 177-389 | Editor 389-670
 // Pattern and Edit fold out (toggles at the bottom of Feel); markov.js hides them, sends
-// the device width, and slides the Edit panel left when Pattern is closed.
-// Until milestones 2-5, Pattern shows the text lanes and Edit holds the v1 Drums/Rolls/Rules
-// panel (tab + pages), moved here unchanged.
+// the device width, and slides the editor left when Pattern is closed.
+// Editor: tab bar (Chance | Rolls | Rules | Drums) over a 268 x 136 content area.
+// Milestone 3 builds Drums and Rolls as designed; Chance (milestone 4) and Rules (milestone 5)
+// show the earlier controls, resized to fit, until then.
 
-/** Fold-out widths (core strip, Pattern panel, Edit panel). markov.js mirrors these. */
-export const PANEL_WIDTHS = { core: 176, pattern: 213, edit: 432 };
+/** Fold-out widths (core strip, Pattern panel, Editor). markov.js mirrors these. */
+export const PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
 
 /** Saved device width: the default state (only the core strip), so it doesn't jump on load. */
 export const DEVICE_WIDTH = PANEL_WIDTHS.core;
@@ -19,12 +20,27 @@ export const MAX_WIDTH = PANEL_WIDTHS.core + PANEL_WIDTHS.pattern + PANEL_WIDTHS
 
 const PATTERN_X = 183;
 const EDIT_X = PANEL_WIDTHS.core + PANEL_WIDTHS.pattern; // 389, as laid out with Pattern open
-const PAGE_X = EDIT_X + 48;
-const ROW_H = 15;
-const DRUM_TOP = 30;
-const CELL_X = PAGE_X + 108;
-const CELL_W = 33;
-const ROLL_W = 46;
+const X0 = EDIT_X + 7; // 396: editor content (1 px separator + 6 px padding)
+const TOP = 26; // content area starts under the tab bar
+
+// Chance page (placeholder grid until milestone 4)
+const CH_NAME_W = 38;
+const CH_CELL_X = X0 + 40;
+const CH_CELL_W = 28;
+const CH_ROW = 13;
+const CH_TOP = TOP + 14;
+
+// Rolls page
+const ROLL_PITCH = 22;
+
+// Drums page
+const DR_TOP = TOP + 12;
+const DR_ROW = 12;
+const DR_NAME_X = X0 + 12;
+const DR_NOTE_X = X0 + 86;
+const DR_NOTE_NAME_X = X0 + 112;
+const DR_REST_X = X0 + 140;
+const DR_START_X = X0 + 170;
 
 /** live.* controls by Long Name. */
 export const CONTROLS = {
@@ -43,25 +59,25 @@ export const CONTROLS = {
   Velocity: [131, 72, 44, 48],
   Pattern: [86, 151, 43, 14],
   Edit: [132, 151, 43, 14],
-  // Edit panel, Drums page (v1 panel until milestone 3)
-  States: [PAGE_X + 36, 152, 28, 15],
-  Start: [PAGE_X + 102, 152, 24, 15],
-  Normalize: [PAGE_X + 202, 152, 15, 15],
-  Reset: [PAGE_X + 312, 152, 15, 15],
-  // Rolls page
-  'Roll Count': [PAGE_X + 32, 98, 30, 15],
-  'Roll Offset': [PAGE_X + 92, 82, 44, 48],
-  'Roll Velocity': [PAGE_X + 142, 82, 44, 48],
-  // Rules page
-  'Remove Rule': [PAGE_X, 76, 15, 15],
-  'Clear Rules': [PAGE_X + 80, 76, 15, 15],
+  // Chance page
+  Normalize: [X0 + 208, 148, 60, 14],
+  // Rolls page (right column)
+  'Roll Count': [X0 + 212, TOP + 1, 30, 14],
+  'Roll Offset': [X0 + 180, TOP + 22, 44, 48],
+  'Roll Velocity': [X0 + 224, TOP + 22, 44, 48],
+  // Rules page (placeholder until milestone 5)
+  'Remove Rule': [X0, 80, 60, 14],
+  'Clear Rules': [X0 + 66, 80, 60, 14],
+  // Drums page footer
+  States: [X0 + 34, 149, 28, 14],
+  Reset: [X0 + 74, 149, 44, 14],
 };
-for (let i = 0; i < 8; i += 1) CONTROLS[`Roll ${i + 1}`] = [PAGE_X + i * ROLL_W, 32, 44, 40];
+for (let i = 0; i < 8; i += 1) CONTROLS[`Roll ${i + 1}`] = [X0 + i * ROLL_PITCH + 3, TOP + 14, 16, 84];
 
 /**
  * Controls whose object type changes to match the design: buttons and toggles become
- * live.text (labelled buttons), Velocity becomes a dial. Long Names stay the same, so
- * automation and mappings keep working.
+ * live.text (labelled buttons), Velocity becomes a dial, rolls become sliders. Long Names
+ * stay the same, so automation and mappings keep working.
  */
 export const CONVERT = {
   'New Seed': { maxclass: 'live.text', mode: 0, text: 'New', fontsize: 12, bold: true, accentFill: true },
@@ -69,7 +85,12 @@ export const CONVERT = {
   Seeded: { maxclass: 'live.text', mode: 1, text: 'Lock' },
   'Auto Regen': { maxclass: 'live.text', mode: 1, text: 'Auto' },
   Velocity: { maxclass: 'live.dial' },
+  Normalize: { maxclass: 'live.text', mode: 0, text: 'Even out' },
+  Reset: { maxclass: 'live.text', mode: 0, text: 'Reset' },
+  'Remove Rule': { maxclass: 'live.text', mode: 0, text: 'Remove' },
+  'Clear Rules': { maxclass: 'live.text', mode: 0, text: 'Clear' },
 };
+for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider' };
 
 /** New live.text toggles: the fold-out switches, wired through `prepend <message>` into markov.js. */
 export const NEW_TOGGLES = [
@@ -77,33 +98,35 @@ export const NEW_TOGGLES = [
   { longName: 'Edit', text: 'Edit', message: 'edit', varname: 'panel_edit' },
 ];
 
-/** Roll dials show the drum name in a label above instead of "Roll 1". */
+/** Roll sliders show the drum's name in a label below instead of "Roll 1". */
 export const HIDE_DIAL_NAME = Array.from({ length: 8 }, (_, i) => `Roll ${i + 1}`);
 
 /** Other objects by Scripting Name. */
 export const OBJECTS = {
-  step_num: [PATTERN_X + 160, 1, 40, 15],
-  start_name: [PAGE_X + 128, 152, 60, 14],
-  rule_entry: [PAGE_X, 18, 370, 30],
-  rules_menu: [PAGE_X, 52, 370, 18],
+  rule_entry: [X0, TOP + 2, 268, 26],
+  rules_menu: [X0, TOP + 32, 268, 16],
 };
 
 export function familyRect(varname) {
   let m = /^cell_(\d+)_(\d+)$/.exec(varname);
-  if (m) return [CELL_X + Number(m[2]) * CELL_W, DRUM_TOP + Number(m[1]) * ROW_H, CELL_W - 1, 14];
+  if (m) return [CH_CELL_X + Number(m[2]) * CH_CELL_W, CH_TOP + Number(m[1]) * CH_ROW, CH_CELL_W - 1, CH_ROW - 1];
   m = /^(name|note|rest|lane)_(\d+)$/.exec(varname);
   if (!m) return null;
   const i = Number(m[2]);
-  const y = DRUM_TOP + i * ROW_H;
-  if (m[1] === 'name') return [PAGE_X + 2, y, 58, 14];
-  if (m[1] === 'note') return [PAGE_X + 62, y, 28, 14];
-  if (m[1] === 'rest') return [PAGE_X + 92, y, 14, 14];
+  const y = DR_TOP + i * DR_ROW;
+  if (m[1] === 'name') return [DR_NAME_X, y, 72, DR_ROW];
+  if (m[1] === 'note') return [DR_NOTE_X, y, 26, DR_ROW];
+  if (m[1] === 'rest') return [DR_REST_X, y, DR_ROW, DR_ROW];
   return [PATTERN_X, 18 + i * 16, 200, 15];
 }
 
-/** Objects taken out of the device view (kept in the patch). The status line goes: Apply's look carries it;
- * the text lanes and step box go: the drawn pattern view replaces them. */
-export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/];
+/** Objects taken out of the device view (kept in the patch): the status line (Apply's look carries
+ * it), the text lanes and step box (the pattern view replaces them), and the Start number box and
+ * its name (the Start radios replace them; the parameter stays for automation). */
+export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num$/, /^start_name$/];
+
+/** live.* controls taken out of view by Long Name (still parameters). */
+export const HIDE_CONTROLS = ['Start'];
 
 /**
  * Drawn views: [jsui] objects whose script (device/src/ui/<file>) the build embeds in the device.
@@ -111,13 +134,21 @@ export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num
  */
 export const JSUI_VIEWS = [
   { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true },
+  { varname: 'drum_chips', file: 'drum_chips.js', rect: [X0, DR_TOP, 10, 8 * DR_ROW], playhead: false },
 ];
+
+/** Start radios on the Drums page: a toggle per drum, wired `prepend startslot <i>` into markov.js. */
+export const START_RADIOS = Array.from({ length: 8 }, (_, i) => ({
+  varname: `start_${i}`,
+  message: `startslot ${i}`,
+  rect: [DR_START_X, DR_TOP + i * DR_ROW, DR_ROW, DR_ROW],
+}));
 
 /** Objects deleted from the patch: older layouts' labels, panels and headers. */
 export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
 
 /**
- * Labels the build creates. page: null = always visible, else 'drums' | 'rolls' | 'rules'.
+ * Labels the build creates. page: null = always visible, else 'chance' | 'rolls' | 'rules' | 'drums'.
  * Scripting names become ui_lbl_<id> or pg_<page>_lbl_<id> (markov.js shows/hides by prefix).
  */
 export const LABELS = [
@@ -125,40 +156,39 @@ export const LABELS = [
   { id: 'seed', page: null, text: 'Seed', rect: [6, 41, 22, 16] },
   { id: 'steps', page: null, text: 'Steps', rect: [6, 103, 34, 11] },
   { id: 'rate', page: null, text: 'Rate', rect: [42, 103, 34, 11] },
-  // Drums page
-  { id: 'title', page: 'drums', text: 'Drums: chance of each next drum (row = now, column = next)', rect: [PAGE_X, 1, 380, 14], bold: true },
-  { id: 'drum', page: 'drums', text: 'Drum', rect: [PAGE_X + 2, 16, 58, 14] },
-  { id: 'note', page: 'drums', text: 'Note', rect: [PAGE_X + 62, 16, 30, 14] },
-  { id: 'rest', page: 'drums', text: 'Rest', rect: [PAGE_X + 88, 16, 20, 14] },
-  { id: 'count', page: 'drums', text: 'Drums', rect: [PAGE_X, 152, 36, 14] },
-  { id: 'start', page: 'drums', text: 'Start', rect: [PAGE_X + 72, 152, 30, 14] },
-  { id: 'even', page: 'drums', text: 'Even out rows', rect: [PAGE_X + 219, 152, 90, 14] },
-  { id: 'reset', page: 'drums', text: 'Reset', rect: [PAGE_X + 329, 152, 40, 14] },
+  // Chance page
+  { id: 'title', page: 'chance', text: 'Row = drum now, column = next drum', rect: [X0, 148, 200, 14] },
   // Rolls page
-  { id: 'title', page: 'rolls', text: 'Rolls: quick extra hits after a drum (turn a dial up)', rect: [PAGE_X, 1, 380, 14], bold: true },
-  { id: 'hits', page: 'rolls', text: 'Hits', rect: [PAGE_X, 98, 32, 14] },
+  { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
   // Rules page
-  { id: 'title', page: 'rules', text: 'Rules: make a drum more or less likely on chosen steps', rect: [PAGE_X, 1, 380, 14], bold: true },
-  { id: 'remove', page: 'rules', text: 'Remove', rect: [PAGE_X + 17, 76, 60, 14] },
-  { id: 'clear', page: 'rules', text: 'Clear all', rect: [PAGE_X + 97, 76, 60, 14] },
-  { id: 'hint', page: 'rules', text: 'Type a rule and press Return. Examples:', rect: [PAGE_X, 98, 370, 14] },
-  { id: 'ex1', page: 'rules', text: 'Kick step % 4 == 0 x16      kick very likely on every beat', rect: [PAGE_X, 114, 370, 14] },
-  { id: 'ex2', page: 'rules', text: 'Snare step in [4 12] x0      no snare on steps 4 and 12', rect: [PAGE_X, 130, 370, 14] },
+  { id: 'hint', page: 'rules', text: 'Type a rule, press Return. Examples:', rect: [X0, 100, 268, 12] },
+  { id: 'ex1', page: 'rules', text: 'Kick step % 4 == 0 x16   kick on the beats', rect: [X0, 114, 268, 12] },
+  { id: 'ex2', page: 'rules', text: 'Snare step in [4 12] x0   no snare on 4, 12', rect: [X0, 128, 268, 12] },
+  // Drums page
+  { id: 'name', page: 'drums', text: 'Name', rect: [DR_NAME_X, TOP, 70, 11], size: 8 },
+  { id: 'note', page: 'drums', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },
+  { id: 'rest', page: 'drums', text: 'Rest', rect: [DR_REST_X - 3, TOP, 26, 11], size: 8 },
+  { id: 'start', page: 'drums', text: 'Start', rect: [DR_START_X - 4, TOP, 30, 11], size: 8 },
+  { id: 'count', page: 'drums', text: 'Drums', rect: [X0, 150, 34, 12] },
 ];
 
-/** Name labels markov.js fills in (column headers, roll dial names). */
+/** Labels markov.js fills in (chance headers, roll names, note names, version). */
 export const NAME_LABELS = [
-  ...Array.from({ length: 8 }, (_, c) => ({ varname: `col_name_${c}`, rect: [CELL_X + c * CELL_W, 16, CELL_W - 1, 14] })),
-  ...Array.from({ length: 8 }, (_, i) => ({ varname: `roll_name_${i}`, rect: [PAGE_X + i * ROLL_W, 18, 44, 14] })),
+  ...Array.from({ length: 8 }, (_, c) => ({ varname: `col_name_${c}`, rect: [CH_CELL_X + c * CH_CELL_W, TOP, CH_CELL_W - 1, 12] })),
+  ...Array.from({ length: 8 }, (_, r) => ({ varname: `row_name_${r}`, rect: [X0, CH_TOP + r * CH_ROW, CH_NAME_W, 12] })),
+  ...Array.from({ length: 8 }, (_, i) => ({ varname: `roll_name_${i}`, rect: [X0 + i * ROLL_PITCH, TOP + 100, ROLL_PITCH, 12] })),
+  ...Array.from({ length: 8 }, (_, i) => ({ varname: `note_name_${i}`, rect: [DR_NOTE_NAME_X, DR_TOP + i * DR_ROW, 26, DR_ROW] })),
+  { varname: 'version_label', rect: [X0 + 228, 151, 40, 10], size: 8 },
 ];
 
-/** The Page tab (Drums / Rolls / Rules) and its cord into markov.js. */
+/** The Page tab (Chance / Rolls / Rules / Drums) and its cord into markov.js. */
 export const PAGE_TAB = {
   varname: 'page_tab',
   prependVarname: 'page_prepend',
   longName: 'Page',
-  items: ['Drums', 'Rolls', 'Rules'],
-  rect: [EDIT_X + 4, 18, 40, 132],
+  items: ['Chance', 'Rolls', 'Rules', 'Drums'],
+  lines: 1,
+  rect: [X0, 6, 268, 16],
 };
 
 /** Device width wiring: markov.js "width N" -> route -> deferlow -> prepend setwidth -> live.thisdevice. */

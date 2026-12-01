@@ -124,6 +124,8 @@ function toInt(v, fallback) {
 }
 
 /** State names key the rules, so keep them one Max atom: no spaces/commas. */
+var MAX_NAME_LENGTH = 8; // drum names fit the Drums page
+
 function sanitizeName(raw) {
   var s = String(raw === undefined ? "" : raw).replace(/[\s,;]+/g, "_");
   return s.length ? s : "State";
@@ -701,19 +703,24 @@ function laneText(stateIndex) {
 // or, for live.* controls, by Long Name. Everything else is always visible.
 // ---------------------------------------------------------------------------
 
-var PAGE_NAMES = ["drums", "rolls", "rules"];
-var PAGE_VARNAMES = [/^(name|note|rest|cell|col_name)_\d/, /^roll_name_\d/, /^(rule_entry|rules_menu|rule_hint|start_name)$/];
+var PAGE_NAMES = ["chance", "rolls", "rules", "drums"];
+var PAGE_VARNAMES = [
+  /^(cell|col_name|row_name)_\d/,
+  /^roll_name_\d/,
+  /^(rule_entry|rules_menu)$/,
+  /^((name|note|note_name|rest|start)_\d+|drum_chips|version_label|start_name)$/
+];
 var PAGE_LONGNAMES = [
-  ["States", "Start", "Normalize"],
+  ["Normalize"],
   ["Roll 1", "Roll 2", "Roll 3", "Roll 4", "Roll 5", "Roll 6", "Roll 7", "Roll 8", "Roll Count", "Roll Offset", "Roll Velocity"],
-  ["Remove Rule", "Clear Rules"]
+  ["Remove Rule", "Clear Rules"],
+  ["States", "Start", "Reset"]
 ];
 
 function pageOf(obj, longName) {
   var v = obj.varname || "";
   for (var p = 0; p < PAGE_NAMES.length; p++) {
     if (v.indexOf("pg_" + PAGE_NAMES[p] + "_") === 0) return p;
-    if (v === "start_name") return 0;
     if (PAGE_VARNAMES[p].test(v)) return p;
     if (longName && PAGE_LONGNAMES[p].indexOf(longName) >= 0) return p;
   }
@@ -725,7 +732,7 @@ function slotOf(obj, longName) {
   var v = obj.varname || "";
   var cell = /^cell_(\d+)_(\d+)$/.exec(v);
   if (cell) return Math.max(parseInt(cell[1], 10), parseInt(cell[2], 10));
-  var slot = /^(name|note|rest|col_name|roll_name)_(\d+)$/.exec(v);
+  var slot = /^(name|note|note_name|rest|start|col_name|row_name|roll_name)_(\d+)$/.exec(v);
   if (slot) return parseInt(slot[2], 10);
   var roll = /^Roll (\d)$/.exec(longName || "");
   return roll ? parseInt(roll[1], 10) - 1 : -1;
@@ -737,7 +744,7 @@ function slotOf(obj, longName) {
 // The editor is laid out as if Pattern were open and slides left when it isn't.
 // ---------------------------------------------------------------------------
 
-var PANEL_WIDTHS = { core: 176, pattern: 213, edit: 432 };
+var PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
 var homeRects = {}; // editor objects' laid-out positions, by Scripting Name
 
 function panelOf(obj, page) {
@@ -779,7 +786,8 @@ function applyVisibility() {
       obj.hidden = !dev.showPattern;
     } else if (panel === "edit") {
       var s = slotOf(obj, longName);
-      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n);
+      var restRoll = p === 1 && s >= 0 && s < n && dev.states[s].isRest; // the rest drum never rolls
+      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n) || restRoll;
       slideEditor(obj);
     }
     obj = obj.nextobject;
@@ -805,6 +813,37 @@ function panelsChanged() {
 // ---------------------------------------------------------------------------
 // CONTROL STATES: Apply lights up while edits wait; Seed turns accent while unlocked.
 // ---------------------------------------------------------------------------
+
+// Drum hues from the design: oklch(0.74 0.13 H), H = 35, 90, 150, 205, 255, 305, 350.
+// Same table as ui/pattern_view.js (a test keeps them equal). The rest drum is grey.
+var DRUM_COLORS = [
+  [0.944, 0.545, 0.445],
+  [0.795, 0.653, 0.227],
+  [0.411, 0.759, 0.495],
+  [0, 0.759, 0.822],
+  [0.44, 0.68, 0.985],
+  [0.745, 0.584, 0.927],
+  [0.908, 0.53, 0.715]
+];
+var REST_COLOR = [0.361, 0.361, 0.361];
+
+/** Colour of each drum, in state order: non-rest drums take the hues in turn. */
+function drumColors() {
+  var out = [];
+  var k = 0;
+  for (var i = 0; i < dev.states.length; i++) {
+    out.push(dev.states[i].isRest ? REST_COLOR : DRUM_COLORS[k++ % DRUM_COLORS.length]);
+  }
+  return out;
+}
+
+var NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/** Live's note names: 36 = C1, 60 = C3; below 0 = "off". */
+function noteName(n) {
+  if (n < 0) return "off";
+  return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2);
+}
 
 var COLOR_ACCENT = [1, 0.612, 0.227, 1];
 var COLOR_TEXT = [0.824, 0.824, 0.824, 1];
@@ -858,6 +897,16 @@ function sendPatternView() {
   if (view) view.message("model", JSON.stringify(patternModel()));
 }
 
+function applyDrumColors() {
+  var colors = drumColors();
+  var chips = self.patcher ? self.patcher.getnamed("drum_chips") : null;
+  if (chips) chips.message("model", JSON.stringify({ colors: colors }));
+  for (var i = 0; i < colors.length; i++) {
+    var slider = findLive("Roll " + (i + 1));
+    if (slider) setColor(slider, "slidercolor", [colors[i][0], colors[i][1], colors[i][2], 1]);
+  }
+}
+
 function applyStates() {
   var apply = findLive("Regenerate");
   if (apply) {
@@ -894,17 +943,25 @@ function refreshUI() {
       uiSet("sum_" + r, "sum " + rowSum(dev.matrix[r]).toFixed(3));
       uiSet("lane_" + r, laneText(r));
       uiSet("col_name_" + r, dev.states[r].name.slice(0, 5));
-      uiSet("roll_name_" + r, dev.states[r].name.slice(0, 7));
+      uiSet("row_name_" + r, dev.states[r].name.slice(0, 6));
+      uiSet("roll_name_" + r, dev.states[r].name.slice(0, 4));
+      uiSet("note_name_" + r, noteName(dev.states[r].note));
+      uiSet("start_" + r, r === dev.startIndex ? 1 : 0);
     } else {
       uiSet("name_" + r, "-");
       uiSet("sum_" + r, "");
       uiSet("lane_" + r, "");
       uiSet("col_name_" + r, "");
+      uiSet("row_name_" + r, "");
       uiSet("roll_name_" + r, "");
+      uiSet("note_name_" + r, "");
+      uiSet("start_" + r, 0);
     }
   }
+  uiSet("version_label", "v" + VERSION);
   applyVisibility();
   applyStates();
+  applyDrumColors();
   sendPatternView();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
@@ -1014,6 +1071,14 @@ function steps(v) {
 function start(v) {
   setDev({ startIndex: clamp(toInt(v, 1) - 1, 0, LIMITS.maxStates - 1) });
   paramsChanged();
+}
+
+/** startslot <i 0-based>: a Start radio on the Drums page. Keeps the Start parameter in step. */
+function startslot(i) {
+  var slot = clamp(toInt(i, 0), 0, dev.states.length - 1);
+  var param = findLive("Start");
+  if (param) param.message("set", slot + 1); // no output: the radio already told us
+  start(slot + 1);
 }
 
 function density(v) {
@@ -1126,7 +1191,7 @@ function statename(i) {
   if (args[0] === "text") args = args.slice(1);
   i = toInt(i, -1);
   if (i < 0 || i >= dev.states.length || args.length === 0) return;
-  var name = sanitizeName(args.join("_"));
+  var name = sanitizeName(args.join("_")).slice(0, MAX_NAME_LENGTH);
   for (var k = 0; k < dev.states.length; k++) {
     if (k !== i && dev.states[k].name.toLowerCase() === name.toLowerCase()) {
       post("markov.js: state name '" + name + "' already used\n");
@@ -1145,6 +1210,7 @@ function statenote(i, v) {
   var note = clamp(toInt(v, 36), -1, 127);
   setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { note: note })) });
   store(); // note mapping does not change the sequence
+  refreshUI(); // but its name label does
 }
 
 /** Only one rest state: setting one clears the others. */
@@ -1336,6 +1402,9 @@ if (typeof module !== "undefined" && module.exports) {
     VERSION: VERSION,
     LIVE_DEFAULTS: LIVE_DEFAULTS,
     pageOf: pageOf,
+    DRUM_COLORS: DRUM_COLORS,
+    drumColors: drumColors,
+    REST_COLOR: REST_COLOR,
     patternModel: patternModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf

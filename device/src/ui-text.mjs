@@ -10,12 +10,12 @@ export const CONTROLS = {
   Regenerate: { shortName: 'Apply', title: 'Apply', text: 'Rebuild the pattern with your latest edits. It lights up when edits are waiting; not needed when Auto is on.' },
   Seeded: { shortName: 'Lock', title: 'Lock', text: 'On: the pattern repeats exactly. Off: a new pattern every loop, with its seed shown in the Seed box. Turning Lock back on keeps the seed that is playing.' },
   'Auto Regen': { shortName: 'Auto', title: 'Auto', text: 'On: every edit rebuilds the pattern right away (turning it on applies waiting edits). Off: edits wait for Apply.' },
-  States: { shortName: 'Drums', title: 'Drums (number of states)', text: 'How many drum states the chain uses (2 to 8). Added states (Tom, Ride, Clap) get an equal share of every row; removing one drops the last state.' },
+  States: { shortName: 'Drums', title: 'Drums', text: 'How many drums (2 to 8). Changes apply right away. Added drums (Tom, Ride, Clap) get an equal share of every row; removing one drops the last drum.' },
   Start: { shortName: 'Start', title: 'Start State', text: 'Which state plays on the first step of the pattern.' },
   Rate: { shortName: 'Rate', title: 'Rate', text: 'Length of one step: 1/4, 1/8, 1/16 or 1/32 note. Follows Live\'s tempo.' },
   Velocity: { shortName: 'Velocity', title: 'Velocity', text: 'How hard each main hit plays (1 to 127). Applies instantly.' },
   Gate: { shortName: 'Length', title: 'Length', text: 'Note length as a share of the step. Applies instantly.' },
-  Normalize: { shortName: 'Even Out', title: 'Even out rows', text: 'Scale every row of the matrix so it adds up to 1. The balance between cells stays the same.' },
+  Normalize: { shortName: 'Even Out', title: 'Even out', text: 'Scale every row of the matrix so it adds up to 1. The balance between cells stays the same.' },
   Reset: { shortName: 'Reset', title: 'Reset', text: 'Back to the factory state: default drums, matrix and knobs, no rules.' },
   Density: { shortName: 'Busy', title: 'Busy', text: 'Less or more silence. Works on the drum marked Rest. The chance table itself is not changed.' },
   Stickiness: { shortName: 'Repeats', title: 'Repeats (Stickiness)', text: 'Right: drums tend to repeat themselves. Left: drums change more often. The matrix itself is not changed.' },
@@ -26,7 +26,7 @@ export const CONTROLS = {
   'Clear Rules': { shortName: 'Clear Rules', title: 'Clear all rules', text: 'Delete all step-weight rules.' },
   Pattern: { shortName: 'Pattern', title: 'Pattern', text: 'Show or hide the pattern view next to the controls.' },
   Edit: { shortName: 'Edit', title: 'Edit', text: 'Show or hide the editor: drums, the chance table, rolls and rules.' },
-  Page: { shortName: 'Page', title: 'Page', text: 'Choose what the right-hand panel shows: Drums (sounds and the chance table), Rolls (grace notes) or Rules (step weights).' },
+  Page: { shortName: 'Page', title: 'Editor page', text: 'Chance: the next-drum chances. Rolls: extra hits per drum. Rules: favour or block a drum on chosen steps. Drums: names, notes, rest and start drum.' },
 };
 
 for (let i = 1; i <= 8; i += 1) {
@@ -39,6 +39,11 @@ for (let i = 1; i <= 8; i += 1) {
 
 /** Other UI objects, keyed by Scripting Name. A trailing * matches a numbered family (cell_0_0 ...). */
 export const OBJECTS = {
+  'start_*': { title: 'Start', text: 'The drum that plays on step 1. Pick one.' },
+  'note_name_*': { title: 'Note name', text: 'The note as Live names it (36 = C1). "off" = this drum is silent.' },
+  'row_name_*': { title: 'Drum now', text: 'Row = the drum playing now; the numbers are the chances of each next drum.' },
+  drum_chips: { title: 'Drum colours', text: 'Each drum keeps this colour in the pattern view and on its roll slider. The rest drum is grey.' },
+  version_label: { title: 'Version', text: 'Markov Kit version.' },
   pattern_view: { title: 'Pattern', text: 'The pattern: one row per drum, one cell per step. Coloured = the drum plays; a notch = it rolls; the bright column is the step playing now. Dimmed while edits wait for Apply. Long patterns show 32 steps at a time.' },
   status: { title: 'Status', text: 'Device version, whether the pattern is up to date, and the seed that made it.' },
   step_num: { title: 'Step', text: 'The step playing now (counts from 0).' },
