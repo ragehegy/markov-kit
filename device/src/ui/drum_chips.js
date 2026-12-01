@@ -1,6 +1,6 @@
 /*
  * drum_chips.js  --  the Drums page's colour chips, drawn in a [jsui] (Max 8, ES5).
- * One 8x8 chip per drum row (rows are 12 px apart), in the drum's colour (Rest is grey).
+ * One 8x8 chip per drum row (rows are 14 px apart), in the drum's colour (Rest is grey).
  *
  * Messages in:
  *   model <json>   { colors: [[r, g, b], ...] } in drum order, from markov.js.
@@ -9,9 +9,9 @@
 inlets = 1;
 outlets = 0;
 
-var ROW = 12;
+var ROW = 14; // must match DRUM_ROW in ui-layout.mjs (a test checks)
 var CHIP = 8;
-var TOP = 2;
+var TOP = 3;
 var BG = [0.184, 0.184, 0.184, 1]; // device background (#2f2f2f)
 
 var chips = { colors: [] };
@@ -51,5 +51,5 @@ function model(json) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { draw: draw };
+  module.exports = { draw: draw, ROW: ROW };
 }

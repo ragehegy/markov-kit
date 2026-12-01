@@ -48,6 +48,9 @@ After Claude builds it:
       changing **Drums** adds/removes rows at once; **Reset** works; the version shows bottom right.
 - [ ] **Rolls:** one coloured slider per drum, none for Rest; Hits, Where, Volume on the right.
 - [ ] **Chance** and **Rules** still show the older controls (replaced in milestones 4 and 5).
+- [x] Owner checked 2026-12-01: looks good, but labels overlapped (Seed, Steps/Rate, drum rows).
+- [ ] After the fix: Seed label reads in full, Steps/Rate labels aren't cut, Rate shows "1/16",
+      drum names and notes aren't clipped.
 
 ## UI v2, milestone 2 (pattern view)
 

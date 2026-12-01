@@ -9,6 +9,7 @@ import {
   CONVERT,
   DEVICE_WIDTH,
   HIDE_DIAL_NAME,
+  FONT_SIZES,
   HIDE_CONTROLS,
   HIDE_FROM_VIEW,
   JSUI_VIEWS,
@@ -266,6 +267,8 @@ function placeExisting(box, found) {
   if (isWidthRoute(next)) next = withWidthSelector(next);
   if (rect) next = { ...next, presentation: 1, presentation_rect: rect };
   if (matches(HIDE_FROM_VIEW, box.varname) || (long && HIDE_CONTROLS.includes(long))) next = { ...next, presentation: 0 };
+  const font = FONT_SIZES.find((f) => f.pattern.test(box.varname || ''));
+  if (font) next = { ...next, fontsize: font.size };
   if (long && HIDE_DIAL_NAME.includes(long)) next = { ...next, showname: 0 };
   return next;
 }

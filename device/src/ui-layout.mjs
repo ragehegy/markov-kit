@@ -34,8 +34,9 @@ const CH_TOP = TOP + 14;
 const ROLL_PITCH = 22;
 
 // Drums page
-const DR_TOP = TOP + 12;
-const DR_ROW = 12;
+const DR_TOP = TOP + 11;
+const DR_ROW = 14;
+const DR_BOX = 12; // toggles inside a row
 const DR_NAME_X = X0 + 12;
 const DR_NOTE_X = X0 + 86;
 const DR_NOTE_NAME_X = X0 + 112;
@@ -46,12 +47,12 @@ const DR_START_X = X0 + 170;
 export const CONTROLS = {
   // Generate column (0-84)
   'New Seed': [8, 6, 68, 30],
-  Seed: [26, 41, 50, 16],
+  Seed: [32, 41, 44, 16],
   Seeded: [8, 62, 68, 16],
   Regenerate: [8, 83, 40, 16],
   'Auto Regen': [52, 83, 24, 16],
-  Steps: [8, 113, 32, 16],
-  Rate: [44, 113, 32, 16],
+  Steps: [8, 114, 28, 16],
+  Rate: [40, 114, 38, 16],
   // Feel column (85-176)
   Density: [86, 6, 44, 48],
   Stickiness: [131, 6, 44, 48],
@@ -69,8 +70,8 @@ export const CONTROLS = {
   'Remove Rule': [X0, 80, 60, 14],
   'Clear Rules': [X0 + 66, 80, 60, 14],
   // Drums page footer
-  States: [X0 + 34, 149, 28, 14],
-  Reset: [X0 + 74, 149, 44, 14],
+  States: [X0 + 34, 152, 28, 14],
+  Reset: [X0 + 74, 152, 44, 14],
 };
 for (let i = 0; i < 8; i += 1) CONTROLS[`Roll ${i + 1}`] = [X0 + i * ROLL_PITCH + 3, TOP + 14, 16, 84];
 
@@ -116,7 +117,7 @@ export function familyRect(varname) {
   const y = DR_TOP + i * DR_ROW;
   if (m[1] === 'name') return [DR_NAME_X, y, 72, DR_ROW];
   if (m[1] === 'note') return [DR_NOTE_X, y, 26, DR_ROW];
-  if (m[1] === 'rest') return [DR_REST_X, y, DR_ROW, DR_ROW];
+  if (m[1] === 'rest') return [DR_REST_X, y + 1, DR_BOX, DR_BOX];
   return [PATTERN_X, 18 + i * 16, 200, 15];
 }
 
@@ -127,6 +128,12 @@ export const HIDE_FROM_VIEW = [/^sum_\d+$/, /^status$/, /^lane_\d+$/, /^step_num
 
 /** live.* controls taken out of view by Long Name (still parameters). */
 export const HIDE_CONTROLS = ['Start'];
+
+/** Font sizes set on existing objects (Drums page rows use 8 px to fit 14 px rows). */
+export const FONT_SIZES = [{ pattern: /^(name|note)_\d+$/, size: 8 }];
+
+/** Drums page row pitch, shared with the colour chips view. */
+export const DRUM_ROW = DR_ROW;
 
 /**
  * Drawn views: [jsui] objects whose script (device/src/ui/<file>) the build embeds in the device.
@@ -141,7 +148,7 @@ export const JSUI_VIEWS = [
 export const START_RADIOS = Array.from({ length: 8 }, (_, i) => ({
   varname: `start_${i}`,
   message: `startslot ${i}`,
-  rect: [DR_START_X, DR_TOP + i * DR_ROW, DR_ROW, DR_ROW],
+  rect: [DR_START_X, DR_TOP + i * DR_ROW + 1, DR_BOX, DR_BOX],
 }));
 
 /** Objects deleted from the patch: older layouts' labels, panels and headers. */
@@ -153,9 +160,9 @@ export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [6, 41, 22, 16] },
-  { id: 'steps', page: null, text: 'Steps', rect: [6, 103, 34, 11] },
-  { id: 'rate', page: null, text: 'Rate', rect: [42, 103, 34, 11] },
+  { id: 'seed', page: null, text: 'Seed', rect: [4, 42, 28, 14] },
+  { id: 'steps', page: null, text: 'Steps', rect: [6, 99, 32, 14] },
+  { id: 'rate', page: null, text: 'Rate', rect: [38, 99, 38, 14] },
   // Chance page
   { id: 'title', page: 'chance', text: 'Row = drum now, column = next drum', rect: [X0, 148, 200, 14] },
   // Rolls page
@@ -169,7 +176,7 @@ export const LABELS = [
   { id: 'note', page: 'drums', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },
   { id: 'rest', page: 'drums', text: 'Rest', rect: [DR_REST_X - 3, TOP, 26, 11], size: 8 },
   { id: 'start', page: 'drums', text: 'Start', rect: [DR_START_X - 4, TOP, 30, 11], size: 8 },
-  { id: 'count', page: 'drums', text: 'Drums', rect: [X0, 150, 34, 12] },
+  { id: 'count', page: 'drums', text: 'Drums', rect: [X0, 152, 34, 14] },
 ];
 
 /** Labels markov.js fills in (chance headers, roll names, note names, version). */
@@ -177,8 +184,8 @@ export const NAME_LABELS = [
   ...Array.from({ length: 8 }, (_, c) => ({ varname: `col_name_${c}`, rect: [CH_CELL_X + c * CH_CELL_W, TOP, CH_CELL_W - 1, 12] })),
   ...Array.from({ length: 8 }, (_, r) => ({ varname: `row_name_${r}`, rect: [X0, CH_TOP + r * CH_ROW, CH_NAME_W, 12] })),
   ...Array.from({ length: 8 }, (_, i) => ({ varname: `roll_name_${i}`, rect: [X0 + i * ROLL_PITCH, TOP + 100, ROLL_PITCH, 12] })),
-  ...Array.from({ length: 8 }, (_, i) => ({ varname: `note_name_${i}`, rect: [DR_NOTE_NAME_X, DR_TOP + i * DR_ROW, 26, DR_ROW] })),
-  { varname: 'version_label', rect: [X0 + 228, 151, 40, 10], size: 8 },
+  ...Array.from({ length: 8 }, (_, i) => ({ varname: `note_name_${i}`, rect: [DR_NOTE_NAME_X, DR_TOP + i * DR_ROW, 26, DR_ROW], size: 8 })),
+  { varname: 'version_label', rect: [X0 + 228, 154, 40, 12], size: 8 },
 ];
 
 /** The Page tab (Chance / Rolls / Rules / Drums) and its cord into markov.js. */

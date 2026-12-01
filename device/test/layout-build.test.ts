@@ -144,6 +144,20 @@ describe('device layout', () => {
     expect(byLong('Reset')!.maxclass).toBe('live.text');
   });
 
+  it('labels never overlap their controls; drum rows end above the footer', () => {
+    const r = (b: any) => b.presentation_rect as number[];
+    const seedLabel = r(byVar('ui_lbl_seed')!);
+    expect(seedLabel[0] + seedLabel[2]).toBeLessThanOrEqual(r(byLong('Seed')!)[0]);
+    for (const [label, box] of [['ui_lbl_steps', 'Steps'], ['ui_lbl_rate', 'Rate']]) {
+      const l = r(byVar(label)!);
+      expect(l[1] + l[3], label).toBeLessThanOrEqual(r(byLong(box)!)[1]);
+    }
+    const lastRow = r(byVar('name_7')!);
+    expect(lastRow[1] + lastRow[3]).toBeLessThanOrEqual(r(byLong('States')!)[1]);
+    expect(byVar('name_0')!.fontsize).toBe(8);
+    expect(byVar('note_0')!.fontsize).toBe(8);
+  });
+
   it('gives every box a unique id and every cord valid ends', () => {
     const ids = boxes.map((b) => b.box.id);
     expect(new Set(ids).size).toBe(ids.length);

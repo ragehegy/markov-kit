@@ -4,7 +4,7 @@ import { loadJsui, recorder } from './jsuiHarness';
 const { api } = loadJsui('drum_chips.js');
 
 describe('drum colour chips', () => {
-  it('draws one 8x8 chip per drum, one row (12 px) apart, in the given colours', () => {
+  it('draws one 8x8 chip per drum, one row (14 px) apart, in the given colours', () => {
     const { g, ops } = recorder();
     const colors = [
       [0.9, 0.5, 0.4],
@@ -13,7 +13,7 @@ describe('drum colour chips', () => {
     ];
     api.draw(g, { colors }, 10, 96);
     const chips = ops.filter((o) => o.op === 'fill' && o.args[2] === 8);
-    expect(chips.map((o) => o.args[1])).toEqual([2, 14, 26]);
+    expect(chips.map((o) => o.args[1])).toEqual([3, 17, 31]);
     expect(chips.map((o) => o.color.slice(0, 3))).toEqual(colors);
   });
 
@@ -21,5 +21,10 @@ describe('drum colour chips', () => {
     const { g, ops } = recorder();
     api.draw(g, { colors: [] }, 10, 96);
     expect(ops.filter((o) => o.op === 'fill')).toHaveLength(1);
+  });
+
+  it('uses the same row pitch as the Drums page layout', async () => {
+    const { DRUM_ROW } = await import('../src/ui-layout.mjs');
+    expect(api.ROW).toBe(DRUM_ROW);
   });
 });
