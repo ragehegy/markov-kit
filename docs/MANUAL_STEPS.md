@@ -1,0 +1,75 @@
+# Owner checklist: the manual steps
+
+Everything Claude can do through files, scripts, AbletonMCP or background tools, it does.
+This list is what's left for you: decisions, listening, accounts, and the few clicks no tool
+can make. Finish a block before the next phase starts.
+
+Last updated: 2026-12-01.
+
+## Right now
+
+- [ ] Save your `markov-test` Live Set (Cmd-S in Live). It has unsaved changes from earlier
+      tests, including the device swap on track 1.
+- [ ] Hover over 3 or 4 controls on the device and check Live's **Info View** shows the
+      help text (View > Info if it's hidden). Tell Claude if any text is missing or wrong.
+
+## UI redesign
+
+Before work starts:
+
+- [ ] Approve the structure and label changes in [build/UI_REDESIGN.md](build/UI_REDESIGN.md).
+
+After Claude builds it:
+
+- [ ] In Live, delete Markov Kit from a track and drag it in again from the browser (Live
+      keeps the old version loaded until you do), or reopen your Set.
+- [ ] Look at the new layout: does everything fit, is anything hard to read or click?
+- [ ] Click each page tab (Drums, Rolls, Rules) and check the right controls appear.
+- [ ] Only if Claude reports the script-written tab failed: add it in Max following the
+      2-minute instructions Claude gives you.
+
+## Phase 2 leftover: presets (later, when you say so)
+
+- [ ] On the device's title bar, click the **Save Preset** (floppy disk) button and save a
+      preset called `Template`. Tell Claude. Claude generates the real presets from it.
+- [ ] Listen to each generated preset and say which to keep.
+
+## Phase 3 leftover: demo media (later, when you say so)
+
+- [ ] When Claude asks, move Live onto the desktop Space you're using (so background screen
+      captures aren't stale). Claude takes the screenshots without controlling the screen.
+- [ ] Record a 20-second audio or screen+audio clip of the device playing (Claude can't
+      record audio), or decide to ship without one.
+- [ ] Approve the screenshots and the GIF.
+
+## Phase 4: testing
+
+Claude runs the MCP-able tests (fresh install, two copies, tempo and time-signature changes,
+automation). You:
+
+- [ ] **Stuck notes:** turn a Roll dial up, press stop while it plays, several times. No note
+      should keep sounding.
+- [ ] **CPU:** put the device on 4 tracks, play, and check Live's CPU meter (top right) stays
+      low.
+- [ ] **Listen:** play each recipe from the [Recipes](user/RECIPES.md) page. Does it sound like
+      the description?
+- [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
+      [Quick start](user/QUICK_START.md) alone. Note where they get stuck.
+
+## Phase 5: publishing
+
+- [ ] Approve the `CHANGELOG.md` and the release text Claude drafts.
+- [ ] Approve creating the `v0.1.0` tag and GitHub Release (public).
+- [ ] Approve the GitHub repo description, topics and social preview image.
+- [ ] **Launch blocker:** create the maxforlive.com listing with your account. Claude prepares
+      the title, description, tags, images and download link for you to paste.
+
+## Phase 6 (CI postponed)
+
+- [ ] Approve the issue templates (no clicks needed).
+- [ ] Later, when you want CI: approve the GitHub Actions workflow.
+
+## Every time the device changes
+
+- [ ] After Claude runs `npm run build:device -- --install`, reload the device in Live
+      (delete and re-add, or reopen the Set) to hear the new version.
