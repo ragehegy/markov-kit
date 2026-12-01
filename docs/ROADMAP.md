@@ -98,7 +98,7 @@ Why this shape:
 
 What the move touches (all mechanical, tests catch mistakes):
 
-- [x] `git mv` folders; rename `Markov Drum.amxd` to `device/Markov Kit.amxd`.
+- [x] `git mv` folders; the device file is `device/Markov Kit.amxd`.
 - [x] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
 - [x] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
 - [x] Fix every relative link in the docs (`npm run check:links`; CI will run it in Phase 6).
