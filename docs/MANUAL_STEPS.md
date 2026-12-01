@@ -105,8 +105,12 @@ After Claude builds it:
 
 ## Phase 3 leftover: demo media (later, when you say so)
 
-- [ ] When Claude asks, move Live onto the desktop Space you're using (so background screen
-      captures aren't stale). Claude takes the screenshots without controlling the screen.
+- [x] Claude took the screenshots and the GIF in the background (2026-12-01) on a demo track
+      ("Markov Kit demo", 909 Core Kit): `docs/assets/quick-start-device.png`,
+      `controls-overview.png`, `hero.gif` (16 real frames, one per step, 64 BPM).
+- [ ] Rules screenshot: the Rules tab doesn't take background clicks. Click **Rules** once on
+      the demo track's Markov Kit and tell Claude; Claude adds the rules and takes the shot.
+      Then delete the demo track.
 - [x] ~~Record a 20-second audio or screen+audio clip~~: skipped for v0.1.0, the owner does
       audio in a later phase (2026-12-01).
 - [ ] Approve the screenshots and the GIF.

@@ -7,7 +7,7 @@ Put it in front of a Drum Rack, press play, and it plays a groove that follows y
 rules: which drum tends to follow which, how busy it is, where the accents land. Same seed,
 same groove, every time.
 
-<!-- hero image or GIF: the device playing in Live (docs/assets/hero.gif) -->
+![Markov Kit playing in Live: the pattern view follows the playhead](docs/assets/hero.gif)
 
 - **Grooves with habits, not noise:** each step depends on the one before, so patterns feel
   played, not random.

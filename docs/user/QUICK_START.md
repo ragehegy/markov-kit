@@ -22,7 +22,7 @@ Get a groove out of Markov Kit in about two minutes.
 2. Drag **Markov Kit** onto the same track, **in front of** the Drum Rack. MIDI effects
    always sit to the left of the instrument; Live puts it there for you.
 
-<!-- screenshot: Markov Kit in front of a Drum Rack, default state (docs/assets/quick-start-device.png) -->
+![Markov Kit in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
 
 ## 3. Press play
 

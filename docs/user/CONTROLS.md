@@ -9,7 +9,7 @@ bottom fold out more:
 Hover any control in Live to see the same help in the Info View. The names below are the ones
 Live shows in automation lanes, MIDI mapping and on Push.
 
-<!-- screenshot: full device with Pattern and Edit open (docs/assets/controls-overview.png) -->
+![Markov Kit with Pattern and Edit open, on the Chance tab](../assets/controls-overview.png)
 
 ## Generate
 
