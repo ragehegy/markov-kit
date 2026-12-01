@@ -1,6 +1,9 @@
 # Markov Pattern Simulator
 
-Web prototype of a future Max for Live Markov drum device. Spec: [docs/simulator-design.md](docs/simulator-design.md).
+Web prototype of a Max for Live Markov drum device. Spec: [docs/simulator-design.md](docs/simulator-design.md).
+
+- **The Max for Live device** (Live 11 Suite, working proof of concept): [max-device/](max-device/README.md)
+- **Plan to a public release:** [docs/ROADMAP.md](docs/ROADMAP.md)
 
 ```bash
 npm install
