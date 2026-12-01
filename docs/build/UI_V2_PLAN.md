@@ -57,7 +57,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 | # | Milestone | Contents | Size |
 |---|---|---|---|
 | 1 ✅ done (owner checked) | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
-| 2 ✅ built, awaiting visual check | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
+| 2 ✅ done (owner checked) | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
 | 3 | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
 | 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
 | 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |

@@ -42,12 +42,13 @@ After Claude builds it:
 
 ## UI v2, milestone 2 (pattern view)
 
-- [ ] Reload the device, press play, click **Pattern**.
-- [ ] A grid shows one coloured row per drum (no Rest row), step numbers from 1, the playing
+- [x] Reload the device, press play, click **Pattern**.
+- [x] A grid shows one coloured row per drum (no Rest row), step numbers from 1, the playing
       step's column lit and its number orange; it moves with the music.
-- [ ] Turn the Snare roll up (Edit > Rolls): Snare hits get a dark notch on the right.
-- [ ] Change Steps: the grid dims until you click Apply. Set Steps to 64: it shows 32 at a time
+- [x] Turn the Snare roll up (Edit > Rolls): Snare hits get a dark notch on the right.
+- [x] Change Steps: the grid dims until you click Apply. Set Steps to 64: it shows 32 at a time
       and turns the page with the playhead.
+      Checked by the owner on 2026-12-01: looks good.
 
 ## Phase 2 leftover: presets (later, when you say so)
 
