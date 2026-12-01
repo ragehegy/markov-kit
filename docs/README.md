@@ -46,4 +46,6 @@ Start with the [Quick start](user/QUICK_START.md): install, first groove, in two
 | [Releasing](dev/RELEASING.md) | build and publish a new version of the device |
 | [Simulator design](dev/SIMULATOR.md) | work on the web simulator |
 
+UI design brief for an outside design session: [design/DESIGN_BRIEF.md](design/DESIGN_BRIEF.md).
+
 Project plan: [Roadmap](ROADMAP.md). Owner's manual steps: [Manual steps](MANUAL_STEPS.md).
