@@ -217,7 +217,7 @@ Where each doc lives: see **Repository structure** below.
       and the maxforlive.com listing are drafted in [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [x] GitHub repo description and topics (set 2026-12-01). Social preview image waits for the
       demo-media pass.
-- [ ] Repository public (owner; it's private, so every outside link fails until then).
+- [x] Repository public (owner, 2026-12-01); `main` protected by a ruleset.
 - [x] **BLOCKER for public launch: maxforlive.com listing.** Created and device uploaded by the
       owner (2026-12-01). Still to do: final description and guide (Claude, when asked),
       screenshots, and links to the GitHub Release.

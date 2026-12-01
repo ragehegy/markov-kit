@@ -140,7 +140,7 @@ note lengths in automated tests. You:
 - [x] Approve the GitHub repo description and topics. Approved and set by Claude (2026-12-01).
 - [ ] Social preview image: upload it in **Settings > General > Social preview** once the
       demo-media pass makes it (GitHub has no API for it).
-- [ ] **Make the repository public** (Settings > General > Danger Zone > Change visibility).
+- [x] **Make the repository public** (done by the owner, 2026-12-01) (Settings > General > Danger Zone > Change visibility).
       It's private, so the README, docs, release download and issue links all fail for
       anyone else, including the maxforlive.com listing.
 - [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
@@ -153,7 +153,7 @@ note lengths in automated tests. You:
       bug report, feature request, and a config that points questions to the docs. You see
       them on GitHub under **Issues > New issue** (once the repo is public).
 - [x] CI approved and added (2026-12-01).
-- [ ] Protect `main` with a ruleset. GitHub only allows this on a **public** repo (or with
+- [x] Protect `main` with a ruleset (active, admin bypass works; checked 2026-12-01). GitHub only allows this on a **public** repo (or with
       GitHub Pro), so make the repo public first:
       1. On github.com, open the repo > **Settings** > **Rules** > **Rulesets**.
       2. **New ruleset** > **New branch ruleset**.
