@@ -6,31 +6,32 @@
 export const CONTROLS = {
   Steps: { shortName: 'Steps', title: 'Steps', text: 'Length of the pattern in steps. The pattern loops after this many steps.' },
   Seed: { shortName: 'Seed', title: 'Seed', text: 'The number the pattern is built from. Same seed and settings, same pattern, every time.' },
-  'New Seed': { shortName: 'New Seed', title: 'New Seed', text: 'Pick a random seed and build a new pattern from it.' },
-  Regenerate: { shortName: 'Regenerate', title: 'Regenerate', text: 'Rebuild the pattern from the current seed and settings. Use it after editing when Auto is off.' },
-  Seeded: { shortName: 'Seeded', title: 'Seeded', text: 'On: the pattern repeats exactly. Off: a new random pattern every loop (its seed shows in the status line, so you can keep one you like).' },
-  'Auto Regen': { shortName: 'Auto Regen', title: 'Auto Regen', text: 'On: every edit rebuilds the pattern right away. Off: edits wait until you press Regenerate.' },
-  States: { shortName: 'States', title: 'States', text: 'How many drum states the chain uses (2 to 8). Added states (Tom, Ride, Clap) get an equal share of every row; removing one drops the last state.' },
+  'New Seed': { shortName: 'New Pattern', title: 'New pattern', text: 'Build a new random pattern (picks a new seed).' },
+  Regenerate: { shortName: 'Apply', title: 'Apply changes', text: 'Rebuild the pattern with your latest edits. Not needed when Auto apply is on.' },
+  Seeded: { shortName: 'Lock', title: 'Lock pattern', text: 'On: the pattern repeats exactly. Off: a new random pattern every loop (its seed shows in the status line, so you can keep one you like).' },
+  'Auto Regen': { shortName: 'Auto Apply', title: 'Auto apply', text: 'On: every edit rebuilds the pattern right away. Off: edits wait until you press Apply changes.' },
+  States: { shortName: 'Drums', title: 'Drums (number of states)', text: 'How many drum states the chain uses (2 to 8). Added states (Tom, Ride, Clap) get an equal share of every row; removing one drops the last state.' },
   Start: { shortName: 'Start', title: 'Start State', text: 'Which state plays on the first step of the pattern.' },
   Rate: { shortName: 'Rate', title: 'Rate', text: 'Length of one step: 1/4, 1/8, 1/16 or 1/32 note. Follows Live\'s tempo.' },
   Velocity: { shortName: 'Velocity', title: 'Velocity', text: 'How hard each main hit plays (1 to 127).' },
-  Gate: { shortName: 'Gate', title: 'Gate', text: 'Note length as a share of the step. Short for tight drums, long for sustained sounds.' },
-  Normalize: { shortName: 'Normalize', title: 'Normalize', text: 'Scale every row of the matrix so it adds up to 1. The balance between cells stays the same.' },
+  Gate: { shortName: 'Length', title: 'Length (Gate)', text: 'Note length as a share of the step. Short for tight drums, long for sustained sounds.' },
+  Normalize: { shortName: 'Even Out', title: 'Even out rows', text: 'Scale every row of the matrix so it adds up to 1. The balance between cells stays the same.' },
   Reset: { shortName: 'Reset', title: 'Reset', text: 'Back to the factory state: default drums, matrix and knobs, no rules.' },
-  Density: { shortName: 'Density', title: 'Density', text: 'Left: more rests, a sparser groove. Right: fewer rests, a busier groove. The matrix itself is not changed.' },
-  Stickiness: { shortName: 'Sticky', title: 'Stickiness', text: 'Right: drums tend to repeat themselves. Left: drums change more often. The matrix itself is not changed.' },
-  'Roll Count': { shortName: 'Roll Count', title: 'Roll Count', text: 'How many grace hits follow a rolled note (1 to 4).' },
-  'Roll Offset': { shortName: 'Offset', title: 'Roll Offset', text: 'Where in the step the grace hits start. 0.5 means halfway through the step.' },
-  'Roll Velocity': { shortName: 'Roll Vel', title: 'Roll Velocity', text: 'How loud grace hits are, as a share of the main hit.' },
+  Density: { shortName: 'Busy', title: 'Busy (Density)', text: 'Left: more rests, a sparser groove. Right: fewer rests, a busier groove. The matrix itself is not changed.' },
+  Stickiness: { shortName: 'Repeats', title: 'Repeats (Stickiness)', text: 'Right: drums tend to repeat themselves. Left: drums change more often. The matrix itself is not changed.' },
+  'Roll Count': { shortName: 'Hits', title: 'Roll Hits', text: 'How many grace hits follow a rolled note (1 to 4).' },
+  'Roll Offset': { shortName: 'Where', title: 'Roll Where', text: 'Where in the step the grace hits start. 0.5 means halfway through the step.' },
+  'Roll Velocity': { shortName: 'Volume', title: 'Roll Volume', text: 'How loud grace hits are, as a share of the main hit.' },
   'Remove Rule': { shortName: 'Remove Rule', title: 'Remove Rule', text: 'Delete the rule selected in the menu.' },
-  'Clear Rules': { shortName: 'Clear Rules', title: 'Clear Rules', text: 'Delete all step-weight rules.' },
+  'Clear Rules': { shortName: 'Clear Rules', title: 'Clear all rules', text: 'Delete all step-weight rules.' },
+  Page: { shortName: 'Page', title: 'Page', text: 'Choose what the right-hand panel shows: Drums (sounds and the chance table), Rolls (grace notes) or Rules (step weights).' },
 };
 
 for (let i = 1; i <= 8; i += 1) {
   CONTROLS[`Roll ${i}`] = {
     shortName: `Roll ${i}`,
     title: `Roll ${i}`,
-    text: `Chance that a hit on state ${i} (row ${i} of the table) gets grace hits after it, like a drag or flam.`,
+    text: `Chance that a hit on this drum (row ${i} of the Drums table) gets quick extra hits after it, like a drag or flam. 0 = never, 1 = every time.`,
   };
 }
 
@@ -49,13 +50,7 @@ export const OBJECTS = {
   'note_*': { title: 'MIDI Note', text: 'MIDI note this state plays. 36 = C1 (Kick on most Drum Racks). -1 = silent.' },
   'rest_*': { title: 'Rest', text: 'Make this state a rest (plays nothing). Only one state can be the rest. Density scales it.' },
   'sum_*': { title: 'Row Sum', text: 'Total of this row. Press Normalize to make every row add up to 1.' },
-  'lane_*': { title: 'Pattern', text: 'Where this drum plays in the pattern: x = hit, r = hit with grace notes, . = other drum.' },
-};
-
-/** A small hint printed under the rule menu. */
-export const RULE_HINT = {
-  varname: 'rule_hint',
-  text: 'e.g. Snare step % 4 == 2 x3 then Return',
-  presentationRect: [1340, 100, 256, 15],
-  patchingRect: [20, 1200, 256, 17],
+  'lane_*': { title: 'Pattern', text: 'Where this drum plays: x = hit, r = hit with extra roll hits, . = another drum or silence. Long patterns show their first 32 steps.' },
+  'col_name_*': { title: 'Next drum', text: 'Column = the drum that plays on the next step.' },
+  'roll_name_*': { title: 'Roll dial', text: 'The drum this roll dial belongs to.' },
 };

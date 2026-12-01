@@ -1,6 +1,7 @@
 // Builds device/Markov Kit.amxd from source without opening Max:
 //   1. embeds device/src/markov.js into the frozen device
-//   2. applies the Info View text, short names and hints from device/src/ui-text.mjs
+//   2. applies the layout (positions, labels, Page tab) from device/src/ui-layout.mjs
+//      and the Info View text and short names from device/src/ui-text.mjs
 //   3. sets the device description from the version in markov.js
 //   4. resets the saved state (pattr "markovdata") to the factory defaults, computed by
 //      running markov.js itself, so every build ships clean
@@ -13,7 +14,8 @@ import { join } from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { parseAmxd, readPatcher, serializeAmxd, withFile, withPatcher } from './amxd.mjs';
-import { CONTROLS, OBJECTS, RULE_HINT } from '../device/src/ui-text.mjs';
+import { CONTROLS, OBJECTS } from '../device/src/ui-text.mjs';
+import { applyLayout } from './device-layout.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEVICE = join(ROOT, 'device', 'Markov Kit.amxd');
@@ -62,31 +64,9 @@ function applyControl(box, control) {
   return withInfo({ ...box, saved_attribute_attributes: { ...attrs, valueof } }, control);
 }
 
-function hintBox(id) {
-  return {
-    box: {
-      fontsize: 9.0,
-      id,
-      maxclass: 'comment',
-      numinlets: 1,
-      numoutlets: 0,
-      patching_rect: RULE_HINT.patchingRect,
-      presentation: 1,
-      presentation_rect: RULE_HINT.presentationRect,
-      text: RULE_HINT.text,
-      varname: RULE_HINT.varname,
-    },
-  };
-}
-
-function nextId(boxes) {
-  const max = Math.max(...boxes.map((b) => Number(String(b.box.id).split('-')[1]) || 0));
-  return `obj-${max + 1}`;
-}
-
 /**
  * Pure: returns { patcher, report } with the UI text applied. Running it twice gives
- * the same result (the hint box is replaced, not added again).
+ * the same result.
  */
 export function applyUiText(doc, version, js) {
   const p = doc.patcher;
@@ -103,16 +83,13 @@ export function applyUiText(doc, version, js) {
     const info = objectText(box.varname);
     return { box: info ? withInfo(box, info) : box };
   });
-  const oldHint = boxes.find((b) => b.box.varname === RULE_HINT.varname);
-  const kept = boxes.filter((b) => b.box.varname !== RULE_HINT.varname);
-  const hint = hintBox(oldHint ? oldHint.box.id : nextId(boxes));
   const parameters = Object.fromEntries(
     Object.entries(p.parameters || {}).map(([id, value]) =>
       shortById[id] && Array.isArray(value) ? [id, [value[0], shortById[id], ...value.slice(2)]] : [id, value],
     ),
   );
   const description = `Markov Kit v${version}: writes drum patterns with a Markov chain. Put it before a Drum Rack and press play. Same seed, same groove. Hover any control for help.`;
-  const patcher = { ...doc, patcher: { ...p, boxes: [...kept, hint], parameters, description } };
+  const patcher = { ...doc, patcher: { ...p, boxes, parameters, description } };
   const missing = Object.keys(CONTROLS).filter((name) => !found.has(name));
   return { patcher, report: { controls: found.size, missing } };
 }
@@ -122,19 +99,21 @@ export function buildDevice(deviceBytes, jsSource) {
   const model = parseAmxd(deviceBytes);
   if (!model.frozen) throw new Error('build-device: the device must be frozen (it embeds markov.js)');
   const version = versionOf(jsSource);
-  const { patcher, report } = applyUiText(readPatcher(model), version, jsSource);
+  const laidOut = applyLayout(readPatcher(model));
+  const { patcher, report } = applyUiText(laidOut.doc, version, jsSource);
   const next = withPatcher(withFile(model, 'markov.js', Buffer.from(jsSource, 'utf8')), patcher);
-  return { bytes: serializeAmxd(next), report: { ...report, version } };
+  return { bytes: serializeAmxd(next), report: { ...report, version, layout: laidOut.report } };
 }
 
 function main() {
   const { bytes, report } = buildDevice(readFileSync(DEVICE), readFileSync(SOURCE_JS, 'utf8'));
-  if (report.missing.length) {
-    console.error(`build-device: controls not found in the patch: ${report.missing.join(', ')}`);
+  const missing = [...report.missing, ...report.layout.missing];
+  if (missing.length) {
+    console.error(`build-device: not found in the patch: ${missing.join(', ')}`);
     process.exit(1);
   }
   writeFileSync(DEVICE, bytes);
-  console.info(`build-device: v${report.version}, ${report.controls} controls labelled -> ${DEVICE}`);
+  console.info(`build-device: v${report.version}, ${report.controls} controls labelled, layout: ${report.layout.removed} old objects removed, ${report.layout.created} created -> ${DEVICE}`);
   if (process.argv.includes('--install')) {
     const target = join(USER_LIBRARY, 'Markov Kit.amxd');
     copyFileSync(DEVICE, target);

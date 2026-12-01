@@ -18,27 +18,28 @@ No. They can't run Max for Live devices.
 - Is Markov Kit on the same track as the instrument, to its **left** (in front)?
 - Is Live's transport running? The device only plays while Live plays.
 - Does the instrument have sounds on notes 36, 38, 42 and 37? Those are the default notes.
-  A Drum Rack does. For other instruments, change the **note** column.
+  A Drum Rack does. For other instruments, change the **Note** column in the **Drums** tab.
 - Is the device switched on (the orange button in its title bar)?
 
 **One drum is silent.**
-Its note may be `-1`, or there's no sound on that note in your Drum Rack. Check the **note**
-column against your Drum Rack's pads.
+Its note may be `-1`, or there's no sound on that note in your Drum Rack. In the **Drums**
+tab, check the **Note** column against your Drum Rack's pads.
 
 **It plays the wrong drums.**
-Change each state's **note** to match your kit. Hover a pad in the Drum Rack to see its note.
+In the **Drums** tab, change each drum's **Note** to match your kit. Hover a pad in the Drum Rack to see its note.
 
 ## The pattern
 
 **I changed something and nothing happened.**
-The status line says `changed: press Regenerate`. Click **Regenerate**, or turn on **Auto**.
+The status line says `changed: click Apply`. Click **Apply changes**, or tick
+**Auto apply**.
 
 **The pattern changes every loop.**
-**Seeded** is off. Turn it on to keep one pattern.
+**Lock pattern** is off. Tick it to keep one pattern.
 
 **How do I get back a pattern I liked?**
-Type its seed into **Seed** with the same settings. If you've changed the matrix, rules
-or macros since, the same seed gives a different pattern.
+Type its seed into **Seed** with the same settings. If you've changed the chance table, rules
+or the Busy and Repeats knobs since, the same seed gives a different pattern.
 
 **I want the default back.**
 Click **Reset**.

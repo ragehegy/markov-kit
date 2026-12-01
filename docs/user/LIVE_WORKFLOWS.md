@@ -14,13 +14,15 @@ clips.
 
 ## Automation
 
-Every knob, button and box in the Core, Macros and Rolls sections is a Live parameter:
+Every knob, button and box in the Play and Feel sections and the Drums and Rolls tabs is a
+Live parameter. Automation lanes and MIDI mapping use the parameter names, shown in brackets
+in [Controls](CONTROLS.md) (for example **Busy** is "Density"):
 
 - **Draw automation:** right-click a control > **Show Automation**, or pick it in the
   track's automation chooser. Lanes use the full names (for example "Density").
 - **Clip envelopes** work too, so a clip can push Density up during a fill.
-- Good targets: **Density** and **Sticky** for build-ups, **Roll 1** to **Roll 8** for
-  fills, **Seed** to jump between patterns you saved.
+- Good targets: **Density** (Busy) and **Stickiness** (Repeats) for build-ups, **Roll 1** to
+  **Roll 8** for fills, **Seed** to jump between patterns you saved.
 
 The matrix, state names and rules are not parameters. They are saved with the Set but can't
 be automated.
@@ -28,9 +30,9 @@ be automated.
 ## Push and MIDI controllers
 
 - **Push:** select the track; the device's parameters appear on Push's encoders in banks,
-  with the short names (New Seed, Regenerate, Density, Sticky, Roll 1...).
+  with short names (New Pattern, Apply, Busy, Repeats, Roll 1...).
 - **MIDI map:** press **Cmd-M** (MIDI Map Mode), click a control on the device, move a knob
-  or press a pad on your controller, then press Cmd-M again. Mapping **New Seed** to a pad
+  or press a pad on your controller, then press Cmd-M again. Mapping **New pattern** to a pad
   gives you a "new pattern" button.
 - **Key map:** **Cmd-K** works the same way with your computer keyboard.
 
@@ -47,8 +49,8 @@ Now you can edit the clip by hand, drag it to another track, or remove Markov Ki
 
 ## Same pattern every time
 
-With **Seeded** on, the pattern depends only on: the seed, Steps, Start, the matrix, the
-state table, Density, Sticky and the rules. Roll settings add grace notes but never change
+With **Lock pattern** on, the pattern depends only on: the seed, Steps, Start, the chance
+table, the drums, Busy, Repeats and the rules. Roll settings add grace notes but never change
 the drums. Save those settings (or save the Set) and the groove comes back exactly.
 
 The [web simulator](../dev/SIMULATOR.md) uses the same engine: with the same seed, matrix and

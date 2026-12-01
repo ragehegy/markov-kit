@@ -27,7 +27,8 @@ Here's the factory Kick row:
 
 So after a kick: 5% another kick, 20% snare, 25% hats, 20% perc, 30% silence. Each row adds up
 to 1 (100%). If you type numbers that don't add up, the device scales the row for you; the
-balance between the numbers is what counts. **Normalize** writes the scaled numbers back.
+balance between the numbers is what counts. **Even out rows** writes the scaled numbers back.
+On the device, the matrix is the chance table in the **Drums** tab.
 
 ### Walking the chain
 
@@ -38,8 +39,8 @@ For step 2, roll the Snare die. And so on for every step. The pattern lanes show
 
 The "dice rolls" come from a number generator. Give it the same starting number, the **seed**,
 and it produces the same rolls in the same order. That's why seed 1234 always gives the same
-pattern, and why **New Seed** gives a new one. Turn **Seeded** off and the device picks a
-fresh seed every loop.
+pattern, and why **New pattern** gives a new one. Untick **Lock pattern** and the device
+picks a fresh seed every loop.
 
 ## How the controls bend the odds
 
@@ -48,14 +49,14 @@ working copy, adjusts it, and rolls:
 
 ```
 your matrix
-  -> Stickiness   makes "same drum again" more or less likely (up to 8x)
-  -> Density      makes the Rest state less or more likely (up to 8x)
+  -> Repeats      makes "same drum again" more or less likely (up to 8x)
+  -> Busy         makes the Rest state less or more likely (up to 8x)
   -> Rules        boost or block chosen drums on chosen steps
   -> roll the die for this step
 ```
 
-Then, as a separate pass, **Rolls** decide which hits get grace notes. That pass uses its own
-dice, so turning a Roll knob never changes which drums play.
+Then, as a separate pass, **Rolls** decide which hits get extra roll hits. That pass uses its
+own dice, so turning a roll dial never changes which drums play.
 
 ## Why a Markov chain sounds musical
 

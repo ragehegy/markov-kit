@@ -1,5 +1,10 @@
 # Presentation checklist
 
+> **Superseded (2026-12-01).** This describes the original v0.1.0 layout. The device's layout now
+> comes from [device/src/ui-layout.mjs](../../device/src/ui-layout.mjs), applied by
+> `npm run build:device`; see [UI_REDESIGN.md](UI_REDESIGN.md). Kept for reference when building
+> the patch from scratch.
+
 Everything that should be in the device view, by group. **33 controls** you made by
 hand, plus the builder's grid. The labels, headers and panels come from
 `markov_layout.js` (or make them yourself from [LAYOUT.md](LAYOUT.md)).

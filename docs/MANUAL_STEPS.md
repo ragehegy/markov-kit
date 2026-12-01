@@ -17,7 +17,7 @@ Last updated: 2026-12-01.
 
 Before work starts:
 
-- [ ] Approve the structure and label changes in [build/UI_REDESIGN.md](build/UI_REDESIGN.md).
+- [x] Approve the structure and label changes in [build/UI_REDESIGN.md](build/UI_REDESIGN.md).
 
 After Claude builds it:
 

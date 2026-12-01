@@ -1,6 +1,8 @@
 # UI redesign proposal (v0.1.0)
 
-**Status: proposal, waiting for owner approval.** Nothing below is built yet.
+**Status: approved and built (2026-12-01).** Layout data: [device/src/ui-layout.mjs](../../device/src/ui-layout.mjs);
+page switching: `page` in [markov.js](../../device/src/markov.js). Waiting for the owner's visual
+check in Live ([MANUAL_STEPS.md](../MANUAL_STEPS.md)).
 
 ## Why
 

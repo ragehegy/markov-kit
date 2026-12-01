@@ -109,8 +109,9 @@ What the move touches (all mechanical, tests catch mistakes):
 
 ## UI redesign (before Phase 4)
 
-- [ ] Owner approves [build/UI_REDESIGN.md](build/UI_REDESIGN.md).
-- [ ] Build it (layout data, `page` switching in markov.js, Page tab, name labels), update docs.
+- [x] Owner approves [build/UI_REDESIGN.md](build/UI_REDESIGN.md).
+- [x] Build it (layout data, `page` switching in markov.js, Page tab, name labels), update docs.
+      Built without Max; Live loads it (checked via AbletonMCP).
 - [ ] Owner checks the new layout in Live ([MANUAL_STEPS.md](MANUAL_STEPS.md)).
 
 Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).

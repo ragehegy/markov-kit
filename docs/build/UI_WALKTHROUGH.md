@@ -110,7 +110,7 @@ safely.
    * first comment: `status`
    * second comment: `start_name`
    The JS overwrites their text. Make the `status` comment wide (drag its right edge
-   to about 220 px), because it shows text like `changed: press Regenerate  seed 1234`.
+   to about 220 px), because it shows text like `changed: click Apply  seed 1234`.
 
 **Test:** lock (Cmd-E), click your `loaded` message box from step 1. The status
 comment should change to `ok  seed 1234`. If it doesn't, check the Scripting Name
@@ -159,7 +159,7 @@ does it.
 
 **Test (locked):**
 * Click a matrix cell, type `0.9`, press Enter. That row's sum readout changes
-  (for example `sum 1.850`), and `status` says `changed: press Regenerate`.
+  (for example `sum 1.850`), and `status` says `changed: click Apply`.
 * Click a name field, type `BigKick`, press Enter. The console shows nothing, and
   `dump` shows the new name.
 * Change a note number. The pad played for that state changes on the next hit.
@@ -218,7 +218,7 @@ Put the `start_name` comment from 6.1 next to the Start numbox. It shows the nam
 the start state.
 
 **Test (locked, Live playing):**
-* Change Steps from 16 to 7. Status shows `changed: press Regenerate`. Click
+* Change Steps from 16 to 7. Status shows `changed: click Apply`. Click
   Regenerate: the loop is now 7 steps (the step counter counts 0–6).
 * Click Dice: the Seed number changes and the pattern changes immediately.
 * Type the old seed `1234` back into Seed: the original pattern returns, exactly.

@@ -1,8 +1,8 @@
 # Recipes
 
 Starting points for common grooves. Each starts from **Reset** (factory state, seed 1234,
-16 steps at 1/16). The example patterns below are what the device plays with seed 1234:
-`x` = hit, `r` = hit with grace notes, `.` = another drum or a rest. Try **New Seed** for
+16 steps at 1/16). Rules go in the **Rules** tab, roll dials are in the **Rolls** tab. The example patterns below are what the device plays with seed 1234:
+`x` = hit, `r` = hit with grace notes, `.` = another drum or a rest. Try **New pattern** for
 variations with the same feel.
 
 ## Factory default
@@ -64,7 +64,7 @@ Add `Hats step % 2 == 1 x8` for offbeat hats.
 
 ## Sparse and minimal
 
-**Density** to `-0.7`, nothing else.
+**Busy** to `-0.7`, nothing else.
 
 ```
 Kick  x....x..........
@@ -75,7 +75,7 @@ Perc  ..............x.
 
 ## Busy hats
 
-**Density** to `0.6`, plus the rule `Hats step % 2 == 1 x6`.
+**Busy** to `0.6`, plus the rule `Hats step % 2 == 1 x6`.
 
 ```
 Kick  x....x..........
@@ -86,7 +86,7 @@ Perc  ........x.......
 
 ## Repeats and runs
 
-**Sticky** to `0.8`. Drums tend to repeat, so you get runs of kicks and hats.
+**Repeats** to `0.8`. Drums tend to repeat, so you get runs of kicks and hats.
 
 ```
 Kick  xx...xxx........
@@ -97,8 +97,8 @@ Perc  ..x.............
 
 ## Snare drags
 
-**Roll 2** (the snare row) to `0.6`, **Count** to `2`. Some snare hits get two quick grace
-notes after them (`r`). The drums themselves don't change.
+In the **Rolls** tab: the **Snare** dial to `0.6`, **Hits** to `2`. Some snare hits get two
+quick extra hits after them (`r`). The drums themselves don't change.
 
 ```
 Kick  x....x.x..x.....
@@ -109,9 +109,9 @@ Perc  ..x........x....
 
 ## A new groove every bar
 
-Turn **Seeded** off. Each time the pattern loops, the device picks a new seed. When you
-hear one you like, read its seed in the status line, type it into **Seed** and turn
-**Seeded** back on.
+Untick **Lock pattern**. Each time the pattern loops, the device picks a new seed. When you
+hear one you like, read its seed in the status line, type it into **Seed** and tick
+**Lock pattern** again.
 
 ## Odd lengths
 

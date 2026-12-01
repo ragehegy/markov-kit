@@ -1,5 +1,10 @@
 # Layout brief: what goes inside the device view, what stays in the patch
 
+> **Superseded (2026-12-01).** This describes the original v0.1.0 layout. The device's layout now
+> comes from [device/src/ui-layout.mjs](../../device/src/ui-layout.mjs), applied by
+> `npm run build:device`; see [UI_REDESIGN.md](UI_REDESIGN.md). Kept for reference when building
+> the patch from scratch.
+
 Max has two views, and each object has a separate position in each one:
 
 * **Presentation view**: what Live shows in the device strip. It is **169 px tall**,

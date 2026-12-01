@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import * as buildModule from '../../scripts/build-device.mjs';
-import { CONTROLS, RULE_HINT } from '../src/ui-text.mjs';
+import { CONTROLS } from '../src/ui-text.mjs';
 
 const { buildDevice } = buildModule;
 
@@ -34,7 +34,7 @@ describe('build-device', () => {
   it('keeps the parameter list short names in sync', () => {
     const params = readPatcher(parseAmxd(bytes)).patcher.parameters;
     const newSeed = Object.values(params).find((v: any) => v[0] === 'New Seed') as string[];
-    expect(newSeed[1]).toBe('New Seed');
+    expect(newSeed[1]).toBe(CONTROLS['New Seed'].shortName);
   });
 
   it('labels the matrix cells and named objects', () => {
@@ -72,17 +72,20 @@ describe('build-device', () => {
     expect(cleaned.find((b: Box) => b.box.varname === 'markovdata').box.restore).toEqual(factoryState(JS));
   });
 
-  it('is idempotent: one hint box, same bytes on a second run', () => {
+  it('is idempotent: same bytes on a second run', () => {
     const again = buildDevice(bytes, JS).bytes;
     expect(again.equals(bytes)).toBe(true);
-    expect(boxesOf(again).filter((b) => b.box.varname === RULE_HINT.varname)).toHaveLength(1);
+    expect(boxesOf(again).filter((b) => b.box.varname === 'page_tab')).toHaveLength(1);
   });
 
-  it('keeps every other box and every patch cord', () => {
+  it('keeps every original patch cord', () => {
     const before = readPatcher(parseAmxd(DEVICE)).patcher;
     const after = readPatcher(parseAmxd(bytes)).patcher;
-    const hadHint = before.boxes.some((b: Box) => b.box.varname === RULE_HINT.varname);
-    expect(after.boxes.length).toBe(before.boxes.length + (hadHint ? 0 : 1));
-    expect(after.lines).toEqual(before.lines);
+    const key = (l: any) => `${l.patchline.source.join(':')}>${l.patchline.destination.join(':')}`;
+    const afterKeys = new Set(after.lines.map(key));
+    const ids = new Set(after.boxes.map((b: Box) => b.box.id));
+    for (const l of before.lines) {
+      if (ids.has(l.patchline.source[0]) && ids.has(l.patchline.destination[0])) expect(afterKeys.has(key(l))).toBe(true);
+    }
   });
 });

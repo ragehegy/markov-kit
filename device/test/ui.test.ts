@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
+import { loadMaxJs } from './loadMaxJs';
+
+function setup() {
+  const objects = deviceObjects();
+  const { g, api } = loadMaxJs({ patcher: fakePatcher(objects) });
+  g.loaded();
+  const find = (v: string) => objects.find((o) => o.varname === v) as FakeObj;
+  const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
+  return { g, api, find, long };
+}
+
+describe('page switching', () => {
+  it('starts on the Drums page: drum controls shown, rolls and rules hidden', () => {
+    const { find, long } = setup();
+    expect(find('cell_0_0').hidden).toBe(false);
+    expect(long('States').hidden).toBe(false);
+    expect(find('pg_drums_lbl_title').hidden).toBe(false);
+    expect(long('Roll 1').hidden).toBe(true);
+    expect(find('rule_entry').hidden).toBe(true);
+    expect(find('pg_rules_lbl_title').hidden).toBe(true);
+  });
+
+  it('page 1 shows rolls, page 2 shows rules; always-visible controls never hide', () => {
+    const { g, find, long } = setup();
+    g.page(1);
+    expect(long('Roll 1').hidden).toBe(false);
+    expect(find('roll_name_0').hidden).toBe(false);
+    expect(find('cell_0_0').hidden).toBe(true);
+    g.page(2);
+    expect(find('rule_entry').hidden).toBe(false);
+    expect(find('rules_menu').hidden).toBe(false);
+    expect(long('Remove Rule').hidden).toBe(false);
+    expect(long('Roll 1').hidden).toBe(true);
+    for (const v of ['status', 'lane_0', 'ui_lbl_play']) expect(find(v).hidden).toBe(false);
+    expect(long('Steps').hidden).toBe(false);
+  });
+
+  it('hides slots beyond the number of states, on every page', () => {
+    const { g, find, long } = setup(); // 5 states
+    expect(find('cell_4_4').hidden).toBe(false);
+    expect(find('cell_0_5').hidden).toBe(true);
+    expect(find('cell_5_0').hidden).toBe(true);
+    expect(find('name_5').hidden).toBe(true);
+    expect(find('col_name_5').hidden).toBe(true);
+    g.page(1);
+    expect(long('Roll 5').hidden).toBe(false);
+    expect(long('Roll 6').hidden).toBe(true);
+    expect(find('roll_name_6').hidden).toBe(true);
+    g.numstates(7);
+    expect(long('Roll 6').hidden).toBe(false);
+  });
+
+  it('clamps bad page numbers and keeps the page through Reset', () => {
+    const { g, api } = setup();
+    g.page(9);
+    expect(api.getDev().page).toBe(2);
+    g.init();
+    expect(api.getDev().page).toBe(2);
+  });
+});
+
+describe('name labels', () => {
+  it('lanes start with the drum name; columns and roll dials are named', () => {
+    const { find } = setup();
+    expect(find('lane_0').text).toMatch(/^Kick +[x.r]/);
+    expect(find('lane_4').text).toBe('Rest  (rest)');
+    expect(find('col_name_1').text).toBe('Snare');
+    expect(find('roll_name_2').text).toBe('Hats');
+    expect(find('roll_name_6').text).toBe('');
+  });
+
+  it('cuts long patterns to fit the lane', () => {
+    const { g, find } = setup();
+    g.steps(64);
+    g.regenerate();
+    const text = find('lane_0').text as string;
+    expect(text.length).toBeLessThanOrEqual(6 + 32 + 3);
+    expect(text.endsWith('...')).toBe(true);
+  });
+});

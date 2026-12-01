@@ -220,7 +220,7 @@ js updates these objects directly by their **Scripting Name** (Inspector):
 
 | Scripting Name | Object | Shows |
 |---|---|---|
-| `status` | `[comment]` | "ok seed 1234" or "changed: press Regenerate" |
+| `status` | `[comment]` | "ok seed 1234" or "changed: click Apply" |
 | `start_name` | `[comment]` | name of the start state |
 | `rules_menu` | `[umenu]` | the rule list |
 | `cell_r_c`, `name_i`, `note_i`, `rest_i`, `sum_i`, `lane_i` | see 6c | matrix and states |
@@ -369,7 +369,7 @@ spaces, so it should parse the same as `[3 7 19]`.
   matrix, seeds, rules and the full sequence to the Max console.
 * Same seed + same settings gives the same sequence in the device and in the web
   prototype. The parity tests (`device/test`) check this bit for bit.
-* `status` reads "changed: press Regenerate" after any edit that affects the
+* `status` reads "changed: click Apply" after any edit that affects the
   sequence, unless Auto Regen is on. That matches the prototype.
 
 ## Message reference (js in0)

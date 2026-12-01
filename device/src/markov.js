@@ -462,7 +462,8 @@ function defaultDev() {
     lastAbsStep: -1,
     tickCount: -1,
     playedSinceRegen: false,
-    ready: false
+    ready: false,
+    page: 0 // right-hand panel: 0 Drums, 1 Rolls, 2 Rules (saved by the Page tab, not the blob)
   };
 }
 
@@ -670,11 +671,83 @@ function uiSet(name) {
   obj.message.apply(obj, ["set"].concat(args));
 }
 
-function laneText(stateIndex) {
-  var shown = Math.min(dev.sequence.length, 64);
+var LANE_NAME_WIDTH = 6; // characters reserved for the drum name in a pattern lane
+var LANE_STEPS = 32; // steps shown per lane; longer patterns end with "..."
+
+function padName(name, width) {
+  var s = String(name).slice(0, width);
+  while (s.length < width) s += " ";
+  return s;
+}
+
+function lanePattern(stateIndex) {
+  var shown = Math.min(dev.sequence.length, LANE_STEPS);
   var s = "";
   for (var i = 0; i < shown; i++) s += dev.sequence[i] === stateIndex ? (dev.rolls[i].length ? "r" : "x") : ".";
   return dev.sequence.length > shown ? s + "..." : s;
+}
+
+/** "Kick  x...x..." : drum name, then the pattern (or "(rest)" for the rest state). */
+function laneText(stateIndex) {
+  var st = dev.states[stateIndex];
+  return padName(st.name, LANE_NAME_WIDTH) + (st.isRest ? "(rest)" : lanePattern(stateIndex));
+}
+
+// ---------------------------------------------------------------------------
+// PAGES: the right-hand panel shows one of Drums / Rolls / Rules at a time.
+// An object belongs to a page by Scripting Name (pattern or "pg_<page>_" prefix)
+// or, for live.* controls, by Long Name. Everything else is always visible.
+// ---------------------------------------------------------------------------
+
+var PAGE_NAMES = ["drums", "rolls", "rules"];
+var PAGE_VARNAMES = [/^(name|note|rest|cell|col_name)_\d/, /^roll_name_\d/, /^(rule_entry|rules_menu|rule_hint|start_name)$/];
+var PAGE_LONGNAMES = [
+  ["States", "Start", "Normalize"],
+  ["Roll 1", "Roll 2", "Roll 3", "Roll 4", "Roll 5", "Roll 6", "Roll 7", "Roll 8", "Roll Count", "Roll Offset", "Roll Velocity"],
+  ["Remove Rule", "Clear Rules"]
+];
+
+function pageOf(obj, longName) {
+  var v = obj.varname || "";
+  for (var p = 0; p < PAGE_NAMES.length; p++) {
+    if (v.indexOf("pg_" + PAGE_NAMES[p] + "_") === 0) return p;
+    if (v === "start_name") return 0;
+    if (PAGE_VARNAMES[p].test(v)) return p;
+    if (longName && PAGE_LONGNAMES[p].indexOf(longName) >= 0) return p;
+  }
+  return -1;
+}
+
+/** Drum slot an object belongs to (hidden when that slot has no state), or -1. */
+function slotOf(obj, longName) {
+  var v = obj.varname || "";
+  var cell = /^cell_(\d+)_(\d+)$/.exec(v);
+  if (cell) return Math.max(parseInt(cell[1], 10), parseInt(cell[2], 10));
+  var slot = /^(name|note|rest|col_name|roll_name)_(\d+)$/.exec(v);
+  if (slot) return parseInt(slot[2], 10);
+  var roll = /^Roll (\d)$/.exec(longName || "");
+  return roll ? parseInt(roll[1], 10) - 1 : -1;
+}
+
+function applyVisibility() {
+  if (!self.patcher) return;
+  var n = dev.states.length;
+  var obj = self.patcher.firstobject;
+  while (obj) {
+    var longName = String(obj.maxclass).indexOf("live.") === 0 ? liveLongName(obj) : "";
+    var p = pageOf(obj, longName);
+    if (p >= 0) {
+      var s = slotOf(obj, longName);
+      obj.hidden = p !== dev.page || (s >= 0 && s >= n);
+    }
+    obj = obj.nextobject;
+  }
+}
+
+/** page <0..2>: from the Drums / Rolls / Rules tab. */
+function page(v) {
+  setDev({ page: clamp(toInt(v, 0), 0, PAGE_NAMES.length - 1) });
+  applyVisibility();
 }
 
 function refreshUI() {
@@ -684,25 +757,28 @@ function refreshUI() {
     var active = r < n;
     for (c = 0; c < LIMITS.uiStates; c++) {
       var cell = ui("cell_" + r + "_" + c);
-      if (!cell) continue;
-      cell.hidden = !(active && c < n);
-      if (active && c < n) cell.message("set", dev.matrix[r][c]);
+      if (cell && active && c < n) cell.message("set", dev.matrix[r][c]);
     }
     if (active) {
       uiSet("name_" + r, dev.states[r].name);
       uiSet("note_" + r, dev.states[r].note);
       uiSet("rest_" + r, dev.states[r].isRest ? 1 : 0);
       uiSet("sum_" + r, "sum " + rowSum(dev.matrix[r]).toFixed(3));
-      uiSet("lane_" + r, dev.states[r].isRest ? "(rest)" : laneText(r));
+      uiSet("lane_" + r, laneText(r));
+      uiSet("col_name_" + r, dev.states[r].name.slice(0, 5));
+      uiSet("roll_name_" + r, dev.states[r].name.slice(0, 7));
     } else {
       uiSet("name_" + r, "-");
       uiSet("sum_" + r, "");
       uiSet("lane_" + r, "");
+      uiSet("col_name_" + r, "");
+      uiSet("roll_name_" + r, "");
     }
   }
+  applyVisibility();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
-  uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: press Regenerate" : "ok") + "  seed " + dev.activeSeed);
+  uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
   var menu = ui("rules_menu");
   if (menu) {
     menu.message("clear");
@@ -730,7 +806,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount };
+  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page };
   dev = withChanges(defaultDev(), keep);
   regenerateWith(dev.seed);
   store();
@@ -1119,6 +1195,8 @@ if (typeof module !== "undefined" && module.exports) {
     deserialize: deserialize,
     getDev: function () { return dev; },
     VERSION: VERSION,
-    LIVE_DEFAULTS: LIVE_DEFAULTS
+    LIVE_DEFAULTS: LIVE_DEFAULTS,
+    pageOf: pageOf,
+    slotOf: slotOf
   };
 }

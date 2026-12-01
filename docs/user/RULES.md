@@ -6,7 +6,8 @@ only on the steps they name. The matrix itself stays as you wrote it.
 
 ## Two kinds of rule
 
-Type one into the rule box and press **Return**. It appears in the menu below.
+Open the **Rules** tab, type a rule into the box and press **Return**. It appears in the
+menu below.
 
 ```
 <State> step % <N> == <K> x<M>      every Nth step, starting at step K
