@@ -1,7 +1,7 @@
 # Release drafts for v0.1.0
 
-**Status: draft.** Text updated for UI v2 (2026-12-01). Screenshots come with the demo-media
-pass; the owner approves each part before anything is published.
+**Status:** GitHub Release published 2026-12-01 (approved by the owner). The maxforlive.com
+listing text below is still to be pasted in by the owner.
 
 ## 1. GitHub Release text
 

@@ -6,7 +6,7 @@ and publish it. Follow it top to bottom for every release.
 ## 1. Code
 
 1. Bump `VERSION` in [device/src/markov.js](../../device/src/markov.js). The device shows it
-   in its status line (`v0.1.0  ok  seed 1234`).
+   in the bottom-right corner of the Drums tab (`v0.1.0`).
 2. Run every check from the repo root:
 
    ```bash

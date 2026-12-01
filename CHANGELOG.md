@@ -8,7 +8,7 @@ versions: [Semantic Versioning](https://semver.org).
 Planned for v0.2.0: Clip output (write the pattern into a clip instead of playing it), see
 [docs/build/UI_V2_PLAN.md](docs/build/UI_V2_PLAN.md).
 
-## [0.1.0] - unreleased (draft)
+## [0.1.0] - 2026-12-01
 
 First public release. Tested on Ableton Live 11 (Suite, or Standard with Max for Live) on macOS.
 
