@@ -10,6 +10,7 @@ Status: agreed with the owner (2026-12-02). Order: **v0.1.1** (fresh-eyes fixes)
 | Fresh-eyes fixes | Ship first as **v0.1.1**. |
 | Could-have items | **All in v0.2.0**: Push banks, theme colours, roll sliders in %, version watcher + release-candidate flow. |
 | Where Clip output writes | **Always a new clip**: the device never writes into a clip it didn't create. |
+| A second clip | **Keep button** (2026-12-02): the device manages one clip; Keep hands it over to you and the next New / Apply starts a fresh one. |
 | Live 12 / 13 | **No upgrade.** They stay "not tested yet" (community reports welcome). Tier 1 is Live 11 on macOS and Windows. |
 | Testing setup | Built **after v0.1.1, on a stable 0.1.x, before v0.2.0 work starts.** |
 
@@ -48,9 +49,11 @@ Order inside v0.2.0: spike → Clip output (with harness checks for clip notes) 
 `rc.1` as a GitHub pre-release → test matrix (Live 11, macOS and Windows) → `v0.2.0` →
 maxforlive.com update.
 
-Open point for the Clip design: how you get a second clip. Proposal: a **Keep** button that
-leaves the current clip as yours (the device stops managing it) and starts a new one on the
-next New / Apply. Decide before the spike.
+Second clips (decided 2026-12-02): a **Keep** button. The device manages one clip at a time
+(for example "Markov 1234"); New / Apply rewrite it. **Keep** hands that clip over to you (the
+device stops managing it and never touches it again), and the next New / Apply creates a fresh
+clip in the next empty slot. The spike also checks how the device remembers its clip across
+saving and reopening the Set.
 
 ## Not planned yet
 
