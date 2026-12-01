@@ -58,7 +58,7 @@ Each ends with tests, a build, a load check in Live via AbletonMCP, and a short 
 |---|---|---|---|
 | 1 ✅ done (owner checked) | **Core strip (176 px)** | Generate and Feel columns, New/Lock/Apply/Auto states, Pattern/Edit fold-out, Push banks; old layout removed | M |
 | 2 ✅ done (owner checked) | **Pattern view** | `jsui` step grid: drum colours, playhead, roll marks, 32-step pages, dimmed when changes wait; 1-based step numbers | M |
-| 3 | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
+| 3 ✅ built, awaiting visual check | **Editor: Drums + Rolls** | Tab bar; drum rows with radios and note names; drum count and Reset; roll sliders per drum | M |
 | 4 | **Editor: Chance** | `jsui` stacked bars, Size and Edge drag modes, Even out, selected-row readout | M |
 | 5 | **Editor: Rules** | Rules list, drum menu, Every/Steps, step strip, Strength slider with the design's mapping; clicking steps in the pattern view edits the selected rule | L |
 | 6 | **Clip output** | Spike first; then Play/Clip, write to the playing clip or create one, loop length, keep the user's own notes, Lock forced on in Clip mode | L, risk |
@@ -77,6 +77,19 @@ behaviour with the most risk, and the device works fully in Play mode without it
   shows the playing seed; locking keeps it. The status line is hidden.
 - Not yet: Push banks (`live.banks` availability in Max 8.1 to check), separators, the Play/Clip
   switch (v0.2.0). Colours for Apply/Seed/New are fixed values matching Live's dark theme.
+
+## Milestone 3 notes (built 2026-12-01)
+
+- Editor is 281 px (6 px padding, 268 inner): tab bar **Chance | Rolls | Rules | Drums** over the
+  content area. Device widths: 176 / 389 / 457 / 670.
+- **Drums:** colour chip ([jsui] `drum_chips.js`), name (8 characters max), note number with its
+  name ("C1", "off" below 0), Rest and Start radios (Start radios keep the Start parameter in step;
+  its number box is out of view), drum count, Reset, version.
+- **Rolls:** the 8 Roll parameters are now vertical sliders coloured per drum; the rest drum's
+  slider is hidden; Hits, Where, Volume on the right. Slider values show 0.00 to 1.00 (the
+  parameters stay 0 to 1 so saved Sets keep working), not the design's "%".
+- **Chance / Rules:** earlier controls resized to fit until milestones 4 and 5.
+- Drum colours live in markov.js and pattern_view.js (a test keeps them equal).
 
 ## Milestone 2 notes (built 2026-12-01)
 

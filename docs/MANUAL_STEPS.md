@@ -40,6 +40,15 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## UI v2, milestone 3 (Drums and Rolls editor)
+
+- [ ] Reload the device, click **Edit**: a 280 px editor with tabs Chance, Rolls, Rules, Drums.
+- [ ] **Drums:** colour chips match the pattern view; notes show "36 C1"-style; clicking another
+      **Start** radio moves the start drum; **Rest** toggles (clicking the active one clears it);
+      changing **Drums** adds/removes rows at once; **Reset** works; the version shows bottom right.
+- [ ] **Rolls:** one coloured slider per drum, none for Rest; Hits, Where, Volume on the right.
+- [ ] **Chance** and **Rules** still show the older controls (replaced in milestones 4 and 5).
+
 ## UI v2, milestone 2 (pattern view)
 
 - [x] Reload the device, press play, click **Pattern**.
