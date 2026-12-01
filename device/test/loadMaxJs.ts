@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const SRC = fileURLToPath(new URL('../markov.js', import.meta.url));
+const SRC = fileURLToPath(new URL('../src/markov.js', import.meta.url));
 
 export type Outlet = { n: number; args: unknown[] };
 

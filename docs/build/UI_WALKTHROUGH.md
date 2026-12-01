@@ -325,7 +325,7 @@ Step by step:
 
 ## 6.7 Layout in Presentation view
 
-Exact rectangles for every control, and a tidy plan for the Patching view: [LAYOUT_BRIEF.md](LAYOUT_BRIEF.md).
+Exact rectangles for every control, and a tidy plan for the Patching view: [LAYOUT.md](LAYOUT.md).
 To do this whole step with a script and get a checklist: [PRESENTATION_CHECKLIST.md](PRESENTATION_CHECKLIST.md).
 
 1. Select every control you made in 6.1 and 6.3–6.6 (live.* objects, status and

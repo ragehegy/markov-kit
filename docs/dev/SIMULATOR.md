@@ -225,13 +225,13 @@ simulator. It is a design prototype for a future Max for Live device, so every
 control must map to a future device parameter and the engine must be pure
 TypeScript with no DOM, so it can be ported to Max [js]/[v8] later.
 
-Read docs/simulator-design.md first. It is the spec: architecture, data model,
+Read this document (docs/dev/SIMULATOR.md) first. It is the spec: architecture, data model,
 algorithms, layout, output format. Follow it. If something in it is ambiguous
 or wrong, say so and propose a fix before deviating.
 
 STACK
 Vite + TypeScript, vanilla DOM + hand-written SVG (no React, no d3). Vitest for
-tests. Runs with `npm run dev`. Also produce a static build (`npm run build`)
+tests. Runs with `npm run sim`. Also produce a static build (`npm run build`)
 that opens from dist/.
 
 STRUCTURE

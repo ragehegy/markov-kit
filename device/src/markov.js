@@ -1,5 +1,5 @@
 /*
- * markov.js  --  Markov Drum Generator engine for a Max for Live MIDI Effect.
+ * markov.js  --  Markov Kit engine for a Max for Live MIDI Effect.
  * Target: Ableton Live 11 Suite (bundled Max 8.x, classic [js] object).
  *
  * LANGUAGE NOTE: Max 8's [js] runs an old SpiderMonkey (ES5-era). This file

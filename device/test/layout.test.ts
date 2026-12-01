@@ -41,7 +41,7 @@ function load(initial: Box[]) {
   const posts: string[] = [];
   const sandbox: Record<string, unknown> = { module: { exports: {} }, patcher, post: (s: string) => posts.push(s) };
   vm.createContext(sandbox);
-  const src = readFileSync(new URL('../markov_layout.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../tools/markov_layout.js', import.meta.url), 'utf8');
   vm.runInContext(src, sandbox);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const g = sandbox as any;

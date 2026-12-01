@@ -1,18 +1,24 @@
 {
-  "name": "markov-pattern-simulator",
+  "name": "markov-kit",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --open",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "sim": "vite --config simulator/vite.config.ts --open",
+    "sim:build": "tsc --noEmit && vite build --config simulator/vite.config.ts",
+    "sim:preview": "vite preview --config simulator/vite.config.ts",
+    "build": "npm run sim:build",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:device": "vitest run device/test",
+    "test:sim": "vitest run simulator/src",
+    "check:links": "node scripts/check-links.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "description": "Markov Kit: a Max for Live device that generates Markov-chain drum patterns, plus a web simulator.",
+  "license": "MIT"
 }

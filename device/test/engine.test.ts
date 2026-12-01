@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mulberry32 } from '../../src/engine/prng';
-import { effectiveMatrix, addState, removeState } from '../../src/engine/matrix';
-import { generate } from '../../src/engine/sampler';
-import { DEFAULT_MATRIX } from '../../src/defaults';
+import { mulberry32 } from '../../simulator/src/engine/prng';
+import { effectiveMatrix, addState, removeState } from '../../simulator/src/engine/matrix';
+import { generate } from '../../simulator/src/engine/sampler';
+import { DEFAULT_MATRIX } from '../../simulator/src/defaults';
 import { loadMaxJs } from './loadMaxJs';
 
 const SEEDS = [0, 1, 1234, 42, 0xdeadbeef, 16777215];
@@ -210,7 +210,7 @@ describe('builder script', () => {
   it('is syntactically valid JS', async () => {
     const { readFileSync } = await import('node:fs');
     const vm = await import('node:vm');
-    const src = readFileSync(new URL('../markov_ui_builder.js', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../tools/markov_ui_builder.js', import.meta.url), 'utf8');
     expect(() => new vm.Script(src)).not.toThrow();
   });
 

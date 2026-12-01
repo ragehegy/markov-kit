@@ -98,10 +98,10 @@ Why this shape:
 
 What the move touches (all mechanical, tests catch mistakes):
 
-- [ ] `git mv` folders; rename `Markov Drum.amxd` to `device/Markov Kit.amxd`.
-- [ ] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
-- [ ] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
-- [ ] Fix every relative link in the docs (a link checker script in CI keeps them fixed).
+- [x] `git mv` folders; rename `Markov Drum.amxd` to `device/Markov Kit.amxd`.
+- [x] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
+- [x] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
+- [x] Fix every relative link in the docs (`npm run check:links`; CI will run it in Phase 6).
 - [ ] The device itself doesn't change: users keep `markov.js` next to the `.amxd`, and the
       frozen build embeds it.
 
@@ -109,7 +109,7 @@ What the move touches (all mechanical, tests catch mistakes):
 
 ## Phase 1: Release blockers (must be done before anyone downloads it)
 
-- [ ] **Ship a clean default state.** The frozen `max-device/release/Markov Drum.amxd`
+- [ ] **Ship a clean default state.** The frozen `device/Markov Kit.amxd`
       still holds test data (`Hat` state, a 0.50 cell, a Snare rule, status "seed 777").
       A fresh drop would load it.
   - [ ] Add an `init` message to `markov.js` that restores the defaults (5 states,
@@ -118,11 +118,11 @@ What the move touches (all mechanical, tests catch mistakes):
   - [ ] Check: drop the device into a **new empty Set**. It must show Kick/Snare/Hats/Perc/Rest,
         Seed 1234, Steps 16, no rules.
 - [ ] **Version the device.** Show `v0.1.0` in the device (status line or a small comment)
-      and in the file name: `Markov Drum v0.1.0.amxd`.
-- [ ] **License:** add MIT `LICENSE`.
+      and in the file name: `Markov Kit v0.1.0.amxd`.
+- [x] **License:** add MIT `LICENSE`.
 - [ ] **Rename to Markov Kit** everywhere (device file, device title, docs). Keep "Ableton"
       and "Max" out of the name; use them only to say what it runs in.
-- [ ] **Restructure the repo** (see "Repository structure" below) before writing new docs,
+- [x] **Restructure the repo** (see "Repository structure" below) before writing new docs,
       so links are written once.
 - [ ] **Release build process** written down in `docs/dev/RELEASING.md` (see Phase 3), so
       every release repeats the steps above.

@@ -2,7 +2,7 @@
  * markov_layout.js  --  one-shot Presentation layout + checklist for the device.
  *
  * Finds every hand-made control from Step 6 (6.1, 6.3-6.6), adds it to the
- * Presentation view at the rectangle from docs/LAYOUT_BRIEF.md, creates the
+ * Presentation view at the rectangle from docs/build/LAYOUT.md, creates the
  * small labels and section headers, and prints a checklist to the Max Console.
  * The objects made by markov_ui_builder.js are left alone (already placed).
  *

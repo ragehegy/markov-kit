@@ -38,7 +38,7 @@ Guarantees, all covered by tests:
   rule on only changes the steps it actually affects plus the chain that follows them.
 * The roll pass reads `sequence[]` and never changes it. It has its own PRNG stream, and
   changing a roll parameter recomputes rolls only.
-* With no rules, `generateSequence` gives the same output as `src/engine/sampler.ts`
+* With no rules, `generateSequence` gives the same output as `simulator/src/engine/sampler.ts`
   `generate(effectiveMatrix(...))`, bit for bit.
 
 ## State ownership

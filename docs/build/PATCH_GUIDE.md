@@ -1,4 +1,4 @@
-# Patch build guide: Markov Drum Generator (Max for Live MIDI Effect, Live 11)
+# Patch build guide: Markov Kit (Max for Live MIDI Effect, Live 11)
 
 This guide walks you through wiring the Max patch around `markov.js`, step by step.
 All the logic lives in `markov.js`. The patch only does MIDI I/O, the clock,
@@ -20,12 +20,12 @@ the object, then Open Help) or its reference page.
    the **Max MIDI Effect** device onto a MIDI track that has a **Drum Rack** after it.
 2. Click the device's **Edit** button (top bar). The Max editor opens with a patch
    that already holds `[midiin] -> [midiout]`.
-3. Save right away (**Cmd-S**) as `Markov Drum.amxd`. Then copy `markov.js` (and
+3. Save right away (**Cmd-S**) as `Markov Kit.amxd`. Then copy `device/src/markov.js` (and
    `markov_ui_builder.js` if you want it) into **the same folder as the .amxd**.
    Max looks in the device's folder when it searches for files.
    **VERIFIED:** with the .js files in the same folder as the .amxd, Max finds them.
    If `[js markov.js]` ever reports "can't find file", either add the
-   max-device folder under **Options > File Preferences**, or drag the .js files
+   `device/src` folder under **Options > File Preferences**, or drag the .js files
    into the device's project (Max 8: **File > Show Project** or the left sidebar).
    Freeze the device (§7) before you move or share it.
 
@@ -231,7 +231,7 @@ missing, js posts one warning to the Max console and carries on.
 
 ### 6b. Core section (must-have)
 
-Click-by-click version of all of §6: [STEP6_UI_WALKTHROUGH.md](STEP6_UI_WALKTHROUGH.md).
+Click-by-click version of all of §6: [UI_WALKTHROUGH.md](UI_WALKTHROUGH.md).
 **Live parameter Type "Int" is limited to 0..255**, so Steps and Seed must be Type Float with Unit Style Int (the JS rounds them).
 
 | Object | Long name | Range / type | Init | Cord |
@@ -368,7 +368,7 @@ spaces, so it should parse the same as `[3 7 19]`.
 * Send `dump` to `js in0` (put a `[message dump]` in the patch) to print states,
   matrix, seeds, rules and the full sequence to the Max console.
 * Same seed + same settings gives the same sequence in the device and in the web
-  prototype. The parity tests (`max-device/test`) check this bit for bit.
+  prototype. The parity tests (`device/test`) check this bit for bit.
 * `status` reads "changed: press Regenerate" after any edit that affects the
   sequence, unless Auto Regen is on. That matches the prototype.
 
