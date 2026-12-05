@@ -1,4 +1,4 @@
-# Fresh-eyes test (v0.1.0)
+# Fresh-eyes test (v0.1.x)
 
 A 15-minute test with someone who has never seen Markov Kit. The goal is to find where the
 [Quick start](../user/QUICK_START.md) and the device confuse a new user. You watch and take
@@ -13,7 +13,7 @@ notes; you don't help.
 2. Open Live with a **new, empty Set**. Close every other Set.
 3. Have the browser open, but don't install Markov Kit: they do that.
 4. Open these two pages in a web browser for them:
-   - the Release: https://github.com/ragehegy/markov-kit/releases/tag/v0.1.0
+   - the Release: https://github.com/ragehegy/markov-kit/releases/latest
    - the Quick start: https://github.com/ragehegy/markov-kit/blob/main/docs/user/QUICK_START.md
 5. Have a timer and the notes table below ready (paper is fine).
 
