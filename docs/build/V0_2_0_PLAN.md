@@ -20,6 +20,13 @@ Status: agreed with the owner (2026-12-02). Order: **v0.1.1** (fresh-eyes fixes)
 
 - Waits for the fresh-eyes results ([release/FRESH_EYES_TEST.md](../release/FRESH_EYES_TEST.md)).
 - Docs and small device fixes only; no new features.
+- Findings so far:
+  1. (Windows 11, Live 12 **Standard** without the Max for Live add-on) The device won't load:
+     expected, because Standard runs only Ableton's built-in Max for Live devices. Fix: make the
+     requirement impossible to miss (bold line at the top of the README, Quick Start and the
+     maxforlive.com text; a new FAQ entry linking Ableton's article; mention the free Live
+     Suite trial). The tester continues on a Live 12 Suite trial, which also gives the first
+     Live 12 + Windows data point.
 - Released the v0.1.0 way (manual checks + AbletonMCP load check), since the testing setup
   doesn't exist yet.
 
