@@ -47,7 +47,8 @@ Windows" and declares its minimum versions. That's the stable base v0.2.0 builds
 | Roll sliders in % | Rolls read 0 to 100 %. | S |
 | Version watcher + release candidates | Weekly check for new Live/Max versions; `v0.2.0-rc.N` pre-releases. | S (testing step 5) |
 
-Order inside v0.2.0: spike → Clip output (with harness checks for clip notes) → could-haves →
+Design first: [design/DESIGN_BRIEF_V0_2_0.md](../design/DESIGN_BRIEF_V0_2_0.md) goes to a separate design session;
+its concept is adapted before building. Order inside v0.2.0: design concept → spike → Clip output (with harness checks for clip notes) → could-haves →
 `rc.1` as a GitHub pre-release → test matrix (Live 11, macOS and Windows) → `v0.2.0` →
 maxforlive.com update.
 
