@@ -9,8 +9,10 @@ Status: agreed with the owner (2026-12-02). Order: **v0.1.1** (fresh-eyes fixes)
 |---|---|
 | Fresh-eyes fixes | Ship first as **v0.1.1**. |
 | Could-have items | **All in v0.2.0**: Push banks, theme colours, roll sliders in %, version watcher + release-candidate flow. |
-| Where Clip output writes | **Always a new clip**: the device never writes into a clip it didn't create. |
-| A second clip | **Keep button** (2026-12-02): the device manages one clip; Keep hands it over to you and the next New / Apply starts a fresh one. |
+| Where Clip output writes | **Overwrite the selected clip, drum pitches only** (2026-12-05; replaces the earlier "own clip + Keep" idea). See "Clip output design" below. |
+| When it writes | **Only on a Write button**, never on New / Apply. |
+| Clip length | Longer clip: write only the pattern's length. Shorter clip: lengthen the clip to fit the pattern. |
+| Play \| Clip switch | **Kept.** In Clip mode the device stays silent so hits aren't doubled. |
 | Live 12 / 13 | **No upgrade.** They stay "not tested yet" (community reports welcome). Tier 1 is Live 11 on macOS and Windows. |
 | Testing setup | Built **after v0.1.1, on a stable 0.1.x, before v0.2.0 work starts.** |
 
@@ -39,7 +41,7 @@ Windows" and declares its minimum versions. That's the stable base v0.2.0 builds
 
 | Item | What the user gets | Size / risk |
 |---|---|---|
-| **Clip output** | A **Play \| Clip** switch in Generate (Play stays the default). In Clip mode the device creates **its own clip** in the first empty slot of its track (adding a scene if there's none), named after the seed, loop length = Steps x Rate. New / Apply rewrite **only that clip**; clips you made, or ones you've taken over, are never touched. Lock is on while Clip is selected. | L. A 1 to 2 day **spike** first: create a clip and write, read and replace its notes from Max 8.1's JavaScript on Live 11.0.12 (`create_clip`, `add_new_notes`, `remove_notes_by_id`, `get_notes_extended`). Go / no-go. |
+| **Clip output** | A **Play \| Clip** switch and a **Write** button: the pattern goes into the selected clip on the device's track, replacing only the drum-pitch notes (details below). | L. A 1 to 2 day **spike** first, on Live 11.0.12 / Max 8.1.11 from the device's JavaScript: create a clip, read its notes, remove only some pitches, add notes, change loop length, and check that one Write is one undo step (`create_clip`, `get_notes_extended`, `remove_notes_by_id`, `add_new_notes`, `loop_end`). Go / no-go. |
 | Push banks | Two banks on Push: Main and Rolls. | S; needs `live.banks` checked in Max 8.1, else parameter order. |
 | Theme colours | The device follows Live's light/dark theme. | S to M; needs `live.colors` checked in Max 8.1, else a two-palette fallback. |
 | Roll sliders in % | Rolls read 0 to 100 %. | S |
@@ -49,11 +51,36 @@ Order inside v0.2.0: spike → Clip output (with harness checks for clip notes) 
 `rc.1` as a GitHub pre-release → test matrix (Live 11, macOS and Windows) → `v0.2.0` →
 maxforlive.com update.
 
-Second clips (decided 2026-12-02): a **Keep** button. The device manages one clip at a time
-(for example "Markov 1234"); New / Apply rewrite it. **Keep** hands that clip over to you (the
-device stops managing it and never touches it again), and the next New / Apply creates a fresh
-clip in the next empty slot. The spike also checks how the device remembers its clip across
-saving and reopening the Set.
+## Clip output design (agreed 2026-12-05)
+
+**Modes.** Play (default) = the device plays the pattern live, as in v0.1. Clip = the device
+is silent and the **Write** button is active; the clip plays the notes.
+
+**Flow.**
+1. Shape the groove as usual (New, knobs, rules, rolls, Apply). Nothing is written.
+2. Select a clip slot on the device's track (a clip or an empty slot).
+3. Press **Write**.
+   - Existing clip: notes on the drum pitches (the notes set on the Drums tab; Rest has none)
+     are removed **within the pattern's length** from the clip start, and the pattern is
+     written there with rolls and velocities. Other pitches, the clip name and colour stay.
+     If the clip is **shorter** than the pattern, its length and loop end are extended to fit.
+     If it's **longer**, only the first pattern-length is written; the rest is untouched.
+   - Empty slot: a new clip of Steps x Rate, named after the seed ("Markov 1234").
+4. Launch and edit the clip in Live as usual. Write again any time to replace the drum
+   notes; Cmd-Z undoes a Write. Another variation = select an empty slot and Write.
+
+**Edge cases.**
+
+| Case | Behaviour |
+|---|---|
+| Nothing selected | Write uses the first empty slot on the device's track and selects the new clip. |
+| Clip selected on another track | Nothing is written; a hint says "Select a clip on this track". |
+| Lock off | Write takes the pattern showing at that moment. |
+| Arrangement View | Not in v0.2.0 (Session clips only; drag them to the Arrangement). |
+
+**To confirm in the spike:** that one Write is a single undo step, that the device can see
+the selected slot (`highlighted_clip_slot`), and that extending a clip doesn't move its
+start or warp settings.
 
 ## Not planned yet
 
