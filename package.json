@@ -16,7 +16,8 @@
     "build:device": "node scripts/build-device.mjs",
     "coverage": "vitest run --coverage",
     "preview:views": "node scripts/preview-views.mjs",
-    "compat:docs": "node scripts/compat-docs.mjs"
+    "compat:docs": "node scripts/compat-docs.mjs",
+    "test:live": "node scripts/live-test.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
