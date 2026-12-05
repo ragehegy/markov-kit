@@ -49,7 +49,7 @@ Windows" and declares its minimum versions. That's the stable base v0.2.0 builds
 
 | Item | What the user gets | Size / risk |
 |---|---|---|
-| **Clip output** | A **Play \| Clip** switch and a **Write** button: the pattern goes into the selected clip on the device's track, replacing only the drum-pitch notes (details below). | L. A 1 to 2 day **spike** first, on Live 11.0.12 / Max 8.1.11 from the device's JavaScript: create a clip, read its notes, remove only some pitches, add notes, change loop length, and check that one Write is one undo step (`create_clip`, `get_notes_extended`, `remove_notes_by_id`, `add_new_notes`, `loop_end`). Go / no-go. |
+| **Clip output** | A **Clip** toggle (off = Play) and a **Write** button: the pattern goes into the selected clip on the device's track, replacing only the drum-pitch notes (details below). | L. A 1 to 2 day **spike** first, on Live 11.0.12 / Max 8.1.11 from the device's JavaScript: create a clip, read its notes, remove only some pitches, add notes, change loop length, and check that one Write is one undo step (`create_clip`, `get_notes_extended`, `remove_notes_by_id`, `add_new_notes`, `loop_end`). Go / no-go. |
 | Push banks | Two banks on Push: Main and Rolls. | S; needs `live.banks` checked in Max 8.1, else parameter order. |
 | Theme colours | The device follows Live's light/dark theme. | S to M; needs `live.colors` checked in Max 8.1, else a two-palette fallback. |
 | Roll sliders in % | Rolls read 0 to 100 %. | S |
@@ -90,6 +90,40 @@ is silent and the **Write** button is active; the clip plays the notes.
 **To confirm in the spike:** that one Write is a single undo step, that the device can see
 the selected slot (`highlighted_clip_slot`), and that extending a clip doesn't move its
 start or warp settings.
+
+## Design handoff: adaptations (2026-12-06)
+
+The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)
+(mockup: https://claude.ai/artifact/NoWbk1DSpigXanxCDTE5Kz#artboard-7f1f2b4c5a3c). It
+matches the agreed Clip design and adds a control system (sizes L/M/S/XS, kinds, spacing) and a
+retouched default layout. How each part maps onto Live 11.0 / Max 8.1:
+
+| Handoff item | On Live 11.0 / Max 8.1 | Risk |
+|---|---|---|
+| **Clip** toggle + **Write** (S, bottom of Generate), message line 68 x 20 above Write | `live.text` toggle and button as parameters; message line drawn or a comment set by `markov.js`; Write disabled with `active 0` while Clip is off. | Low |
+| Write "waiting" outline, pattern-view accent frame when the clip is behind | `markov.js` keeps a fingerprint of the last written pattern (incl. Length, Velocity, rolls, notes) and compares. | Low |
+| Write behaviour (selected slot, drum pitches only, lengthen, new clip, other track, Undo) | As agreed; proved in the **spike**. | Medium (the spike) |
+| Widths 176 / 388 / 456 / 668 | Panels become 212 and 280 px (today 213 and 281). | Low |
+| Control sizes, Generate column rects, New 22 px, Seed value centred, 2x2 knob grid centred | Layout data in `ui-layout.mjs`; existing overlap tests extended. | Low |
+| Pattern rows 11 px, centred | `pattern_view.js`. | Low |
+| Rule rings: boost solid accent, weaker/never **dashed** high-contrast (no red) | Drawn as short segments in `jsui` (no reliance on a dash API). | Low |
+| Rolls: "Roll chance %" header, sliders 0 to 100 "%d", Info text per drum | New label; slider range and unit style. **Changes the parameter range**, see decision below. | Medium |
+| **Theme following** (roles light/dark, drum colours per theme chosen by background lightness) | Stock `live.*` objects follow the theme themselves. For drawn views and our own colour messages, read Live's theme through `live.colors` (available on Max 8.1) and pass the roles to the `jsui` views; plain `comment` labels become `live.comment` so they follow too. Runtime check: the theme can change while the Set is open. | Medium |
+| Values in **9 px mono** | Possible in drawn fields; `live.numbox`/`live.menu` use Live's own font. Use mono where we draw, Live's font elsewhere. | Low |
+| **Push banks** Main / Rolls, "Roll Vol" short name | `live.banks` (from Max 8 / Live 10). | Low |
+| Info View texts for Clip, Write, Pattern, Edit, rolls | `ui-text.mjs`. | Low |
+| Version label v0.2.0 | `VERSION` in `markov.js`. | None |
+
+**Decision for the owner: roll range 0–1 → 0–100.** Live saves each parameter's value with the
+Set. Opening a v0.1 Set with v0.2.0 would read a saved 0.6 as 0.6 % instead of 60 %.
+Proposal: on load, `markov.js` detects a Set saved by 0.1.x and multiplies saved roll values by
+100 once. Roll automation drawn in 0.1.x can't be converted, so the CHANGELOG says to redraw it.
+The alternative, keeping 0–1 and only showing percent, would need a check that Live can display
+a 0–1 parameter as 0–100 (to try in the spike).
+
+Spike list, updated: create, read and replace clip notes; lengthen a clip; one Write = one undo
+step; see the selected slot; read theme colours with `live.colors` and react to a theme change;
+the roll-range migration.
 
 ## Not planned yet
 
