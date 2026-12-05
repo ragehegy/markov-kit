@@ -129,7 +129,9 @@ note lengths in automated tests. You:
       the description? Owner: OK (2026-12-01).
 - [ ] **Fresh eyes:** ask someone who hasn't seen the project to follow the
       [Quick start](user/QUICK_START.md) alone. Note where they get stuck. In progress
-      (test running 2026-12-01). Step-by-step guide: [release/FRESH_EYES_TEST.md](release/FRESH_EYES_TEST.md).
+      Tester 1 (Windows 11, Live 12 Standard, no Max for Live) stopped at install: Standard
+      can't load the device (finding logged for v0.1.1, 2026-12-05). Find tester 2 with
+      Windows 11 + Live 12 Suite (or Standard + Max for Live add-on). Step-by-step guide: [release/FRESH_EYES_TEST.md](release/FRESH_EYES_TEST.md).
 
 ## Phase 5: publishing
 
