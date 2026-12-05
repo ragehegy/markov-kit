@@ -39,7 +39,7 @@ Steps from [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md), applied to the 0.1 de
 |---|---|
 | 1 ✅ 2026-12-06 | Static checks: ES5-only syntax (`compat-es5.test.ts`), Max object allowlist (`compat/max-objects.json`), the device saved by Max 8.1.11, no machine paths (`compat.test.ts`); CI on Ubuntu, macOS and Windows; LF line endings (`.gitattributes`). The device's own "minimum version" fields stay empty: Max 8.1.11 doesn't know them (they arrived later), so the minimum is declared in the docs and the compatibility table instead. |
 | 2 ✅ 2026-12-06 | `compat/matrix.json` → `docs/user/COMPATIBILITY.md` (`npm run compat:docs`, checked in CI), the "Compatibility report" issue form. |
-| 3 | The in-Live test harness with the golden-pattern test. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
+| 3 ✅ 2026-12-06 | The in-Live test harness with the golden-pattern test ([dev/LIVE_TEST.md](../dev/LIVE_TEST.md)); passes on config D. It found a real bug (hits of the same drum touching), fixed for 0.1.2. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
 | 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. |
 
 Ends with a **v0.1.2** (or later 0.1.x) release that says "tested on Live 11, macOS and

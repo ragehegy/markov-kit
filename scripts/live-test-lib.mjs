@@ -75,12 +75,28 @@ function sortNotes(notes) {
   return [...notes].sort((a, b) => Math.round(a.start * 64) - Math.round(b.start * 64) || a.pitch - b.pitch);
 }
 
-const DEFAULT_TOLERANCE = { start: 0.03, duration: 0.06 }; // beats (~15 ms / 30 ms at 120 BPM)
+// Beats (~15 ms / 30 ms / 5 ms at 120 BPM). `early` is how far a note may arrive before its
+// time and still count for its bar: notes from Live are late, not early, so it's small.
+const DEFAULT_TOLERANCE = { start: 0.03, duration: 0.06, early: 0.01 };
 
-function foldIntoCycles(recorded, cycleBeats, tol) {
+/** Tolerances given in milliseconds, as beats at a tempo. */
+export function toleranceAt(bpm, { startMs, durationMs, earlyMs = 5 }) {
+  const beatMs = 60000 / bpm;
+  return { start: startMs / beatMs, duration: durationMs / beatMs, early: earlyMs / beatMs };
+}
+
+/**
+ * Drop the lead-in bar of a recording: notes from before the first full bar (including hits
+ * clipped at the very start) are discarded; the rest are shifted to start at 0.
+ */
+export function dropLeadIn(notes, barBeats, early) {
+  return notes.filter((n) => n.start >= barBeats - early).map((n) => ({ ...n, start: n.start - barBeats }));
+}
+
+function foldIntoCycles(recorded, cycleBeats, early) {
   const cycles = new Map();
   for (const n of recorded) {
-    const c = Math.max(0, Math.floor((n.start + tol) / cycleBeats));
+    const c = Math.max(0, Math.floor((n.start + early) / cycleBeats));
     if (!cycles.has(c)) cycles.set(c, []);
     cycles.get(c).push({ ...n, start: n.start - c * cycleBeats });
   }
@@ -93,10 +109,12 @@ function rotate(exp, k) {
 
 function cycleProblems(want, got, label, tol) {
   const sorted = sortNotes(got);
-  if (sorted.length !== want.length) return [`${label}: expected ${want.length} notes, got ${sorted.length}`];
+  if (sorted.length !== want.length) return { problems: [`${label}: expected ${want.length} notes, got ${sorted.length}`], deviations: [] };
   const problems = [];
+  const deviations = [];
   want.forEach((w, i) => {
     const r = sorted[i];
+    deviations.push(Math.abs(r.start - w.start));
     const at = `${label}, note ${i + 1} (beat ${w.start.toFixed(3)})`;
     if (r.pitch !== w.pitch) problems.push(`${at}: pitch ${r.pitch}, expected ${w.pitch}`);
     if (r.velocity !== w.velocity) problems.push(`${at}: velocity ${r.velocity}, expected ${w.velocity}`);
@@ -105,7 +123,7 @@ function cycleProblems(want, got, label, tol) {
       problems.push(`${at}: lasts ${r.duration.toFixed(3)}, expected ${w.duration.toFixed(3)}`);
     }
   });
-  return problems;
+  return { problems, deviations };
 }
 
 /**
@@ -115,14 +133,24 @@ function cycleProblems(want, got, label, tol) {
  */
 export function compareNotes(exp, recorded, tolerance = DEFAULT_TOLERANCE) {
   if (!recorded.length) return { ok: false, cycles: 0, offsetSteps: 0, problems: ['No notes were recorded.'] };
-  const cycles = foldIntoCycles(recorded, exp.cycleBeats, tolerance.start);
+  const cycles = foldIntoCycles(recorded, exp.cycleBeats, tolerance.early ?? DEFAULT_TOLERANCE.early);
   const order = [...cycles.keys()].sort((a, b) => a - b);
   let best = null;
   for (let k = 0; k < exp.steps; k += 1) {
     const want = rotate(exp, k);
-    const problems = order.flatMap((c) => cycleProblems(want, cycles.get(c), `cycle ${c + 1}`, tolerance));
-    if (!best || problems.length < best.problems.length) best = { offsetSteps: k, problems };
+    const checks = order.map((c) => cycleProblems(want, cycles.get(c), `cycle ${c + 1}`, tolerance));
+    const problems = checks.flatMap((x) => x.problems);
+    const deviations = checks.flatMap((x) => x.deviations);
+    if (!best || problems.length < best.problems.length) best = { offsetSteps: k, problems, deviations };
     if (!problems.length) break;
   }
-  return { ok: best.problems.length === 0, cycles: order.length, offsetSteps: best.offsetSteps, problems: best.problems };
+  const devs = best.deviations;
+  return {
+    ok: best.problems.length === 0,
+    cycles: order.length,
+    offsetSteps: best.offsetSteps,
+    problems: best.problems,
+    maxStartDeviation: devs.length ? Math.max(...devs) : 0,
+    meanStartDeviation: devs.length ? devs.reduce((a, b) => a + b, 0) / devs.length : 0,
+  };
 }

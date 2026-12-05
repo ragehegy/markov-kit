@@ -5,6 +5,21 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+
+- Hits of the same drum no longer touch or overlap. With rolls on, a roll hit could be cut
+  short or silenced when the previous hit of that drum ended in the same millisecond; and at
+  Length 1.0 a note could touch the next step's note. Each hit now ends 2 ms before the next
+  one of the same drum. Roll hits too close together to sound separately (very fast rates with
+  Where near the end) are skipped. Found by the new in-Live golden-pattern test.
+
+### Added (for contributors)
+
+- Compatibility checks in CI on Ubuntu, macOS and Windows; a generated
+  [compatibility table](docs/user/COMPATIBILITY.md); a compatibility-report issue form.
+- A golden-pattern test that runs in Live and compares the device's output with the engine
+  ([docs/dev/LIVE_TEST.md](docs/dev/LIVE_TEST.md)).
+
 Planned: a 0.1.x tested on macOS and Windows, then
 v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 

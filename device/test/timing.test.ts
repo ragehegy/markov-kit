@@ -75,7 +75,9 @@ describe('note output', () => {
     outlets.length = 0;
     g.gate(1);
     g.pos(2, 1, 0, RES, 174, 4, 4);
-    expect(outlets.find((o) => o.n === 0)?.args[2]).toBe(Math.round(stepLengthMs(174)));
+    // Length 1.0 fills the step minus a 2 ms gap, so it never touches the next step's note
+    // (which may be the same drum; see "hits of the same drum never touch").
+    expect(outlets.find((o) => o.n === 0)?.args[2]).toBe(Math.floor(stepLengthMs(174)) - 2);
   });
 
   it('every note and roll hit has a finite length inside its step (no stuck notes from the device)', () => {
@@ -109,6 +111,48 @@ describe('note output', () => {
           expect(dur).toBeGreaterThanOrEqual(1);
           expect(delay).toBeLessThan(len);
           expect(delay + dur).toBeLessThanOrEqual(Math.ceil(len)); // roll hits end inside the step
+        }
+      }
+    }
+  });
+
+  it('hits of the same drum never touch: each ends before the next one of that step starts', () => {
+    // Overlapping same-pitch notes get cut or retriggered by Live and instruments (found by the
+    // golden-pattern test in Live: docs/dev/LIVE_TEST.md).
+    for (const bpm of [60, 120, 200]) {
+      for (const count of [1, 2, 3, 4]) {
+        for (const offset of [0, 0.5, 0.95]) {
+          const { g, outlets } = device();
+          g.gate(1);
+          for (let i = 0; i < 8; i += 1) g.rollchance(i, 1);
+          g.rollcount(count);
+          g.rolloffset(offset);
+          g.regenerate();
+          outlets.length = 0;
+          for (let s = 0; s < 16; s += 1) g.pos(1, 1, s * 120, RES, bpm, 4, 4);
+          const len = stepLengthMs(bpm);
+          // Each step: one main note (outlet 0) followed by its roll hits (outlet 1).
+          let hits: { start: number; end: number }[] = [];
+          const check = () => {
+            for (let i = 0; i + 1 < hits.length; i += 1) {
+              // a gap, not just no overlap: a note-off and the next note-on in the same millisecond
+              // can arrive in either order, and a late note-off kills the new note
+              if (hits[i + 1].start > hits[i].start) expect(hits[i].end, `${bpm} BPM, ${count} hits, offset ${offset}`).toBeLessThan(hits[i + 1].start);
+            }
+          };
+          for (const o of outlets) {
+            const a = o.args as number[];
+            if (o.n === 0) {
+              check();
+              hits = [{ start: 0, end: a[2] }];
+              expect(a[2], 'main note ends before the next step (which may be the same drum)').toBeLessThan(len);
+            } else if (o.n === 1) {
+              hits.push({ start: a[3], end: a[3] + a[2] });
+              expect(a[2]).toBeGreaterThanOrEqual(1);
+              expect(a[3] + a[2], 'roll hit ends before the next step').toBeLessThan(len);
+            }
+          }
+          check();
         }
       }
     }

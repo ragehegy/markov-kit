@@ -695,15 +695,39 @@ function emitStep(idx) {
   var st = dev.states[dev.sequence[idx]];
   if (!st || st.isRest || st.note < 0) return;
   var len = stepMs();
-  var dur = Math.max(1, Math.round(len * dev.gate));
-  outlet(OUT_NOTE, [st.note, dev.velocity, dur]);
-  var graces = dev.rolls[idx] || [];
+  var hits = rollHits(dev.rolls[idx] || [], len);
+  // Hits of the same drum never touch: a note-off and the next note-on in the same millisecond
+  // can arrive in either order, and a late note-off kills the new note. Each hit ends NOTE_GAP_MS
+  // before the next one (or the next step, which may be the same drum).
+  var gateDur = Math.max(1, Math.round(len * dev.gate));
+  var limit = Math.floor(len) - NOTE_GAP_MS;
+  var firstNext = hits.length ? hits[0].delay : limit + NOTE_GAP_MS;
+  outlet(OUT_NOTE, [st.note, dev.velocity, Math.max(1, Math.min(gateDur, firstNext - NOTE_GAP_MS))]);
+  for (var g = 0; g < hits.length; g++) {
+    var next = g + 1 < hits.length ? hits[g + 1].delay : limit + NOTE_GAP_MS;
+    var gdur = Math.max(1, Math.min(gateDur, next - NOTE_GAP_MS - hits[g].delay));
+    outlet(OUT_GRACE, [st.note, hits[g].velocity, gdur, hits[g].delay]);
+  }
+}
+
+var NOTE_GAP_MS = 2;
+
+/**
+ * The roll hits of one step, in ms from the step start: hits too close to the previous one
+ * (less than NOTE_GAP_MS + 1 apart) or too late to end inside the step are dropped, since
+ * they can't sound as separate notes.
+ */
+function rollHits(graces, len) {
+  var out = [];
+  var prev = 0;
+  var latest = Math.floor(len) - NOTE_GAP_MS - 1;
   for (var g = 0; g < graces.length; g++) {
     var delay = Math.round(len * graces[g].delayFrac);
-    var gvel = clamp(Math.round(dev.velocity * graces[g].velScale), 1, 127);
-    var gdur = Math.max(1, Math.min(dur, Math.round(len - delay)));
-    outlet(OUT_GRACE, [st.note, gvel, gdur, delay]);
+    if (delay < prev + NOTE_GAP_MS + 1 || delay > latest) continue;
+    out.push({ delay: delay, velocity: clamp(Math.round(dev.velocity * graces[g].velScale), 1, 127) });
+    prev = delay;
   }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -11,7 +11,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['simulator/src/**/*.ts', 'scripts/**/*.mjs', 'device/src/**/*.mjs'],
-      exclude: ['**/*.test.ts', 'simulator/src/ui/**', 'simulator/src/main.ts', 'scripts/preview-views.mjs'],
+      // Excluded: UI glue, the SVG preview tool, and the Live test runner (needs a running Live;
+      // its logic is in scripts/live-test-lib.mjs, which is covered).
+      exclude: ['**/*.test.ts', 'simulator/src/ui/**', 'simulator/src/main.ts', 'scripts/preview-views.mjs', 'scripts/live-test.mjs'],
       reporter: ['text-summary', 'text', 'html'],
       reportsDirectory: 'coverage',
       // CI fails if coverage drops below the project's 80% minimum.

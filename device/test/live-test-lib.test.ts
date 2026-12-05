@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareNotes, expectedNotes, SCENARIOS } from '../../scripts/live-test-lib.mjs';
+import { compareNotes, dropLeadIn, expectedNotes, SCENARIOS, toleranceAt } from '../../scripts/live-test-lib.mjs';
 
 type Note = { pitch: number; start: number; duration: number; velocity: number };
 
@@ -66,6 +66,39 @@ describe('comparing recorded notes with expected', () => {
     const r = compareNotes(exp, shifted);
     expect(r.ok).toBe(true);
     expect(r.offsetSteps).toBe(3);
+  });
+
+  it('reports the largest and average timing deviation of a passing comparison', () => {
+    const jittered = twoBars.map((n: Note, i: number) => ({ ...n, start: n.start + (i === 2 ? 0.02 : 0) }));
+    const r = compareNotes(exp, jittered);
+    expect(r.ok).toBe(true);
+    expect(r.maxStartDeviation).toBeCloseTo(0.02, 6);
+    expect(r.meanStartDeviation).toBeCloseTo(0.02 / twoBars.length, 6);
+  });
+
+  it('tolerance can be given in milliseconds at a tempo', () => {
+    const tol = toleranceAt(120, { startMs: 25, durationMs: 30 });
+    expect(tol.start).toBeCloseTo(0.05, 6); // 25 ms at 120 BPM (500 ms per beat)
+    expect(tol.duration).toBeCloseTo(0.06, 6);
+  });
+
+  it('dropLeadIn keeps the notes after the first bar, shifted to start at 0', () => {
+    const notes = [
+      { pitch: 38, start: 0, duration: 0.003, velocity: 55 }, // clipped hit from before the recording
+      { pitch: 36, start: 4.01, duration: 0.12, velocity: 100 },
+      { pitch: 36, start: 3.99, duration: 0.12, velocity: 100 }, // early hit of bar 2
+    ];
+    expect(dropLeadIn(notes, 4, 0.05).map((n: Note) => +n.start.toFixed(2))).toEqual([0.01, -0.01]);
+  });
+
+  it('a late hit just before a barline stays in its own bar (only a small early margin crosses it)', () => {
+    const rolls = expectedNotes(SCENARIOS.rolls, 120);
+    const last = rolls.notes[rolls.notes.length - 1]; // a roll hit 1/16 before the barline
+    const bars = [...rolls.notes, ...rolls.notes.map((n: Note) => ({ ...n, start: n.start + rolls.cycleBeats }))];
+    const late = bars.map((n: Note) => (n === last ? { ...n, start: n.start + 0.03 } : n)); // 15 ms late at 120 BPM
+    const tol = toleranceAt(120, { startMs: 25, durationMs: 30 });
+    expect(compareNotes(rolls, late, tol).ok).toBe(true);
+    expect(dropLeadIn([{ ...last, start: last.start + 0.03 }], 4, tol.early)).toEqual([]);
   });
 
   it('fails on an empty recording', () => {

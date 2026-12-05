@@ -4,8 +4,9 @@ How Markov Kit gets tested across operating systems, Live versions and Max versi
 release, and how it keeps up when Ableton or Cycling '74 ship something new.
 
 Status: agreed; owner's decisions in section 9. Built so far (2026-12-06): roll-out steps 1
-and 2 (static checks, CI on three OSes, `compat/matrix.json`, the generated
-[compatibility table](../user/COMPATIBILITY.md), the compatibility-report form).
+to 3 (static checks, CI on three OSes, `compat/matrix.json`, the generated
+[compatibility table](../user/COMPATIBILITY.md), the compatibility-report form, and the
+[golden-pattern test in Live](../dev/LIVE_TEST.md), passing on config D).
 
 ## 1. The landscape
 

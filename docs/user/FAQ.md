@@ -40,6 +40,12 @@ In the **Drums** tab, change each drum's **Note** to match your kit. Hover a pad
 
 ## The pattern
 
+**The timing feels slightly loose.**
+Max for Live devices hand their notes to Live once per audio buffer, so a note can be a few
+milliseconds late, occasionally more. A smaller buffer size in Live's Preferences > Audio
+tightens it (at some CPU cost). Recording the pattern into a clip (planned for v0.2.0) gives
+perfectly timed notes.
+
 **I changed something and nothing happened.**
 Most edits wait: **Apply** lights up orange and the pattern view dims. Click **Apply**, or
 turn on **Auto** so edits apply straight away.

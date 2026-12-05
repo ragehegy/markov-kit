@@ -1,0 +1,39 @@
+{
+  "version": "0.1.2-dev",
+  "config": "D",
+  "date": "2026-12-06",
+  "tempo": 120,
+  "bars": 4,
+  "toleranceMs": {
+    "startMs": 50,
+    "durationMs": 30
+  },
+  "scenarios": [
+    {
+      "name": "factory",
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 0.8,
+        "max": 2.4
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 2.1,
+        "max": 21.3
+      },
+      "problems": []
+    }
+  ],
+  "live": "11.0.12",
+  "note": "Device built from main after the same-drum note fix (still labelled v0.1.1); Live 11.0.12, macOS 26 on Apple silicon (Rosetta)."
+}

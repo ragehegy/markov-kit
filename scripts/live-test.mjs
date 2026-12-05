@@ -2,7 +2,8 @@
 //   npm run test:live -- install                 copy the harness to Live's User Library
 //   npm run test:live -- ping                    is the harness running in Live?
 //   npm run test:live -- run [--scenario all|factory|rolls] [--bars 2] [--tempo 120]
-//                           [--config D] [--save]
+//                           [--start-ms 50] [--duration-ms 30] [--config D] [--save]
+// Two lead-in bars are recorded and ignored (warm-up; hits from before the recording).
 // "run" asks the harness to record the device's output and compares it with the notes the
 // engine (device/src/markov.js) predicts. --save writes compat/results/<version>/<config>.json.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,12 +11,19 @@ import net from 'node:net';
 import { homedir, platform } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compareNotes, expectedNotes, SCENARIOS } from './live-test-lib.mjs';
+import { compareNotes, dropLeadIn, expectedNotes, SCENARIOS, toleranceAt } from './live-test-lib.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HARNESS_SRC = join(ROOT, 'tests', 'live-harness', 'MarkovKitHarness');
 const PORT = 9898;
 const REPLY_TIMEOUT_MS = 120000;
+const BAR_BEATS = 4; // the harness records in 4/4
+// Bars recorded first and ignored: the device and Live settle after loading. Late outliers
+// of about one audio buffer are normal for Max for Live MIDI, so the start tolerance is
+// 50 ms (still under half a 1/16 step at 120 BPM: a note on the wrong step always fails)
+// and every run reports average and worst timing, warning above WARN_MS.
+const LEAD_IN_BARS = 2;
+const WARN_MS = 25;
 
 function userLibrary() {
   // Live's default User Library: ~/Music/Ableton on macOS, ~/Documents/Ableton on Windows.
@@ -69,15 +77,18 @@ async function run(args) {
   const tempo = Number(option(args, 'tempo', '120'));
   const config = option(args, 'config', 'local');
   const which = option(args, 'scenario', 'all');
+  const tolMs = { startMs: Number(option(args, 'start-ms', '50')), durationMs: Number(option(args, 'duration-ms', '30')) };
+  const tolerance = toleranceAt(tempo, tolMs);
+  const beatMs = 60000 / tempo;
   const names = which === 'all' ? Object.keys(SCENARIOS) : [which];
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-  const report = { version, config, date: new Date().toISOString().slice(0, 10), tempo, bars, scenarios: [] };
+  const report = { version, config, date: new Date().toLocaleDateString('sv'), tempo, bars, toleranceMs: tolMs, scenarios: [] };
   let failed = false;
   for (const name of names) {
     const scenario = SCENARIOS[name];
     if (!scenario) throw new Error(`unknown scenario ${name}`);
     process.stdout.write(`${name}: recording ${bars} bars at ${tempo} BPM in Live... `);
-    const answer = await request({ cmd: 'golden', params: scenario.live, bars, tempo });
+    const answer = await request({ cmd: 'golden', params: scenario.live, bars: bars + LEAD_IN_BARS, tempo });
     if (!answer.ok) {
       console.info(`ERROR\n  ${answer.error}`);
       report.scenarios.push({ name, ok: false, error: answer.error });
@@ -85,10 +96,15 @@ async function run(args) {
       continue;
     }
     report.live = answer.live;
-    const result = compareNotes(expectedNotes(scenario, tempo), answer.notes);
-    console.info(result.ok ? `pass (${answer.notes.length} notes, ${result.cycles} bars${result.offsetSteps ? `, offset ${result.offsetSteps} steps` : ''})` : 'FAIL');
+    const notes = dropLeadIn(answer.notes, LEAD_IN_BARS * BAR_BEATS, tolerance.early);
+    const result = compareNotes(expectedNotes(scenario, tempo), notes, tolerance);
+    const maxMs = Math.round(result.maxStartDeviation * beatMs * 10) / 10;
+    const meanMs = Math.round(result.meanStartDeviation * beatMs * 10) / 10;
+    const offset = result.offsetSteps ? `, offset ${result.offsetSteps} steps` : '';
+    console.info(result.ok ? `pass (${notes.length} notes, ${result.cycles} bars${offset}; timing off by ${meanMs} ms on average, ${maxMs} ms at most)` : 'FAIL');
+    if (result.ok && maxMs > WARN_MS) console.info(`  note: one or more notes were up to ${maxMs} ms late (audio buffer jitter; a smaller buffer reduces it)`);
     for (const p of result.problems.slice(0, 20)) console.info(`  ${p}`);
-    report.scenarios.push({ name, ok: result.ok, notes: answer.notes.length, cycles: result.cycles, offsetSteps: result.offsetSteps, problems: result.problems });
+    report.scenarios.push({ name, ok: result.ok, notes: notes.length, cycles: result.cycles, offsetSteps: result.offsetSteps, timingMs: { mean: meanMs, max: maxMs }, problems: result.problems });
     failed = failed || !result.ok;
   }
   if (args.includes('--save')) {
