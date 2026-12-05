@@ -6,12 +6,16 @@ notes; you don't help.
 
 ## Before they arrive (you)
 
-1. Open Live 11 with a **new, empty Set**. Close every other Set.
-2. Have the browser open, but don't install Markov Kit: they do that.
-3. Open these two pages in a web browser for them:
+1. Check their Live can run the device: **Live Suite**, or **Live Standard with the Max for Live
+   add-on** (Live's About box shows the edition). Intro, Lite or plain Standard can't load it.
+   Note the Live version and OS; Live 12 and Windows aren't tested yet, so any odd-looking text
+   or layout is worth a screenshot.
+2. Open Live with a **new, empty Set**. Close every other Set.
+3. Have the browser open, but don't install Markov Kit: they do that.
+4. Open these two pages in a web browser for them:
    - the Release: https://github.com/ragehegy/markov-kit/releases/tag/v0.1.0
    - the Quick start: https://github.com/ragehegy/markov-kit/blob/main/docs/user/QUICK_START.md
-4. Have a timer and the notes table below ready (paper is fine).
+5. Have a timer and the notes table below ready (paper is fine).
 
 ## What you tell them (read it out, nothing more)
 
