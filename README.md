@@ -3,6 +3,10 @@
 [![CI](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml)
 
 **A free Max for Live device that writes drum patterns with a Markov chain.**
+
+> **Needs Live Suite, or Live Standard with the Max for Live add-on.** It doesn't run in Live
+> Standard, Intro or Lite on their own: those can't load Max for Live devices from outside Ableton.
+
 Put it in front of a Drum Rack, press play, and it plays a groove that follows your
 rules: which drum tends to follow which, how busy it is, where the accents land. Same seed,
 same groove, every time.
@@ -22,7 +26,7 @@ same groove, every time.
 - **Plays with Live:** follows tempo and song position, every control can be automated or
   mapped to Push.
 
-**Status:** v0.1.0, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**.
+**Status:** v0.1.1, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**.
 Live 12 and Windows aren't tested yet.
 
 ## Get it

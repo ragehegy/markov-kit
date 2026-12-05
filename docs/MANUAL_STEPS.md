@@ -40,6 +40,14 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## v0.1.1 (2026-12-06)
+
+- [ ] maxforlive.com: upload the v0.1.1 `device/Markov Kit.amxd`, set the version to 0.1.1, and
+      add the new first line of the description ("NEEDS LIVE SUITE, or Live Standard with the
+      Max for Live add-on...") from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
+- [ ] In your own Sets, re-add Markov Kit from the browser to get v0.1.1 (Edit > Drums shows
+      the version).
+
 ## UI v2, milestone 7 (docs)
 
 - [x] Skim [Quick start](user/QUICK_START.md), [Controls](user/CONTROLS.md) and

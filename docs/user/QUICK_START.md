@@ -2,11 +2,16 @@
 
 Get a groove out of Markov Kit in about two minutes.
 
+> **Needs Live Suite, or Live Standard with the Max for Live add-on.** It doesn't run in Live
+> Standard, Intro or Lite on their own: those can't load Max for Live devices from outside Ableton.
+> Not sure which edition you have? **About Live** shows it (in the Live menu on macOS, the Help menu on Windows). No Suite? Ableton's
+> free 30-day trial of Live Suite runs Markov Kit.
+
 ## What you need
 
 - **Ableton Live 11 Suite**, or **Live 11 Standard with the Max for Live add-on**.
   Live Intro and Lite can't run Max for Live devices.
-- **macOS.** That's what v0.1.0 is tested on. Live 12 and Windows aren't tested yet.
+- **macOS.** That's what v0.1.x is tested on. Live 12 and Windows aren't tested yet.
 - Any drum instrument. A **Drum Rack** works out of the box.
 
 ## 1. Install

@@ -65,6 +65,8 @@ Fields as the site asks for them; paste and adjust.
 - **Description:**
 
   ```text
+  NEEDS LIVE SUITE, or Live Standard with the Max for Live add-on. It doesn't run in Live Standard, Intro or Lite on their own.
+
   Markov Kit writes drum patterns for any Drum Rack. Each step depends on the one before, following chances you drag into shape: after a kick, how likely is a snare? Turn Busy for more or less silence, Repeats for runs of hats or kicks, add rolls to any drum, and click rules onto the pattern to put a kick on every beat or keep the snare off the downbeats.
 
   Every pattern comes from a seed: the same seed and settings always play the same groove, so you can explore freely and come back to the one you liked. Unlock it for a new groove every bar.
@@ -83,7 +85,7 @@ Fields as the site asks for them; paste and adjust.
      Drums - names, MIDI notes, rest and start drum
   6. Most edits wait for Apply (it lights up), or turn on Auto.
 
-  Requirements: Live 11 Suite, or Live 11 Standard with Max for Live, on macOS. Live 12 and Windows aren't tested yet.
+  Requirements: Live 11 Suite, or Live 11 Standard with the Max for Live add-on, on macOS. Live Standard, Intro and Lite without Max for Live can't load it. Live 12 and Windows aren't tested yet. Want to try it without Suite? Ableton's free 30-day Live Suite trial works.
 
   Quick start, full docs and issues: https://github.com/ragehegy/markov-kit
   ```

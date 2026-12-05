@@ -16,7 +16,7 @@ Status: agreed with the owner (2026-12-02). Order: **v0.1.1** (fresh-eyes fixes)
 | Live 12 / 13 | **No upgrade.** They stay "not tested yet" (community reports welcome). Tier 1 is Live 11 on macOS and Windows. |
 | Testing setup | Built **after v0.1.1, on a stable 0.1.x, before v0.2.0 work starts.** |
 
-## Stage 1: v0.1.1 (fresh-eyes fixes)
+## Stage 1: v0.1.1 (fresh-eyes fixes) — released 2026-12-06 with finding 1; tester 2's findings go into a later 0.1.x
 
 - Waits for the fresh-eyes results ([release/FRESH_EYES_TEST.md](../release/FRESH_EYES_TEST.md)).
 - Docs and small device fixes only; no new features.

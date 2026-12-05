@@ -5,8 +5,19 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Planned: v0.1.1 (fixes from the first user test), a 0.1.x tested on macOS and Windows, then
+Planned: a 0.1.x tested on macOS and Windows, then
 v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+
+## [0.1.1] - 2026-12-06
+
+### Changed
+
+- Clearer requirements: the README, Quick start and maxforlive.com text now say up front that
+  Markov Kit needs Live Suite, or Live Standard with the Max for Live add-on, and doesn't run
+  in Standard, Intro or Lite on their own. New FAQ entry "Markov Kit won't load in Live
+  Standard", pointing to Ableton's article and the free Live Suite trial. (Found in the first
+  user test.)
+- Version label: v0.1.1. The device itself is otherwise unchanged.
 
 ## [0.1.0] - 2026-12-01
 

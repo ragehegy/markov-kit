@@ -6,8 +6,16 @@
 Live 11 Suite, or Live 11 Standard with the Max for Live add-on, on macOS. Max comes
 with Live; you don't install it separately.
 
+**Markov Kit won't load in Live Standard (or Intro, or Lite).**
+That's how Live works: without Max for Live, Standard and Intro only run Ableton's own built-in
+Max for Live devices, and can't load any other `.amxd` file
+([Ableton's article](https://help.ableton.com/hc/en-us/articles/360019145319-Max-for-Live-Devices-in-Live-11-Intro-and-Standard)).
+Installing Max on its own doesn't change that. You need **Live Suite**, or the **Max for Live
+add-on** for Standard (sold by Ableton). To try Markov Kit first, use Ableton's free 30-day
+trial of Live Suite. **About Live** shows which edition you have (Live menu on macOS, Help menu on Windows).
+
 **Live 12? Windows?**
-Not tested yet for v0.1.0. It may work, but if it doesn't, please open an issue on GitHub.
+Not tested yet for v0.1.x. It may work, but if it doesn't, please open an issue on GitHub.
 
 **Live Intro or Lite?**
 No. They can't run Max for Live devices.
