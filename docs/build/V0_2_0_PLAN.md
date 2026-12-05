@@ -114,16 +114,11 @@ retouched default layout. How each part maps onto Live 11.0 / Max 8.1:
 | Info View texts for Clip, Write, Pattern, Edit, rolls | `ui-text.mjs`. | Low |
 | Version label v0.2.0 | `VERSION` in `markov.js`. | None |
 
-**Decision for the owner: roll range 0–1 → 0–100.** Live saves each parameter's value with the
-Set. Opening a v0.1 Set with v0.2.0 would read a saved 0.6 as 0.6 % instead of 60 %.
-Proposal: on load, `markov.js` detects a Set saved by 0.1.x and multiplies saved roll values by
-100 once. Roll automation drawn in 0.1.x can't be converted, so the CHANGELOG says to redraw it.
-The alternative, keeping 0–1 and only showing percent, would need a check that Live can display
-a 0–1 parameter as 0–100 (to try in the spike).
+**Roll range 0–1 → 0–100 (decided 2026-12-06):** switch straight to 0–100, with no conversion
+of old Sets. Nobody uses v0.1 Sets yet; the owner re-adds the device in their own Sets.
 
 Spike list, updated: create, read and replace clip notes; lengthen a clip; one Write = one undo
-step; see the selected slot; read theme colours with `live.colors` and react to a theme change;
-the roll-range migration.
+step; see the selected slot; read theme colours with `live.colors` and react to a theme change.
 
 ## Not planned yet
 
