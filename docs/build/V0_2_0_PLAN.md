@@ -37,8 +37,8 @@ Steps from [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md), applied to the 0.1 de
 
 | Step | Content |
 |---|---|
-| 1 | Static checks: ES5-only syntax, Max object allowlist with minimum versions, device metadata (the build declares Live 11.0 / Max 8.1.11 as the minimum), CI on macOS, Windows and Linux. |
-| 2 | `compat/matrix.json`, the generated user-facing compatibility table, the compatibility-report issue template. |
+| 1 ✅ 2026-12-06 | Static checks: ES5-only syntax (`compat-es5.test.ts`), Max object allowlist (`compat/max-objects.json`), the device saved by Max 8.1.11, no machine paths (`compat.test.ts`); CI on Ubuntu, macOS and Windows; LF line endings (`.gitattributes`). The device's own "minimum version" fields stay empty: Max 8.1.11 doesn't know them (they arrived later), so the minimum is declared in the docs and the compatibility table instead. |
+| 2 ✅ 2026-12-06 | `compat/matrix.json` → `docs/user/COMPATIBILITY.md` (`npm run compat:docs`, checked in CI), the "Compatibility report" issue form. |
 | 3 | The in-Live test harness with the golden-pattern test. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
 | 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. |
 

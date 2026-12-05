@@ -10,7 +10,7 @@
 //        npm run build:device -- --install also copy it to your Live User Library
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { parseAmxd, readPatcher, serializeAmxd, withFile, withPatcher, withTextFile } from './amxd.mjs';
@@ -141,4 +141,6 @@ function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+// Run directly (not imported)? Compared case-insensitively: Windows may change the drive letter's case.
+const ranDirectly = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (ranDirectly) main();

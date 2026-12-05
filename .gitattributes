@@ -1,0 +1,7 @@
+# Keep LF everywhere, also on Windows checkouts: the device embeds markov.js and the jsui
+# scripts byte for byte, so CRLF would make CI's "device matches its source" check fail.
+* text=auto eol=lf
+*.amxd binary
+*.png binary
+*.gif binary
+*.jpg binary

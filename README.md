@@ -42,7 +42,7 @@ Then read the **[Quick start](docs/user/QUICK_START.md)** (two minutes).
 
 | You are... | Start here |
 |---|---|
-| A musician or producer | [Quick start](docs/user/QUICK_START.md), [Recipes](docs/user/RECIPES.md), [FAQ](docs/user/FAQ.md) |
+| A musician or producer | [Quick start](docs/user/QUICK_START.md), [Recipes](docs/user/RECIPES.md), [FAQ](docs/user/FAQ.md), [Compatibility](docs/user/COMPATIBILITY.md) |
 | A Live power user | [Live workflows](docs/user/LIVE_WORKFLOWS.md), [Rules](docs/user/RULES.md) |
 | Curious how it works | [Markov basics](docs/concepts/MARKOV_BASICS.md) |
 | Building Max for Live devices | [Patch guide](docs/build/PATCH_GUIDE.md), [Architecture](docs/build/ARCHITECTURE.md) |

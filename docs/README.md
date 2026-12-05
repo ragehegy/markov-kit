@@ -13,6 +13,7 @@ Start with the [Quick start](user/QUICK_START.md): install, first groove, in two
 | [Recipes](user/RECIPES.md) | start from a four-on-the-floor, backbeat, sparse or busy groove |
 | [Rules](user/RULES.md) | put a drum on (or keep it off) chosen steps |
 | [FAQ](user/FAQ.md) | fix "no sound", "nothing changes" and similar |
+| [Compatibility](user/COMPATIBILITY.md) | which Live versions, editions and operating systems it runs on |
 
 ## I use Live deeply
 

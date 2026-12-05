@@ -3,8 +3,9 @@
 How Markov Kit gets tested across operating systems, Live versions and Max versions before each
 release, and how it keeps up when Ableton or Cycling '74 ship something new.
 
-Status: proposal (2026-12-01), under discussion. Owner's decisions so far are in section 9.
-Nothing here is built yet.
+Status: agreed; owner's decisions in section 9. Built so far (2026-12-06): roll-out steps 1
+and 2 (static checks, CI on three OSes, `compat/matrix.json`, the generated
+[compatibility table](../user/COMPATIBILITY.md), the compatibility-report form).
 
 ## 1. The landscape
 
@@ -43,7 +44,7 @@ on Max 8.1 through Max 9.
 | Feature | Why it matters | Risk |
 |---|---|---|
 | Saved by Max 8.1.11, x64 | Max 8.1+ opens it; Max 7 (Live 9) is unlikely to. | Low for Live 10.1+ |
-| `minimum_live_version`, `minimum_max_version` are empty | Ableton asks authors to set them; Live then warns users on older versions. | Fix in the build |
+| `minimum_live_version`, `minimum_max_version` are empty | Ableton asks authors to set them, but Max 8.1.11 (our minimum) doesn't know these fields, so setting them does nothing there. The minimum is stated in the docs and the compatibility table instead. | Documented |
 | `jsui` + `mgraphics` drawing (4 views), `js` engine (ES5, `JSON`) | Same engine in Max 8 and 9. | Low |
 | `live.thisdevice` + `setwidth` (fold-out panels) | Device width changing on the fly; checked on Max 8.1.11 only. | **Test on Live 10.1 / Max 8.1.0** |
 | Colour messages (`textcolor`, `bordercolor`, `slidercolor`) | Present in Max 8.1; Live 11.1+ adds theme colours we don't use. | Low |

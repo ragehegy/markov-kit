@@ -1,0 +1,68 @@
+{
+  "about": "Where Markov Kit is tested and how it went. Source of docs/user/COMPATIBILITY.md (npm run compat:docs). Policy: docs/build/COMPATIBILITY_PLAN.md.",
+  "minimum": {
+    "live": "11.0",
+    "max": "8.1.11"
+  },
+  "editions": {
+    "supported": [
+      "Live Suite",
+      "Live Standard with the Max for Live add-on"
+    ],
+    "unsupported": [
+      "Live Standard without Max for Live",
+      "Live Intro",
+      "Live Lite"
+    ]
+  },
+  "unsupported": [
+    "Live 10 and older"
+  ],
+  "configs": [
+    {
+      "id": "D",
+      "tier": 1,
+      "os": "macOS (Apple silicon, Live under Rosetta)",
+      "live": "11.0.x",
+      "max": "8.1.11 (bundled)",
+      "results": [
+        { "version": "0.1.0", "date": "2026-12-01", "status": "pass", "by": "owner + Claude", "note": "Full pass: install, playback, tempo changes, two instances, every parameter range, stuck notes, CPU." },
+        { "version": "0.1.1", "date": "2026-12-06", "status": "pass", "by": "Claude (AbletonMCP)", "note": "Load check on a new track." }
+      ]
+    },
+    {
+      "id": "C",
+      "tier": 1,
+      "os": "Windows 11 x64",
+      "live": "11.x",
+      "max": "(bundled)",
+      "results": []
+    },
+    {
+      "id": "E",
+      "tier": 2,
+      "os": "macOS or Windows 10",
+      "live": "11.3.x",
+      "max": "8.5.x (bundled)",
+      "results": []
+    },
+    {
+      "id": "B",
+      "tier": 3,
+      "os": "any",
+      "live": "12.x",
+      "max": "9.x (bundled)",
+      "results": [
+        { "version": "0.1.0", "date": "2026-12-05", "status": "blocked", "by": "user test", "os": "Windows 11", "note": "Live 12 Standard without Max for Live: can't load any outside Max for Live device (expected). Not a Markov Kit bug." }
+      ]
+    },
+    {
+      "id": "A",
+      "tier": 3,
+      "os": "any",
+      "live": "13.x",
+      "max": "(bundled)",
+      "results": []
+    }
+  ]
+}

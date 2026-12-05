@@ -1,0 +1,56 @@
+name: Compatibility report
+description: Tell us how Markov Kit runs on your setup (works or not)
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Reports like this fill in the [compatibility table](https://github.com/ragehegy/markov-kit/blob/main/docs/user/COMPATIBILITY.md). Both "it works" and "it doesn't" help.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - Works, with problems (describe below)
+        - Doesn't load or doesn't play
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and computer
+      placeholder: macOS 15.2 on Apple silicon / Windows 11 on an Intel PC
+    validations:
+      required: true
+  - type: input
+    id: live
+    attributes:
+      label: Live version and edition
+      description: About Live shows both (Live menu on macOS, Help menu on Windows).
+      placeholder: Live 12.3.5 Suite
+    validations:
+      required: true
+  - type: input
+    id: max
+    attributes:
+      label: Max version (if you know it)
+      description: Leave empty if you use the Max that comes with Live.
+      placeholder: bundled / Max 9.0.10
+    validations:
+      required: false
+  - type: input
+    id: device
+    attributes:
+      label: Markov Kit version
+      description: Shown in the bottom-right corner of the Drums tab (Edit > Drums).
+      placeholder: v0.1.1
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What you tried and what you saw (optional)
+      description: Anything odd? Text cut off, wrong colours, a control that doesn't respond. A screenshot helps.
+    validations:
+      required: false

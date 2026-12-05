@@ -15,10 +15,12 @@
     "check:links": "node scripts/check-links.mjs",
     "build:device": "node scripts/build-device.mjs",
     "coverage": "vitest run --coverage",
-    "preview:views": "node scripts/preview-views.mjs"
+    "preview:views": "node scripts/preview-views.mjs",
+    "compat:docs": "node scripts/compat-docs.mjs"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
+    "acorn": "^8.19.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"

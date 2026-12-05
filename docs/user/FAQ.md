@@ -15,7 +15,9 @@ add-on** for Standard (sold by Ableton). To try Markov Kit first, use Ableton's 
 trial of Live Suite. **About Live** shows which edition you have (Live menu on macOS, Help menu on Windows).
 
 **Live 12? Windows?**
-Not tested yet for v0.1.x. It may work, but if it doesn't, please open an issue on GitHub.
+Not tested yet for v0.1.x. It should work (same device file), but nobody has checked yet. The
+[compatibility table](COMPATIBILITY.md) shows what's been tested; if you try it, please send a
+[compatibility report](https://github.com/ragehegy/markov-kit/issues/new?template=compatibility_report.yml).
 
 **Live Intro or Lite?**
 No. They can't run Max for Live devices.

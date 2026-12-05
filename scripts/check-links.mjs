@@ -1,7 +1,7 @@
 // Checks that every relative link in the repo's Markdown files points to a file
 // or folder that exists. Exits 1 and lists the broken links if any are found.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.claude', 'coverage']);
@@ -48,4 +48,6 @@ function main() {
   console.info('All relative links resolve.');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+// Run directly (not imported)? Compared case-insensitively: Windows may change the drive letter's case.
+const ranDirectly = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (ranDirectly) main();
