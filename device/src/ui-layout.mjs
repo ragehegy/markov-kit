@@ -39,7 +39,7 @@ const DR_START_X = X0 + 170;
 export const CONTROLS = {
   // Generate column (0-84)
   'New Seed': [8, 6, 68, 30],
-  Seed: [32, 41, 44, 16],
+  Seed: [24, 41, 52, 16], // fits 8 digits (largest seed 16777215)
   Seeded: [8, 62, 68, 16],
   Regenerate: [8, 83, 40, 16],
   'Auto Regen': [52, 83, 24, 16],
@@ -157,7 +157,7 @@ export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [4, 42, 28, 14] },
+  { id: 'seed', page: null, text: 'Seed', rect: [2, 42, 22, 14] },
   { id: 'steps', page: null, text: 'Steps', rect: [6, 99, 32, 14] },
   { id: 'rate', page: null, text: 'Rate', rect: [38, 99, 38, 14] },
   // Chance page

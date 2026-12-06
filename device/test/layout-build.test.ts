@@ -154,6 +154,13 @@ describe('device layout', () => {
     expect(byLong('Reset')!.maxclass).toBe('live.text');
   });
 
+  it('the Seed box is wide enough for the largest seed (8 digits) and stays in the Generate column', () => {
+    const [x, , w] = byLong('Seed')!.presentation_rect as number[];
+    // 8 digits at Live's small font are about 44 px, plus about 4 px padding each side.
+    expect(w).toBeGreaterThanOrEqual(52);
+    expect(x + w).toBeLessThanOrEqual(76);
+  });
+
   it('labels never overlap their controls; drum rows end above the footer', () => {
     const r = (b: any) => b.presentation_rect as number[];
     const seedLabel = r(byVar('ui_lbl_seed')!);

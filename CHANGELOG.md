@@ -21,6 +21,8 @@ Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_
 - Loading a Set or preset no longer drops a drum when the saved **Drums** value is out of
   step with the saved drum list (seen in a "DnB groove" preset: Drums 4, five drums including
   Rest). The drum list now always wins, and the Drums box shows its length.
+- The Seed box showed only the first 6 digits of a longer seed (14353740 read as 143537), so a
+  seed copied from it gave a different pattern. It's now wide enough for any seed.
 
 ### Changed
 
