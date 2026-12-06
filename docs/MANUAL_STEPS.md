@@ -42,15 +42,16 @@ After Claude builds it:
 
 ## v0.1.2 (2026-12-06)
 
-- [ ] maxforlive.com: upload the v0.1.2 `device/Markov Kit.amxd` and set the version to 0.1.2
-      (the description from v0.1.1 stays).
+- [x] maxforlive.com: upload the v0.1.2 `device/Markov Kit.amxd` and set the version to 0.1.2
+      (the description from v0.1.1 stays). Checked 2026-12-06: the listing shows 0.1.2.
 - [ ] When your Windows PC has Live 11 Suite: tell Claude, for the Windows pass (v0.1.3).
-- [ ] GitHub ruleset for `main`: replace the old required check with the three new ones
+- [x] GitHub ruleset for `main`: replace the old required check with the three new ones
       ("Tests, build, docs, device (ubuntu-latest)", "(macos-latest)", "(windows-latest)").
+      Checked 2026-12-06.
 
 ## v0.1.1 (2026-12-06)
 
-- [ ] maxforlive.com: upload the v0.1.1 `device/Markov Kit.amxd`, set the version to 0.1.1, and
+- [x] maxforlive.com: upload the v0.1.1 `device/Markov Kit.amxd`, set the version to 0.1.1, and
       add the new first line of the description ("NEEDS LIVE SUITE, or Live Standard with the
       Max for Live add-on...") from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [ ] In your own Sets, re-add Markov Kit from the browser to get v0.1.1 (Edit > Drums shows
