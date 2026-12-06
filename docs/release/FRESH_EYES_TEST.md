@@ -8,8 +8,8 @@ notes; you don't help.
 
 1. Check their Live can run the device: **Live Suite**, or **Live Standard with the Max for Live
    add-on** (Live's About box shows the edition). Intro, Lite or plain Standard can't load it.
-   Note the Live version and OS; Live 12 and Windows aren't tested yet, so any odd-looking text
-   or layout is worth a screenshot.
+   Note the Live version and OS. Live 12 Suite on Windows 11 passed this test with v0.1.2;
+   other setups aren't covered yet, so any odd-looking text or layout is worth a screenshot.
 2. Open Live with a **new, empty Set**. Close every other Set.
 3. Have the browser open, but don't install Markov Kit: they do that.
 4. Open these two pages in a web browser for them:
