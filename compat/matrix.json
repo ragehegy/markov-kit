@@ -55,7 +55,7 @@
       "max": "9.x (bundled)",
       "results": [
         { "version": "0.1.0", "date": "2026-12-05", "status": "blocked", "by": "user test", "os": "Windows 11", "note": "Live 12 Standard without Max for Live: can't load any outside Max for Live device (expected). Not a Markov Kit bug." },
-        { "version": "0.1.2", "date": "2026-12-06", "status": "pass", "by": "owner (fresh-eyes test)", "os": "Windows 11 on ARM in Parallels, Live 12 Suite", "note": "Fresh-eyes test passed: install, playback, presets. Live runs under Windows on ARM emulation (Prism). A preset (.adv) saved on another computer only loads once Markov Kit.amxd is in the same User Library folder there (see the FAQ)." }
+        { "version": "0.1.2", "date": "2026-12-06", "status": "pass", "by": "owner (fresh-eyes test)", "os": "Windows 11 on ARM in Parallels, Live 12.4.16 Suite", "note": "Fresh-eyes test passed: install, playback, presets. Live runs under Windows on ARM emulation (Prism). A preset (.adv) saved on another computer only loads once Markov Kit.amxd is in the same User Library folder there (see the FAQ)." }
       ]
     },
     {
