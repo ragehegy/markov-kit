@@ -205,3 +205,13 @@ export const WIDTH_ROUTE = { selectors: ['step', 'refresh', 'seedui', 'width'] }
 /** Accent used for the New button's fill (Live's default orange). */
 export const ACCENT = [1, 0.612, 0.227, 1];
 export const ACCENT_TEXT = [0.1, 0.1, 0.1, 1];
+
+/**
+ * Number boxes drawn like Live's own value fields (the tempo box in Live's default theme):
+ * a dark fill and no black border. Fixed colours for now; v0.2.0 follows Live's theme.
+ */
+export const FIELD_STYLED = ['Seed', 'Steps', 'States'];
+export const FIELD_STYLE = {
+  activebgcolor: [0.18, 0.18, 0.18, 1],
+  bordercolor: [0.18, 0.18, 0.18, 1],
+};

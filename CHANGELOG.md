@@ -21,6 +21,11 @@ Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
   step with the saved drum list (seen in a "DnB groove" preset: Drums 4, five drums including
   Rest). The drum list now always wins, and the Drums box shows its length.
 
+### Changed
+
+- The Seed, Steps and Drums boxes look like Live's own value fields (dark fill, no black
+  border) in Live's default theme. Following other themes comes with v0.2.0.
+
 ## [0.1.2] - 2026-12-06
 
 ### Fixed
