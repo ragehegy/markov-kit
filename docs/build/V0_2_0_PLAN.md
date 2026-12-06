@@ -125,6 +125,8 @@ step; see the selected slot; read theme colours with `live.colors` and react to 
 
 ## Not planned yet
 
+- States that drive parameters (map a state to any Live parameter): parked until v0.2.0 is
+  stable, see [IDEA_STATE_MAPPING.md](IDEA_STATE_MAPPING.md).
 - Presets (later, when you say).
 - Live 12 / 13 as tested versions (no upgrade); Live 10 and older (unsupported).
 - Roadmap "Later" ideas: simulator import/export, accent curves, humanize, 2nd-order chains,

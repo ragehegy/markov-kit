@@ -237,6 +237,10 @@ Where each doc lives: see **Repository structure** below.
   and [build/COMPATIBILITY_PLAN.md](build/COMPATIBILITY_PLAN.md).
 - Live 12 / 13: not tested (no upgrade licence); community reports welcome. Live 10: unsupported.
 
+- **States that drive parameters** (owner's idea, parked until v0.2.0 is stable): a state
+  can map to any Live parameter, like the LFO's Map, switching it on/off with a hold time.
+  Stays a MIDI effect unless research says otherwise. See
+  [build/IDEA_STATE_MAPPING.md](build/IDEA_STATE_MAPPING.md).
 - Import and export patterns between the web simulator and the device (same seed, same groove).
 - Accent curve as a new rule type.
 - Per-hit velocity and humanize.
