@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { CONTROLS, CONVERT, DEVICE_WIDTH, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
+import { CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
 const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Markov Kit.amxd', import.meta.url))));
@@ -80,6 +80,15 @@ describe('device layout', () => {
       }
     }
     expect(byLong('Velocity')!.saved_attribute_attributes.valueof.parameter_mmax).toBe(127);
+  });
+
+  it("draws Seed, Steps and Drums like Live's own fields: dark fill, no black border", () => {
+    expect(FIELD_STYLED).toEqual(['Seed', 'Steps', 'States']);
+    for (const name of FIELD_STYLED) {
+      const box = byLong(name)!;
+      expect(box.maxclass, name).toBe('live.numbox');
+      for (const [attr, rgba] of Object.entries(FIELD_STYLE)) expect(box[attr], `${name} ${attr}`).toEqual(rgba);
+    }
   });
 
   it('adds the Pattern and Edit toggles, stored but not automatable, wired into markov.js', () => {
