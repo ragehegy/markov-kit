@@ -50,15 +50,17 @@ base v0.2.0 builds on.
 
 ## Owner's device fixes (2026-12-06): proposed releases
 
-Raised by the owner after the Windows / Live 12 test. Releases are proposals until the owner
-agrees; no device code changes before that.
+Raised by the owner after the Windows / Live 12 test. Releases agreed with the owner
+(2026-12-06): the v0.1.3 fixes ship **before** v0.2.0 work starts, so v0.2.0 builds on a base
+where same settings always give the same pattern; the v0.2.0 items join the v0.2.0 design
+brief and are built with the rest of v0.2.0.
 
 | Fix | What's wrong now | Proposed fix | Release | Size / risk |
 |---|---|---|---|---|
 | **Drums count vs drum list** | A preset or Set can save **Drums** (Long Name `States`) one lower than the drums in its saved list (seen: "DnB groove", Drums 4, five drums incl. Rest). On load, `numstates()` and the `pattr` restore run in whichever order Max restores them; if Drums comes last, the last drum (here Rest) is dropped and the pattern changes. | The saved drum list wins: after a `pattr` restore, set the Drums control to the list's length without output (`set`), and ignore a `numstates` value that only echoes the restore. Find out how the two got out of step (likely the Drums control saved before a drum was added by the list). Test: restore in both orders gives the same drums. Re-save the DnB groove preset. | **v0.1.3** (bug: same settings can give a different pattern) | S to M; the root cause needs a look in Live |
 | **Seed box colour** | The Seed number box's background doesn't match Live's own text/number fields. | Use the colours Live uses for its fields (stock `live.numbox` look, or the theme's field colour) instead of the current one; check light and dark themes. | **v0.1.3** if it's a fixed colour swap; the theme-following part goes with **Theme colours** in v0.2.0 | S |
 | **Rules: Every / from as typed numbers** | On the Rules tab, Every and from are drawn numbers you can only drag; you can't click and type a value. | Overlay two `live.numbox` (or `textedit`) objects on the drawn view, shown only in Every mode, wired to the same `every`/`from` messages as the drag; keep the drag. | **v0.2.0** (part of the design handoff, needs layout work) | M |
-| **Remove any drum, not just the last** | The Drums box only adds or removes at the end of the list; there's no way to remove a drum from the middle. | A remove (×) button per drum row on the Drums tab. The engine already removes any row and column (`removeStateFromMatrix(m, k)`); also shift the roll chances and the Start drum, drop or keep rules that name the drum (to decide), keep exactly one Rest, then set the Drums box with `set`. Undo isn't free in Max, so ask or make it easy to re-add. | **v0.2.0** (new control, needs design) | S to M |
+| **Remove any drum, not just the last** | The Drums box only adds or removes at the end of the list; there's no way to remove a drum from the middle. | A remove (×) button per drum row on the Drums tab. The engine already removes any row and column (`removeStateFromMatrix(m, k)`); also shift the roll chances and the Start drum, delete everything tied to that drum (owner, 2026-12-06): its rules, its roll chance, and anything else that names it; keep exactly one Rest, then set the Drums box with `set`. Undo isn't free in Max, so ask or make it easy to re-add. | **v0.2.0** (new control, needs design) | S to M |
 | **Copy / paste for the Chance table** | No way to copy chances between rows, drums or devices. | Copy and Paste buttons on the Chance tab that copy the **whole table** (owner, 2026-12-06), between Markov Kit devices in the same Live (shared through a Max global, not the system clipboard). If the two devices have a different number of drums, Paste is refused with a short message (owner agreed, 2026-12-06). | **v0.2.0** (new feature, needs design) | M |
 
 ## Stage 3: v0.2.0
