@@ -40,6 +40,14 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## v0.1.3 (2026-12-06)
+
+- [ ] maxforlive.com: upload the v0.1.3 `device/Markov Kit.amxd` and set the version to 0.1.3
+      (the description stays).
+- [ ] Your DnB groove preset points at the old device in `Imported`: copy the new
+      `Markov Kit.amxd` over it (macOS and Windows), or re-save the preset from the new device.
+- [ ] Still open: the Windows pass on Live 11 (config C) with the Live test.
+
 ## v0.1.2 (2026-12-06)
 
 - [x] maxforlive.com: upload the v0.1.2 `device/Markov Kit.amxd` and set the version to 0.1.2

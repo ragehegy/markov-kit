@@ -28,7 +28,8 @@
       "results": [
         { "version": "0.1.0", "date": "2026-12-01", "status": "pass", "by": "owner + Claude", "note": "Full pass: install, playback, tempo changes, two instances, every parameter range, stuck notes, CPU." },
         { "version": "0.1.1", "date": "2026-12-06", "status": "pass", "by": "Claude (AbletonMCP)", "note": "Load check on a new track." },
-        { "version": "0.1.2", "date": "2026-12-06", "status": "pass", "by": "golden-pattern test", "note": "Factory and rolls scenarios, 5 runs each over 4 bars: every note matches the engine; timing 1 to 2 ms late on average, under 25 ms at worst. In earlier runs of the same build, 1 of about 18 rolls runs missed one roll hit (being investigated)." }
+        { "version": "0.1.2", "date": "2026-12-06", "status": "pass", "by": "golden-pattern test", "note": "Factory and rolls scenarios, 5 runs each over 4 bars: every note matches the engine; timing 1 to 2 ms late on average, under 25 ms at worst. In earlier runs of the same build, 1 of about 18 rolls runs missed one roll hit (being investigated)." },
+        { "version": "0.1.3", "date": "2026-12-06", "status": "pass", "by": "golden-pattern test", "note": "Factory and rolls scenarios, 3 runs each over 2 bars (twice), plus a single rolls run: every recorded note matches the engine; timing 1 to 6 ms late on average, under 31 ms at worst. The last run of each 6-run batch stopped on a harness error (a track or recording step in Live, not a wrong note)." }
       ]
     },
     {

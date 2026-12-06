@@ -5,8 +5,9 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
-[docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+
+## [0.1.3] - 2026-12-06
 
 ### Tested
 
@@ -25,6 +26,7 @@ Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
 
 - The Seed, Steps and Drums boxes look like Live's own value fields (dark fill, no black
   border) in Live's default theme. Following other themes comes with v0.2.0.
+- Version label: v0.1.3.
 
 ## [0.1.2] - 2026-12-06
 

@@ -41,7 +41,7 @@ autowatch = 1; // reload when the file is saved (handy while developing)
 // guaranteed to be the jsthis in every Max version, so never rely on it there.
 var self = this;
 
-var VERSION = "0.1.2";
+var VERSION = "0.1.3";
 
 var OUT_NOTE = 0;
 var OUT_GRACE = 1;
