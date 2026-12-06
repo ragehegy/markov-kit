@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { CONTROLS, CONVERT, DEVICE_WIDTH, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
+import { CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
 const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Markov Kit.amxd', import.meta.url))));
@@ -82,6 +82,15 @@ describe('device layout', () => {
     expect(byLong('Velocity')!.saved_attribute_attributes.valueof.parameter_mmax).toBe(127);
   });
 
+  it("draws Seed, Steps and Drums like Live's own fields: dark fill, no black border", () => {
+    expect(FIELD_STYLED).toEqual(['Seed', 'Steps', 'States']);
+    for (const name of FIELD_STYLED) {
+      const box = byLong(name)!;
+      expect(box.maxclass, name).toBe('live.numbox');
+      for (const [attr, rgba] of Object.entries(FIELD_STYLE)) expect(box[attr], `${name} ${attr}`).toEqual(rgba);
+    }
+  });
+
   it('adds the Pattern and Edit toggles, stored but not automatable, wired into markov.js', () => {
     const markov = byVar('markov')!;
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
@@ -143,6 +152,13 @@ describe('device layout', () => {
     for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)!.maxclass).toBe('live.slider');
     expect(byLong('Normalize')!.text).toBe('Even out');
     expect(byLong('Reset')!.maxclass).toBe('live.text');
+  });
+
+  it('the Seed box is wide enough for the largest seed (8 digits) and stays in the Generate column', () => {
+    const [x, , w] = byLong('Seed')!.presentation_rect as number[];
+    // 8 digits at Live's small font are about 44 px, plus about 4 px padding each side.
+    expect(w).toBeGreaterThanOrEqual(52);
+    expect(x + w).toBeLessThanOrEqual(76);
   });
 
   it('labels never overlap their controls; drum rows end above the footer', () => {

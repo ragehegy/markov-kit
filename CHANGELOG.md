@@ -5,22 +5,30 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
-Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
-[docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+
+## [0.1.3] - 2026-12-06
 
 ### Tested
 
-- v0.1.2 works on Live 12 Suite on Windows 11 (Windows on ARM, in Parallels): a fresh-eyes
+- v0.1.2 works on Live 12.4.16 Suite on Windows 11 (Windows on ARM, in Parallels): a fresh-eyes
   test by the owner passed, and a preset saved on macOS loaded once `Markov Kit.amxd` was in
   the same User Library folder. Added to the [compatibility table](docs/user/COMPATIBILITY.md)
   and the [FAQ](docs/user/FAQ.md).
 
-### Known issues
+### Fixed
 
-- A preset can save **Drums** as one less than the drums in its list (seen in a "DnB groove"
-  preset: Drums 4, five drums including Rest). Depending on which value Live restores last,
-  the device may drop the last drum when the Set or preset loads. Check the Drums tab after
-  loading a preset. To be fixed in v0.1.3.
+- Loading a Set or preset no longer drops a drum when the saved **Drums** value is out of
+  step with the saved drum list (seen in a "DnB groove" preset: Drums 4, five drums including
+  Rest). The drum list now always wins, and the Drums box shows its length.
+- The Seed box showed only the first 6 digits of a longer seed (14353740 read as 143537), so a
+  seed copied from it gave a different pattern. It's now wide enough for any seed.
+
+### Changed
+
+- The Seed, Steps and Drums boxes look like Live's own value fields (dark fill, no black
+  border) in Live's default theme. Following other themes comes with v0.2.0.
+- Version label: v0.1.3.
 
 ## [0.1.2] - 2026-12-06
 

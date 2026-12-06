@@ -9,6 +9,8 @@ import {
   CONTROLS,
   CONVERT,
   DEVICE_WIDTH,
+  FIELD_STYLE,
+  FIELD_STYLED,
   HIDE_DIAL_NAME,
   FONT_SIZES,
   HIDE_CONTROLS,
@@ -278,6 +280,7 @@ function placeExisting(box, found) {
   const font = FONT_SIZES.find((f) => f.pattern.test(box.varname || ''));
   if (font) next = { ...next, fontsize: font.size };
   if (long && HIDE_DIAL_NAME.includes(long)) next = { ...next, showname: 0 };
+  if (long && FIELD_STYLED.includes(long)) next = { ...next, ...FIELD_STYLE };
   return next;
 }
 

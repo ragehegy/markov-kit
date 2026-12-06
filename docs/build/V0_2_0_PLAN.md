@@ -40,13 +40,28 @@ Steps from [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md), applied to the 0.1 de
 | 1 ✅ 2026-12-06 | Static checks: ES5-only syntax (`compat-es5.test.ts`), Max object allowlist (`compat/max-objects.json`), the device saved by Max 8.1.11, no machine paths (`compat.test.ts`); CI on Ubuntu, macOS and Windows; LF line endings (`.gitattributes`). The device's own "minimum version" fields stay empty: Max 8.1.11 doesn't know them (they arrived later), so the minimum is declared in the docs and the compatibility table instead. |
 | 2 ✅ 2026-12-06 | `compat/matrix.json` → `docs/user/COMPATIBILITY.md` (`npm run compat:docs`, checked in CI), the "Compatibility report" issue form. |
 | 3 ✅ 2026-12-06 | The in-Live test harness with the golden-pattern test ([dev/LIVE_TEST.md](../dev/LIVE_TEST.md)); passes on config D. It found a real bug (hits of the same drum touching), fixed for 0.1.2. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
-| 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. 2026-12-06: fresh-eyes test passed on Live 12 Suite, Windows 11 on ARM (Parallels); the harness run on Windows (config C, Live 11) is still to do. |
+| 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. 2026-12-06: fresh-eyes test passed on Live 12.4.16 Suite, Windows 11 on ARM (Parallels); the harness run on Windows (config C, Live 11) is still to do. |
 
 **v0.1.2 released 2026-12-06** (owner's call: don't wait for Windows): the roll fix found by
 the Live test, steps 1 to 3, tested on macOS (config D). Open from the Live test: 1 of about 18
 rolls runs missed one roll hit; the runner now keeps raw notes of failing runs (`--repeat`)
 to find the cause. **v0.1.3** adds step 4 (Windows on the owner's PC) and becomes the stable
 base v0.2.0 builds on.
+
+## Owner's device fixes (2026-12-06): proposed releases
+
+Raised by the owner after the Windows / Live 12 test. Releases agreed with the owner
+(2026-12-06): the v0.1.3 fixes ship **before** v0.2.0 work starts, so v0.2.0 builds on a base
+where same settings always give the same pattern; the v0.2.0 items join the v0.2.0 design
+brief and are built with the rest of v0.2.0.
+
+| Fix | What's wrong now | Proposed fix | Release | Size / risk |
+|---|---|---|---|---|
+| **Drums count vs drum list** | A preset or Set can save **Drums** (Long Name `States`) one lower than the drums in its saved list (seen: "DnB groove", Drums 4, five drums incl. Rest). On load, `numstates()` and the `pattr` restore run in whichever order Max restores them; if Drums comes last, the last drum (here Rest) is dropped and the pattern changes. | The saved drum list wins: after a `pattr` restore, set the Drums control to the list's length without output (`set`), and ignore a `numstates` value that only echoes the restore. Find out how the two got out of step (likely the Drums control saved before a drum was added by the list). Test: restore in both orders gives the same drums. Re-save the DnB groove preset. | **v0.1.3** (bug: same settings can give a different pattern) | S to M; the root cause needs a look in Live |
+| **Seed box colour** | The Seed number box's background doesn't match Live's own text/number fields. | Use the colours Live uses for its fields (stock `live.numbox` look, or the theme's field colour) instead of the current one; check light and dark themes. | **v0.1.3** if it's a fixed colour swap; the theme-following part goes with **Theme colours** in v0.2.0 | S |
+| **Rules: Every / from as typed numbers** | On the Rules tab, Every and from are drawn numbers you can only drag; you can't click and type a value. | Overlay two `live.numbox` (or `textedit`) objects on the drawn view, shown only in Every mode, wired to the same `every`/`from` messages as the drag; keep the drag. | **v0.2.0** (part of the design handoff, needs layout work) | M |
+| **Remove any drum, not just the last** | The Drums box only adds or removes at the end of the list; there's no way to remove a drum from the middle. | A remove (×) button per drum row on the Drums tab. The engine already removes any row and column (`removeStateFromMatrix(m, k)`); also shift the roll chances and the Start drum, delete everything tied to that drum (owner, 2026-12-06): its rules, its roll chance, and anything else that names it; keep exactly one Rest, then set the Drums box with `set`. Undo isn't free in Max, so ask or make it easy to re-add. | **v0.2.0** (new control, needs design) | S to M |
+| **Copy / paste for the Chance table** | No way to copy chances between rows, drums or devices. | Copy and Paste buttons on the Chance tab that copy the **whole table** (owner, 2026-12-06), between Markov Kit devices in the same Live (shared through a Max global, not the system clipboard). If the two devices have a different number of drums, Paste is refused with a short message (owner agreed, 2026-12-06). | **v0.2.0** (new feature, needs design) | M |
 
 ## Stage 3: v0.2.0
 

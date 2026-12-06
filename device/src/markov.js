@@ -41,7 +41,7 @@ autowatch = 1; // reload when the file is saved (handy while developing)
 // guaranteed to be the jsthis in every Max version, so never rely on it there.
 var self = this;
 
-var VERSION = "0.1.2";
+var VERSION = "0.1.3";
 
 var OUT_NOTE = 0;
 var OUT_GRACE = 1;
@@ -1086,6 +1086,8 @@ function refreshUI() {
     }
   }
   uiSet("version_label", "v" + VERSION);
+  var drumsBox = findLive("States");
+  if (drumsBox) drumsBox.message("set", n); // follow the drum list; "set" doesn't output
   applyVisibility();
   applyStates();
   applyDrumColors();
@@ -1307,6 +1309,10 @@ function normalizerow(r) {
 // ---- states -----------------------------------------------------------------
 
 function numstates(v) {
+  // While the device loads, the saved drum list (pattr) is the truth: the Drums control
+  // is restored separately and in no fixed order, and a stale value would drop drums.
+  // refreshUI() shows the list's length on the control once it's loaded.
+  if (!dev.ready) return;
   var target = clamp(toInt(v, dev.states.length), LIMITS.minStates, LIMITS.maxStates);
   var states = dev.states;
   var matrix = dev.matrix;
@@ -1322,7 +1328,7 @@ function numstates(v) {
   setDev({ states: enforceOneRest(states), matrix: matrix });
   // old indices are invalid now: always regenerate (prototype behavior)
   store();
-  if (dev.ready) regenerate();
+  regenerate();
 }
 
 function uniqueDefaultState(states) {
