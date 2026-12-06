@@ -27,7 +27,8 @@
       "max": "8.1.11 (bundled)",
       "results": [
         { "version": "0.1.0", "date": "2026-12-01", "status": "pass", "by": "owner + Claude", "note": "Full pass: install, playback, tempo changes, two instances, every parameter range, stuck notes, CPU." },
-        { "version": "0.1.1", "date": "2026-12-06", "status": "pass", "by": "Claude (AbletonMCP)", "note": "Load check on a new track." }
+        { "version": "0.1.1", "date": "2026-12-06", "status": "pass", "by": "Claude (AbletonMCP)", "note": "Load check on a new track." },
+        { "version": "0.1.2", "date": "2026-12-06", "status": "pass", "by": "golden-pattern test", "note": "Factory and rolls scenarios, 5 runs each over 4 bars: every note matches the engine; timing 1 to 2 ms late on average, under 25 ms at worst. In earlier runs of the same build, 1 of about 18 rolls runs missed one roll hit (being investigated)." }
       ]
     },
     {

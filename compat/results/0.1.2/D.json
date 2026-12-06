@@ -1,0 +1,145 @@
+{
+  "version": "0.1.2",
+  "config": "D",
+  "date": "2026-12-06",
+  "tempo": 120,
+  "bars": 4,
+  "repeat": 5,
+  "toleranceMs": {
+    "startMs": 50,
+    "durationMs": 30
+  },
+  "scenarios": [
+    {
+      "name": "factory",
+      "run": 1,
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.9,
+        "max": 16.5
+      },
+      "problems": []
+    },
+    {
+      "name": "factory",
+      "run": 2,
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 0.9,
+        "max": 3.2
+      },
+      "problems": []
+    },
+    {
+      "name": "factory",
+      "run": 3,
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.9,
+        "max": 16.6
+      },
+      "problems": []
+    },
+    {
+      "name": "factory",
+      "run": 4,
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.2,
+        "max": 11.5
+      },
+      "problems": []
+    },
+    {
+      "name": "factory",
+      "run": 5,
+      "ok": true,
+      "notes": 48,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.8,
+        "max": 16.6
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "run": 1,
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.5,
+        "max": 23.3
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "run": 2,
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.4,
+        "max": 13.1
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "run": 3,
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 2.2,
+        "max": 22.7
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "run": 4,
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.8,
+        "max": 24.4
+      },
+      "problems": []
+    },
+    {
+      "name": "rolls",
+      "run": 5,
+      "ok": true,
+      "notes": 72,
+      "cycles": 4,
+      "offsetSteps": 0,
+      "timingMs": {
+        "mean": 1.5,
+        "max": 17.8
+      },
+      "problems": []
+    }
+  ],
+  "live": "11.0.12"
+}

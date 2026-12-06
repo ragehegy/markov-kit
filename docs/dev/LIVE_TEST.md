@@ -74,6 +74,10 @@ will show the steps.
   in the same millisecond silenced the next note. Now hits of the same drum always end 2 ms
   before the next one, also across steps at Length 1.0.
 
+- **A missing roll hit (open):** 1 of about 18 rolls runs on 0.1.2 missed one roll hit; it
+  didn't happen again in the next 17 runs. Run with `--repeat 5 --save`: failing runs keep
+  their raw notes in the saved report, so the next occurrence shows which hit and when.
+
 ## When it fails
 
 The runner lists the first differences, e.g.

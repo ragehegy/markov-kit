@@ -42,8 +42,11 @@ Steps from [COMPATIBILITY_PLAN.md](COMPATIBILITY_PLAN.md), applied to the 0.1 de
 | 3 ✅ 2026-12-06 | The in-Live test harness with the golden-pattern test ([dev/LIVE_TEST.md](../dev/LIVE_TEST.md)); passes on config D. It found a real bug (hits of the same drum touching), fixed for 0.1.2. In 0.1.x the device only plays, so the harness records its MIDI on a second track and compares the notes with the Node engine. In v0.2.0 it also reads the clips the device writes. |
 | 4 | Windows 11 pass on the owner's PC with the harness and the manual checklist; font or layout fixes if needed. |
 
-Ends with a **v0.1.2** (or later 0.1.x) release that says "tested on Live 11, macOS and
-Windows" and declares its minimum versions. That's the stable base v0.2.0 builds on.
+**v0.1.2 released 2026-12-06** (owner's call: don't wait for Windows): the roll fix found by
+the Live test, steps 1 to 3, tested on macOS (config D). Open from the Live test: 1 of about 18
+rolls runs missed one roll hit; the runner now keeps raw notes of failing runs (`--repeat`)
+to find the cause. **v0.1.3** adds step 4 (Windows on the owner's PC) and becomes the stable
+base v0.2.0 builds on.
 
 ## Stage 3: v0.2.0
 

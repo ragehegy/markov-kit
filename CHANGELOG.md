@@ -5,6 +5,11 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
+[docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+
+## [0.1.2] - 2026-12-06
+
 ### Fixed
 
 - Hits of the same drum no longer touch or overlap. With rolls on, a roll hit could be cut
@@ -20,8 +25,9 @@ versions: [Semantic Versioning](https://semver.org).
 - A golden-pattern test that runs in Live and compares the device's output with the engine
   ([docs/dev/LIVE_TEST.md](docs/dev/LIVE_TEST.md)).
 
-Planned: a 0.1.x tested on macOS and Windows, then
-v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
+### Changed
+
+- Version label: v0.1.2.
 
 ## [0.1.1] - 2026-12-06
 

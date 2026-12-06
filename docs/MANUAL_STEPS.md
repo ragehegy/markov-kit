@@ -40,6 +40,14 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## v0.1.2 (2026-12-06)
+
+- [ ] maxforlive.com: upload the v0.1.2 `device/Markov Kit.amxd` and set the version to 0.1.2
+      (the description from v0.1.1 stays).
+- [ ] When your Windows PC has Live 11 Suite: tell Claude, for the Windows pass (v0.1.3).
+- [ ] GitHub ruleset for `main`: replace the old required check with the three new ones
+      ("Tests, build, docs, device (ubuntu-latest)", "(macos-latest)", "(windows-latest)").
+
 ## v0.1.1 (2026-12-06)
 
 - [ ] maxforlive.com: upload the v0.1.1 `device/Markov Kit.amxd`, set the version to 0.1.1, and
