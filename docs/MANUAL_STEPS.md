@@ -42,10 +42,13 @@ After Claude builds it:
 
 ## v0.1.3 (2026-12-06)
 
-- [ ] maxforlive.com: upload the v0.1.3 `device/Markov Kit.amxd` and set the version to 0.1.3
-      (the description stays).
-- [ ] Your DnB groove preset points at the old device in `Imported`: copy the new
-      `Markov Kit.amxd` over it (macOS and Windows), or re-save the preset from the new device.
+- [x] GitHub Release v0.1.3 published 2026-12-06 with `Markov-Kit-v0.1.3.zip`.
+- maxforlive.com: skipped for v0.1.3 (owner, 2026-12-06). The listing stays at 0.1.2 and is
+  next updated with v0.2.0, unless the owner asks sooner.
+- [x] macOS: the device in `User Library/.../Max MIDI Effect/Imported` updated to v0.1.3
+      (Claude, 2026-12-06); DnB groove loads it.
+- [ ] Windows: copy the v0.1.3 `Markov Kit.amxd` into the same `Imported` folder there.
+- [ ] Re-save the DnB groove preset from v0.1.3, so its Drums value matches its drum list.
 - [ ] Still open: the Windows pass on Live 11 (config C) with the Live test.
 
 ## v0.1.2 (2026-12-06)
