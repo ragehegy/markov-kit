@@ -3,7 +3,7 @@
 ## Requirements
 
 **What do I need?**
-Live 11 Suite, or Live 11 Standard with the Max for Live add-on, on macOS. Max comes
+Live 11 or newer: Suite, or Standard with the Max for Live add-on, on macOS or Windows. Max comes
 with Live; you don't install it separately.
 
 **Markov Kit won't load in Live Standard (or Intro, or Lite).**
@@ -15,8 +15,9 @@ add-on** for Standard (sold by Ableton). To try Markov Kit first, use Ableton's 
 trial of Live Suite. **About Live** shows which edition you have (Live menu on macOS, Help menu on Windows).
 
 **Live 12? Windows?**
-Not tested yet for v0.1.x. It should work (same device file), but nobody has checked yet. The
-[compatibility table](COMPATIBILITY.md) shows what's been tested; if you try it, please send a
+Yes: v0.1.2 has been tried on Live 12 Suite on Windows 11 and works. It's not part of the
+tests we run for every release yet. The [compatibility table](COMPATIBILITY.md) shows what's
+been tested; if you try another setup, please send a
 [compatibility report](https://github.com/ragehegy/markov-kit/issues/new?template=compatibility_report.yml).
 
 **Live Intro or Lite?**
@@ -80,6 +81,13 @@ Yes, with the Live Set: knobs, drums, chances and rules, and whether Pattern and
 
 **Can I use it in a Set I send to someone else?**
 Yes. Use **File > Collect All and Save** so the device file travels with the Set.
+
+**A preset I saved on one computer gives an error on another.**
+A device preset (`.adv`) doesn't hold Markov Kit itself; it points at `Markov Kit.amxd` in
+the User Library folder it was saved from (for example `Presets/MIDI Effects/Max MIDI
+Effect/Imported/`). On the other computer, put `Markov Kit.amxd` in that same folder of its
+User Library first, then put the preset in `Presets/MIDI Effects/Max MIDI Effect/` and load it
+from **Places > User Library**. Or drag `Markov Kit.amxd` onto a track there and save the preset again.
 
 ## Help
 
