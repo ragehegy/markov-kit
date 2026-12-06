@@ -10,7 +10,7 @@ Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
 
 ### Tested
 
-- v0.1.2 works on Live 12 Suite on Windows 11 (Windows on ARM, in Parallels): a fresh-eyes
+- v0.1.2 works on Live 12.4.16 Suite on Windows 11 (Windows on ARM, in Parallels): a fresh-eyes
   test by the owner passed, and a preset saved on macOS loaded once `Markov Kit.amxd` was in
   the same User Library folder. Added to the [compatibility table](docs/user/COMPATIBILITY.md)
   and the [FAQ](docs/user/FAQ.md).
