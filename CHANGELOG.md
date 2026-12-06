@@ -20,7 +20,7 @@ Planned: v0.1.3 tested on Windows too, then v0.2.0 with Clip output; see
 - A preset can save **Drums** as one less than the drums in its list (seen in a "DnB groove"
   preset: Drums 4, five drums including Rest). Depending on which value Live restores last,
   the device may drop the last drum when the Set or preset loads. Check the Drums tab after
-  loading a preset. To be fixed in v0.1.3.
+  loading a preset. Planned fix: v0.1.3 (see the release plan).
 
 ## [0.1.2] - 2026-12-06
 
