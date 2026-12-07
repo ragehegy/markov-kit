@@ -1,11 +1,11 @@
 # Live workflows
 
-For people who want to automate Markov Kit, play it from hardware, or turn its output into
+For people who want to automate Seed Runner, play it from hardware, or turn its output into
 clips.
 
 ## How it follows Live's clock
 
-- Markov Kit plays while Live's transport runs and follows the tempo, including changes.
+- Seed Runner plays while Live's transport runs and follows the tempo, including changes.
 - The pattern is locked to the song position: step 1 of the pattern always falls on
   bar 1 of the song, and it repeats every **Steps** steps from there. Start playback in
   the middle of the song and you hear the step that belongs there.
@@ -40,11 +40,11 @@ with the Set but can't be automated. Neither can Pattern, Edit and the editor ta
 The device writes MIDI in real time; to keep it as a clip:
 
 1. Create a second MIDI track.
-2. Set its **MIDI From** to the Markov Kit track, and the second chooser to **Post FX**.
+2. Set its **MIDI From** to the Seed Runner track, and the second chooser to **Post FX**.
 3. Set **Monitor** to **Off** (so you don't hear it twice) and **arm** the track.
 4. Record a clip on it for as many bars as you want.
 
-Now you can edit the clip by hand, drag it to another track, or remove Markov Kit.
+Now you can edit the clip by hand, drag it to another track, or remove Seed Runner.
 
 ## Same pattern every time
 
@@ -57,5 +57,5 @@ macros it gives the same pattern (it has no rules or rolls yet).
 
 ## Several instances
 
-You can run Markov Kit on as many tracks as you like. Each copy has its own settings and
+You can run Seed Runner on as many tracks as you like. Each copy has its own settings and
 saves them with the Set. Give them different seeds or rules for interlocking parts.

@@ -1,6 +1,6 @@
 # Markov Pattern Simulator — System Design
 
-Web prototype of the Markov Kit Max for Live device. Goal: lock the
+Web prototype of the Seed Runner Max for Live device. Goal: lock the
 parameter surface and output format here, cheaply, before building in Max.
 Rule: every control in this app must map 1:1 to a future device parameter, and
 the engine must be portable to Max `[js]` / `[v8]` with no rewrite.

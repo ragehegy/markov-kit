@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher, serializeAmxd, withFile, withPatcher } from '../../scripts/amxd.mjs';
 
-const DEVICE = readFileSync(new URL('../Markov Kit.amxd', import.meta.url));
+const DEVICE = readFileSync(new URL('../Seed Runner.amxd', import.meta.url));
 
 describe('amxd read/write', () => {
   it('parses the frozen device: patcher JSON plus embedded markov.js', () => {

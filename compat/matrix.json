@@ -1,5 +1,5 @@
 {
-  "about": "Where Markov Kit is tested and how it went. Source of docs/user/COMPATIBILITY.md (npm run compat:docs). Policy: docs/build/COMPATIBILITY_PLAN.md.",
+  "about": "Where Seed Runner (formerly Markov Kit) is tested and how it went. Source of docs/user/COMPATIBILITY.md (npm run compat:docs). Policy: docs/build/COMPATIBILITY_PLAN.md.",
   "minimum": {
     "live": "11.0",
     "max": "8.1.11"

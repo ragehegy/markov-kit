@@ -11,7 +11,7 @@ hand, plus the builder's grid. The labels, headers and panels come from
 
 ## Fast way: let the script do it
 
-1. Put `markov_layout.js` next to `Markov Kit.amxd` (already copied there).
+1. Put `markov_layout.js` next to `Seed Runner.amxd` (already copied there).
 2. In the unlocked patch: **N** → `js markov_layout.js`. Make three message boxes
    (**M**) `check`, `layout`, `tidy`, and connect each one to its left inlet.
 3. Lock (Cmd-E), click **check**. The Max Console prints the list below with a

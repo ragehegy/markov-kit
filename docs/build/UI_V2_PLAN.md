@@ -1,6 +1,6 @@
 # UI v2: implementation plan
 
-Source: the design handoff "Markov Kit, device UI v2 (clip editor first)" from the design
+Source: the design handoff "Seed Runner, device UI v2 (clip editor first)" from the design
 session (Claude Design project, exported 2026-12-01). This plan maps it onto Live 11 / Max 8
 and the existing engine. **Status: approved with the owner's decisions below (2026-12-01).**
 

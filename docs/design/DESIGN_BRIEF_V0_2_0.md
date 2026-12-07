@@ -1,9 +1,9 @@
-# Markov Kit: design brief for v0.2.0 additions
+# Seed Runner: design brief for v0.2.0 additions
 
 ## Prompt to paste into the design session
 
 > You're a product designer who knows music software, especially Ableton Live's own devices.
-> Below is a brief for new features in **Markov Kit**, a drum-pattern generator that lives
+> Below is a brief for new features in **Seed Runner**, a drum-pattern generator that lives
 > inside Ableton Live. The device already has a finished design (screenshots attached). Add the
 > new features to it: decide where each one goes, how it looks in every state, and the exact
 > wording. Keep the existing layout, sizes and look unless a change is clearly needed, and
@@ -18,7 +18,7 @@ Attach these images from the repository when you paste the prompt:
 
 ## 1. What it is (short)
 
-Markov Kit is a **drum pattern generator**. It sits in front of a drum instrument in Ableton
+Seed Runner is a **drum pattern generator**. It sits in front of a drum instrument in Ableton
 Live and plays drum patterns in time with the song. The user shapes the *habits* of the groove
 (which drum tends to follow which, how busy, which steps to favour) instead of programming
 every hit. Every pattern comes from a **seed** number: the same seed and settings always give
@@ -74,7 +74,7 @@ How it behaves (the design should make this understandable at a glance):
    - **Existing clip:** only the drum notes are replaced; anything else the user played into
      the clip stays. If the clip is shorter than the pattern, it gets longer to fit. If it's
      longer, only the pattern's length at the start is replaced.
-   - **Empty slot:** a new clip is created, named after the seed (for example "Markov 1234").
+   - **Empty slot:** a new clip is created, named after the seed (for example "Runner 1234").
    - **Nothing selected:** a new clip is created in the first empty slot.
 4. Write can be repeated as often as wanted; Live's Undo takes back a Write.
 
@@ -82,8 +82,8 @@ Feedback the user needs (inside the device, no pop-ups):
 
 | Situation | Message idea (wording is yours) |
 |---|---|
-| Write succeeded into an existing clip | "Written to Markov 1234" |
-| Write created a new clip | "New clip: Markov 1234" |
+| Write succeeded into an existing clip | "Written to Runner 1234" |
+| Write created a new clip | "New clip: Runner 1234" |
 | The clip was lengthened | "Clip lengthened to 2 bars" |
 | A clip on another track is selected | "Select a clip on this track" |
 | Clip mode on but the user hasn't written yet | a hint that nothing is in the clip yet |

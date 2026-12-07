@@ -24,7 +24,7 @@ a 8x8 matrix, 11 roll controls and a rule box all at once, with labels like "See
 ```
 x: 0           200 205      305 310               560 565 600 605                        985
    ┌ PLAY ─────┐ ┌ FEEL ────┐ ┌ PATTERN ───────────┐ ┌┐ ┌ PAGE (one at a time) ────────┐
-   │ Markov Kit│ │ Busy  Rep│ │ Kick  x....x.x..x. │ │D│ │ Drums: names, notes, rest,   │
+   │ Seed Runner│ │ Busy  Rep│ │ Kick  x....x.x..x. │ │D│ │ Drums: names, notes, rest,   │
    │ status    │ │ (dial)(d)│ │ Snare .x....x..x.. │ │r│ │   next-drum chances (matrix)  │
    │[New pattern]│ Length Vel│ │ Hats  ............ │ │u│ │   Drums [5] Start [Kick]      │
    │ Apply Reset│ │ (dial)[..]│ │ Perc  ..x....... │ │R│ │   [Even out rows]             │

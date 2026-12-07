@@ -1,5 +1,5 @@
 name: Compatibility report
-description: Tell us how Markov Kit runs on your setup (works or not)
+description: Tell us how Seed Runner runs on your setup (works or not)
 labels: [compatibility]
 body:
   - type: markdown
@@ -42,7 +42,7 @@ body:
   - type: input
     id: device
     attributes:
-      label: Markov Kit version
+      label: Seed Runner version
       description: Shown in the bottom-right corner of the Drums tab (Edit > Drums).
       placeholder: v0.1.1
     validations:

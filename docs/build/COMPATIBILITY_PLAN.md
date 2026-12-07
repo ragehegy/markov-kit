@@ -1,6 +1,6 @@
 # Compatibility and release-testing plan
 
-How Markov Kit gets tested across operating systems, Live versions and Max versions before each
+How Seed Runner gets tested across operating systems, Live versions and Max versions before each
 release, and how it keeps up when Ableton or Cycling '74 ship something new.
 
 Status: agreed; owner's decisions in section 9. Built so far (2026-12-06): roll-out steps 1
@@ -21,14 +21,14 @@ Intro and Lite can't run it.
 | 9.x | Max 7 (installed separately) | Max 9 never supported; Max 8.1+ features missing. |
 | 10.0 | Max 8.0.x | First Live with Max bundled. |
 | 10.1.2+ | Max 8.1.0 (10.1.13: 8.1.3) | Refuses external Max older than 8.1. |
-| 11.0.5+ | Max 8.1.11 | **Markov Kit's build baseline**: the device is saved by Max 8.1.11. |
+| 11.0.5+ | Max 8.1.11 | **Seed Runner's build baseline**: the device is saved by Max 8.1.11. |
 | 11.1+ | Max 8.2 | Ableton's example of a "newer Max feature" cut-off. |
 | 11.3.10+ | Max 8.5.5 | |
 | 12.x | Max 9 (12.3.5: 9.0.10) | Max 9 is supported from Live 12 only. |
 | 13.x | to confirm | Listed in Ableton's system requirements; check the first 13.x release notes. |
 
 Max 9 keeps the classic `js`/`jsui` objects on the old ES5 engine for compatibility; the new
-`v8`/`v8ui` objects are Max 9 only. Markov Kit uses only `js`/`jsui`, so the same file can run
+`v8`/`v8ui` objects are Max 9 only. Seed Runner uses only `js`/`jsui`, so the same file can run
 on Max 8.1 through Max 9.
 
 ### Operating systems (Ableton's minimums)
@@ -40,7 +40,7 @@ on Max 8.1 through Max 9.
 | 11 | 10.13 and later on Intel, 11.7.10 and later on Apple silicon (native from 11.1) | Windows 10 1909+, Windows 11 |
 | 10 | 10.11.6 to 15 (Intel only; Rosetta on Apple silicon) | Windows 7, 8, 10 |
 
-### What in Markov Kit depends on the version (from an audit of the device file)
+### What in Seed Runner depends on the version (from an audit of the device file)
 
 | Feature | Why it matters | Risk |
 |---|---|---|

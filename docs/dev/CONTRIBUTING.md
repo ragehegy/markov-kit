@@ -23,7 +23,7 @@ Max for Live) on macOS.
 | `npm run test:device` / `npm run test:sim` | One side only |
 | `npm run build` | Type-checks and builds the simulator |
 | `npm run sim` | Opens the web simulator |
-| `npm run build:device -- --install` | Rebuilds `device/Markov Kit.amxd` from source and installs it in Live |
+| `npm run build:device -- --install` | Rebuilds `device/Seed Runner.amxd` from source and installs it in Live |
 | `npm run check:links` | Checks every relative link in the docs |
 | `npm run preview:views -- out.html` | Renders the device's drawn views (jsui) from the real engine, no Max needed |
 
@@ -41,7 +41,7 @@ Max for Live) on macOS.
 
 Every push to `main` and every pull request runs [.github/workflows/ci.yml](../../.github/workflows/ci.yml)
 on GitHub: install, tests, simulator build, doc links, coverage (80% minimum on statements,
-branches, functions and lines) and a check that `device/Markov Kit.amxd` matches its source
+branches, functions and lines) and a check that `device/Seed Runner.amxd` matches its source
 (if it fails, run `npm run build:device` and commit the device). Ableton Live can't run on
 CI, so checks inside Live stay manual (see [RELEASING.md](RELEASING.md)).
 

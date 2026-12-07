@@ -1,4 +1,4 @@
-# Patch build guide: Markov Kit (Max for Live MIDI Effect, Live 11)
+# Patch build guide: Seed Runner (Max for Live MIDI Effect, Live 11)
 
 This guide walks you through wiring the Max patch around `markov.js`, step by step.
 All the logic lives in `markov.js`. The patch only does MIDI I/O, the clock,
@@ -20,7 +20,7 @@ the object, then Open Help) or its reference page.
    the **Max MIDI Effect** device onto a MIDI track that has a **Drum Rack** after it.
 2. Click the device's **Edit** button (top bar). The Max editor opens with a patch
    that already holds `[midiin] -> [midiout]`.
-3. Save right away (**Cmd-S**) as `Markov Kit.amxd`. Then copy `device/src/markov.js` (and
+3. Save right away (**Cmd-S**) as `Seed Runner.amxd`. Then copy `device/src/markov.js` (and
    `markov_ui_builder.js` if you want it) into **the same folder as the .amxd**.
    Max looks in the device's folder when it searches for files.
    **VERIFIED:** with the .js files in the same folder as the .amxd, Max finds them.

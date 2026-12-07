@@ -1,6 +1,6 @@
 # Fresh-eyes test (v0.1.x)
 
-A 15-minute test with someone who has never seen Markov Kit. The goal is to find where the
+A 15-minute test with someone who has never seen Seed Runner. The goal is to find where the
 [Quick start](../user/QUICK_START.md) and the device confuse a new user. You watch and take
 notes; you don't help.
 
@@ -11,7 +11,7 @@ notes; you don't help.
    Note the Live version and OS. Live 12 Suite on Windows 11 passed this test with v0.1.2;
    other setups aren't covered yet, so any odd-looking text or layout is worth a screenshot.
 2. Open Live with a **new, empty Set**. Close every other Set.
-3. Have the browser open, but don't install Markov Kit: they do that.
+3. Have the browser open, but don't install Seed Runner: they do that.
 4. Open these two pages in a web browser for them:
    - the Release: https://github.com/ragehegy/markov-kit/releases/latest
    - the Quick start: https://github.com/ragehegy/markov-kit/blob/main/docs/user/QUICK_START.md

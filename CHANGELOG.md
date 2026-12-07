@@ -1,9 +1,15 @@
 # Changelog
 
-All notable changes to Markov Kit. Format: [Keep a Changelog](https://keepachangelog.com),
+All notable changes to Seed Runner (called Markov Kit up to v0.1.3). Format: [Keep a Changelog](https://keepachangelog.com),
 versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
+
+### Changed
+
+- **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.
+  Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in
+  your User Library until you've put Seed Runner in those Sets and saved them again.
 
 Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 

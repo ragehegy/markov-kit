@@ -190,7 +190,7 @@ describe('several copies of the device', () => {
   });
 
   it('the patch has no objects that share data between copies (send/receive, value, global names)', () => {
-    const patcher = readPatcher(parseAmxd(readFileSync(new URL('../Markov Kit.amxd', import.meta.url)))).patcher;
+    const patcher = readPatcher(parseAmxd(readFileSync(new URL('../Seed Runner.amxd', import.meta.url)))).patcher;
     const shared = /^(s|r|send|receive|value|v|pv|forward|coll|dict|buffer~|table)\b/;
     const texts = patcher.boxes.map((b: { box: { text?: string } }) => b.box.text || '').filter((t: string) => shared.test(t));
     expect(texts).toEqual([]);

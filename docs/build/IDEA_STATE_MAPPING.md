@@ -18,7 +18,7 @@ How the owner imagines it:
   stays triggered**, similar to the Arpeggiator's settings (gate, note length, time).
 - Invest in making this **user friendly and easy to understand**, based on how similar devices
   do it.
-- **Markov Kit stays a MIDI effect.** If this feature would need a different device type,
+- **Seed Runner stays a MIDI effect.** If this feature would need a different device type,
   discuss that first.
 
 ## Questions to answer when it's picked up

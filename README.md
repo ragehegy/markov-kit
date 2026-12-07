@@ -1,4 +1,4 @@
-# Markov Kit
+# Seed Runner
 
 [![CI](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/ragehegy/markov-kit/actions/workflows/ci.yml)
 
@@ -11,7 +11,7 @@ Put it in front of a Drum Rack, press play, and it plays a groove that follows y
 rules: which drum tends to follow which, how busy it is, where the accents land. Same seed,
 same groove, every time.
 
-![Markov Kit playing in Live: the pattern view follows the playhead](docs/assets/hero.gif)
+![Seed Runner playing in Live: the pattern view follows the playhead](docs/assets/hero.gif)
 
 - **Grooves with habits, not noise:** each step depends on the one before, so patterns feel
   played, not random.
@@ -31,7 +31,7 @@ Live 12 and Windows aren't tested yet.
 
 ## Get it
 
-1. Download **[Markov Kit.amxd](device/Markov%20Kit.amxd)**, or get it from
+1. Download **[Seed Runner.amxd](device/Seed%20Runner.amxd)**, or get it from
    [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
 2. Drag it onto a MIDI track, in front of a Drum Rack.
 3. Press play.
@@ -54,7 +54,7 @@ All docs: [docs/](docs/README.md). Plan: [Roadmap](docs/ROADMAP.md).
 
 | Folder | What it is |
 |---|---|
-| [device/](device/) | The device: `Markov Kit.amxd`, its source (`src/`), patch tools and tests |
+| [device/](device/) | The device: `Seed Runner.amxd`, its source (`src/`), patch tools and tests |
 | [docs/](docs/) | Documentation, split by reader |
 | [simulator/](simulator/) | A web app to explore the same engine in the browser |
 | [scripts/](scripts/) | Build tools: device builder, `.amxd` reader/writer, link checker |
@@ -73,4 +73,4 @@ See [Contributing](docs/dev/CONTRIBUTING.md).
 ## License
 
 [MIT](LICENSE). Ableton Live and Max for Live are products of Ableton AG; Max is a product
-of Cycling '74. Markov Kit isn't affiliated with either.
+of Cycling '74. Seed Runner isn't affiliated with either.

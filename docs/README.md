@@ -1,4 +1,4 @@
-# Markov Kit documentation
+# Seed Runner documentation
 
 Pick the path that fits you.
 

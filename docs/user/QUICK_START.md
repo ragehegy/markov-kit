@@ -1,11 +1,11 @@
 # Quick start
 
-Get a groove out of Markov Kit in about two minutes.
+Get a groove out of Seed Runner in about two minutes.
 
 > **Needs Live Suite, or Live Standard with the Max for Live add-on.** It doesn't run in Live
 > Standard, Intro or Lite on their own: those can't load Max for Live devices from outside Ableton.
 > Not sure which edition you have? **About Live** shows it (in the Live menu on macOS, the Help menu on Windows). No Suite? Ableton's
-> free 30-day trial of Live Suite runs Markov Kit.
+> free 30-day trial of Live Suite runs Seed Runner.
 
 ## What you need
 
@@ -16,7 +16,7 @@ Get a groove out of Markov Kit in about two minutes.
 
 ## 1. Install
 
-1. Download [Markov Kit.amxd](../../device/Markov%20Kit.amxd) (on GitHub, click the file, then
+1. Download [Seed Runner.amxd](../../device/Seed%20Runner.amxd) (on GitHub, click the file, then
    the download button), or get it from [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
 2. Put it somewhere you'll find it again. The easiest place is Live's User Library:
    drag the file onto **Places > User Library** in Live's browser.
@@ -24,10 +24,10 @@ Get a groove out of Markov Kit in about two minutes.
 ## 2. Set up a track
 
 1. Create a **MIDI track** and load a **Drum Rack** on it (any kit from the browser).
-2. Drag **Markov Kit** onto the same track, **in front of** the Drum Rack. MIDI effects
+2. Drag **Seed Runner** onto the same track, **in front of** the Drum Rack. MIDI effects
    always sit to the left of the instrument; Live puts it there for you.
 
-![Markov Kit in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
+![Seed Runner in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
 
 ## 3. Press play
 

@@ -13,7 +13,7 @@ Everything is pushed to `main`.
 
 | Topic | Decision |
 |---|---|
-| Name | **Markov Kit** (device file `Markov Kit.amxd`, repo `markov-kit`) |
+| Name | **Seed Runner** (renamed from Markov Kit on 2026-12-07, ships with the next release; device file `Seed Runner.amxd`; repo `markov-kit` until it's renamed) |
 | License | **MIT** |
 | Supported for v0.1.0 | **Live 11 Suite (or Standard + Max for Live), macOS only.** Live 12 and Windows come later. |
 | v0.1.0 scope | All phases 1 to 6, including polish and project hygiene |
@@ -37,7 +37,7 @@ markov-kit/
 ├── CHANGELOG.md
 │
 ├── device/                 THE PRODUCT: the Max for Live device
-│   ├── Markov Kit.amxd     latest frozen build (also attached to each GitHub Release)
+│   ├── Seed Runner.amxd     latest frozen build (also attached to each GitHub Release)
 │   ├── presets/            .adv presets (Four on the floor, Broken beat, ...)
 │   ├── src/
 │   │   └── markov.js       engine + device glue (ES5, the file the [js] object loads)
@@ -98,7 +98,7 @@ Why this shape:
 
 What the move touches (all mechanical, tests catch mistakes):
 
-- [x] `git mv` folders; the device file is `device/Markov Kit.amxd`.
+- [x] `git mv` folders; the device file is `device/Seed Runner.amxd`.
 - [x] Device tests import the engine from `simulator/src/engine` instead of `src/engine`.
 - [x] `vite.config.ts` and `vitest` configs point at the new roots; `npm test` runs both suites.
 - [x] Fix every relative link in the docs (`npm run check:links`; CI will run it in Phase 6).
@@ -125,7 +125,7 @@ Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).
 
 ## Phase 1: Release blockers (must be done before anyone downloads it)
 
-- [x] **Ship a clean default state.** The frozen `device/Markov Kit.amxd`
+- [x] **Ship a clean default state.** The frozen `device/Seed Runner.amxd`
       still holds test data (`Hat` state, a 0.50 cell, a Snare rule, status "seed 777").
       A fresh drop would load it.
   - [x] Add an `init` message to `markov.js` that restores the defaults (5 states,
@@ -134,9 +134,9 @@ Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).
   - [x] Check: drop the device onto a **new track**. It must show Kick/Snare/Hats/Perc/Rest,
         Seed 1234, Steps 16, no rules.
 - [x] **Version the device.** `v0.1.0` shows in the status line. The release asset is named
-      `Markov Kit v0.1.0.amxd` (repo file stays `device/Markov Kit.amxd`).
+      `Seed Runner v0.1.0.amxd` (repo file stays `device/Seed Runner.amxd`).
 - [x] **License:** add MIT `LICENSE`.
-- [x] **Rename to Markov Kit** everywhere (device file, device title, docs). Keep "Ableton"
+- [x] **Rename to Seed Runner** everywhere (device file, device title, docs). Keep "Ableton"
       and "Max" out of the name; use them only to say what it runs in.
 - [x] **Restructure the repo** (see "Repository structure" below) before writing new docs,
       so links are written once.
@@ -212,7 +212,7 @@ Where each doc lives: see **Repository structure** below.
 
 ## Phase 5: Publish
 
-- [x] Tag `v0.1.0`; GitHub Release with the device zipped (`Markov Kit.amxd` inside; GitHub turns spaces in asset names into dots) and a short changelog (2026-12-01). Presets come later.
+- [x] Tag `v0.1.0`; GitHub Release with the device zipped (`Seed Runner.amxd` inside; GitHub turns spaces in asset names into dots) and a short changelog (2026-12-01). Presets come later.
 - [x] `CHANGELOG.md` (draft, updated for UI v2 on 2026-12-01). Release text, repo settings
       and the maxforlive.com listing are drafted in [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
 - [x] GitHub repo description and topics (set 2026-12-01). Social preview image uploaded

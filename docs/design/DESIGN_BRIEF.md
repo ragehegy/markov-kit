@@ -1,9 +1,9 @@
-# Markov Kit: UI design brief
+# Seed Runner: UI design brief
 
 ## Prompt to paste into the design session
 
 > You're a product designer who knows music software, especially Ableton Live's own devices.
-> Below is a brief for **Markov Kit**, a drum-pattern generator that lives inside Ableton Live.
+> Below is a brief for **Seed Runner**, a drum-pattern generator that lives inside Ableton Live.
 > It works today but its interface is a grid of boxes added one by one. Design a new interface
 > from scratch: decide the structure, grouping, hierarchy, which controls are always visible
 > and which are tucked away, and how a musician moves through it. Use patterns from Ableton's
@@ -16,7 +16,7 @@
 
 ## 1. What it is
 
-Markov Kit is a **drum pattern generator**. It sits in front of a drum instrument in Ableton
+Seed Runner is a **drum pattern generator**. It sits in front of a drum instrument in Ableton
 Live and plays drum patterns in time with the song. Instead of programming each hit, the user
 shapes the *habits* of the groove: after a kick, how likely is a snare? How busy should it be?
 Should drums repeat? The device then plays a pattern that follows those habits.

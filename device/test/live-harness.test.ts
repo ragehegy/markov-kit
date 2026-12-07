@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const harness = fileURLToPath(new URL('../../tests/live-harness/MarkovKitHarness/__init__.py', import.meta.url));
+const harness = fileURLToPath(new URL('../../tests/live-harness/SeedRunnerHarness/__init__.py', import.meta.url));
 const python = ['python3', 'python'].find((cmd) => spawnSync(cmd, ['--version']).status === 0);
 
 describe('Live harness script', () => {

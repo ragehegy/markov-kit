@@ -10,14 +10,14 @@ The text below is the handoff as received.
 
 ---
 
-# Handoff: Markov Kit 0.2.0 — UI changes on top of v2
+# Handoff: Seed Runner 0.2.0 — UI changes on top of v2
 
 This file lists what changes from the v2 handoff (`README.md`). Anything not mentioned here stays as in v2.
 
 Reference files in this folder:
 
-- `Markov Kit 0.2.0.dc.html`: the page with every state, the palettes, the Push banks, the control system and the wireframe.
-- `Markov Kit Device 0.2.0.dc.html`: the working prototype. Its props show every state: `output`, `status`, `target`, `dirty`, `theme`, `showPattern`, `expanded`, `tab`, `drums`.
+- `Seed Runner 0.2.0.dc.html`: the page with every state, the palettes, the Push banks, the control system and the wireframe.
+- `Seed Runner Device 0.2.0.dc.html`: the working prototype. Its props show every state: `output`, `status`, `target`, `dirty`, `theme`, `showPattern`, `expanded`, `tab`, `drums`.
 
 The prototype's generator is a stand-in. Keep the real engine.
 
@@ -151,7 +151,7 @@ Same structure as v2, with the sizes from §1 (tab bar M, everything else S, tab
 |---|---|---|
 | A clip on this track, at least as long as the pattern | Only the notes at the drums' pitches are replaced, from the clip start to the pattern's length. Other notes stay, and so does anything after the pattern's length. | Written to clip |
 | A clip on this track, shorter than the pattern | The clip is lengthened to fit, then written as above. | Clip lengthened |
-| An empty slot on this track, or nothing selected | A new clip, named after the seed (for example "Markov 1234"). | New clip created |
+| An empty slot on this track, or nothing selected | A new clip, named after the seed (for example "Runner 1234"). | New clip created |
 | A clip or slot on another track | Nothing is written. | Select a clip on this track |
 
 - "The drums' pitches" means the Note of every drum that isn't Rest or "off".

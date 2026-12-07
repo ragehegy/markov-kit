@@ -1,5 +1,5 @@
 name: Idea or feature request
-description: Suggest something that would make Markov Kit better
+description: Suggest something that would make Seed Runner better
 labels: [enhancement]
 body:
   - type: textarea

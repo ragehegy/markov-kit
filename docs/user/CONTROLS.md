@@ -1,6 +1,6 @@
 # Controls
 
-Markov Kit opens as a narrow strip with two columns, **Generate** and **Feel**. Two buttons at the
+Seed Runner opens as a narrow strip with two columns, **Generate** and **Feel**. Two buttons at the
 bottom fold out more:
 
 - **Pattern** shows the pattern view: every drum's hits, step by step.
@@ -9,7 +9,7 @@ bottom fold out more:
 Hover any control in Live to see the same help in the Info View. The names below are the ones
 Live shows in automation lanes, MIDI mapping and on Push.
 
-![Markov Kit with Pattern and Edit open, on the Chance tab](../assets/controls-overview.png)
+![Seed Runner with Pattern and Edit open, on the Chance tab](../assets/controls-overview.png)
 
 ## Generate
 

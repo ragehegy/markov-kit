@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { compareNotes, dropLeadIn, expectedNotes, SCENARIOS, toleranceAt } from './live-test-lib.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const HARNESS_SRC = join(ROOT, 'tests', 'live-harness', 'MarkovKitHarness');
+const HARNESS_SRC = join(ROOT, 'tests', 'live-harness', 'SeedRunnerHarness');
 const PORT = 9898;
 const REPLY_TIMEOUT_MS = 120000;
 const BAR_BEATS = 4; // the harness records in 4/4
@@ -33,11 +33,11 @@ function userLibrary() {
 }
 
 function install() {
-  const dest = join(userLibrary(), 'Remote Scripts', 'MarkovKitHarness');
+  const dest = join(userLibrary(), 'Remote Scripts', 'SeedRunnerHarness');
   mkdirSync(dest, { recursive: true });
   cpSync(HARNESS_SRC, dest, { recursive: true, filter: (src) => !src.includes('__pycache__') });
   console.info(`Installed the harness to ${dest}`);
-  console.info('Next: restart Live, then Preferences > Link, Tempo & MIDI > Control Surface: MarkovKitHarness.');
+  console.info('Next: restart Live, then Preferences > Link, Tempo & MIDI > Control Surface: SeedRunnerHarness.');
 }
 
 /** Send one JSON request to the harness and wait for its one-line JSON answer. */
@@ -63,7 +63,7 @@ export function request(payload, timeoutMs = REPLY_TIMEOUT_MS) {
     });
     socket.on('error', (e) => {
       clearTimeout(timer);
-      reject(new Error(`can't reach the harness on 127.0.0.1:${PORT} (${e.code}). Is Live running with the MarkovKitHarness control surface?`));
+      reject(new Error(`can't reach the harness on 127.0.0.1:${PORT} (${e.code}). Is Live running with the SeedRunnerHarness control surface?`));
     });
   });
 }

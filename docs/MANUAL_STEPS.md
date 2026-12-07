@@ -21,7 +21,7 @@ Before work starts:
 
 After Claude builds it:
 
-- [x] In Live, delete Markov Kit from a track and drag it in again from the browser (Live
+- [x] In Live, delete Seed Runner from a track and drag it in again from the browser (Live
       keeps the old version loaded until you do), or reopen your Set.
 - [x] Look at the new layout: does everything fit, is anything hard to read or click?
 - [x] Click each page tab (Drums, Rolls, Rules) and check the right controls appear.
@@ -47,13 +47,13 @@ After Claude builds it:
   next updated with v0.2.0, unless the owner asks sooner.
 - [x] macOS: the device in `User Library/.../Max MIDI Effect/Imported` updated to v0.1.3
       (Claude, 2026-12-06); DnB groove loads it.
-- [ ] Windows: copy the v0.1.3 `Markov Kit.amxd` into the same `Imported` folder there.
+- [ ] Windows: copy the v0.1.3 `Seed Runner.amxd` into the same `Imported` folder there.
 - [ ] Re-save the DnB groove preset from v0.1.3, so its Drums value matches its drum list.
 - [ ] Still open: the Windows pass on Live 11 (config C) with the Live test.
 
 ## v0.1.2 (2026-12-06)
 
-- [x] maxforlive.com: upload the v0.1.2 `device/Markov Kit.amxd` and set the version to 0.1.2
+- [x] maxforlive.com: upload the v0.1.2 `device/Seed Runner.amxd` and set the version to 0.1.2
       (the description from v0.1.1 stays). Checked 2026-12-06: the listing shows 0.1.2.
 - [ ] When your Windows PC has Live 11 Suite: tell Claude, for the Windows pass (v0.1.3).
 - [x] GitHub ruleset for `main`: replace the old required check with the three new ones
@@ -62,10 +62,10 @@ After Claude builds it:
 
 ## v0.1.1 (2026-12-06)
 
-- [x] maxforlive.com: upload the v0.1.1 `device/Markov Kit.amxd`, set the version to 0.1.1, and
+- [x] maxforlive.com: upload the v0.1.1 `device/Seed Runner.amxd`, set the version to 0.1.1, and
       add the new first line of the description ("NEEDS LIVE SUITE, or Live Standard with the
       Max for Live add-on...") from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md).
-- [ ] In your own Sets, re-add Markov Kit from the browser to get v0.1.1 (Edit > Drums shows
+- [ ] In your own Sets, re-add Seed Runner from the browser to get v0.1.1 (Edit > Drums shows
       the version).
 
 ## UI v2, milestone 7 (docs)
@@ -134,7 +134,7 @@ After Claude builds it:
 ## Phase 3 leftover: demo media (later, when you say so)
 
 - [x] Claude took the screenshots and the GIF in the background (2026-12-01) on a demo track
-      ("Markov Kit demo", 909 Core Kit): `docs/assets/quick-start-device.png`,
+      ("Seed Runner demo", 909 Core Kit): `docs/assets/quick-start-device.png`,
       `controls-overview.png`, `hero.gif` (16 real frames, one per step, 64 BPM).
 - [x] Rules screenshot: the owner clicked **Rules** (the tab doesn't take background clicks);
       Claude added three rules and took `docs/assets/rules-page.png` (2026-12-01).
@@ -176,7 +176,7 @@ note lengths in automated tests. You:
 - [x] **Launch blocker:** maxforlive.com listing created and the device uploaded by the owner
       (2026-12-01): https://maxforlive.com/library/device/17588/markov-kit Claude updates its description and guide when asked.
 - [x] Update the maxforlive.com listing (owner, 2026-12-01: v0.1.0 file, images and text). Upload
-      `device/Markov Kit.amxd` and the images, and paste the text (or use the Claude prompt)
+      `device/Seed Runner.amxd` and the images, and paste the text (or use the Claude prompt)
       from [release/RELEASE_v0.1.0.md](release/RELEASE_v0.1.0.md#3-maxforlivecom-listing-owner-updates-it-with-their-account).
 
 ## Phase 6: project hygiene
