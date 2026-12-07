@@ -505,6 +505,7 @@ function defaultDev() {
     velocity: 100,
     gate: 0.5,
     division: 16,
+    clipMode: false,
     autoRegen: false,
     rollChance: filled(LIMITS.maxStates, 0),
     roll: { count: 1, offset: 0.5, velScale: 0.55 },
@@ -570,9 +571,15 @@ function randomSeed() {
 /** Roll params changed: recompute ONLY the roll layer. Sequence untouched. */
 function recomputeRolls() {
   setDev({ rolls: computeRolls(dev.sequence, dev.states, dev.rollChance, dev.roll, dev.activeSeed) });
+  clipChanged();
 }
 
 /** Params that affect the sequence changed: regenerate or flag as dirty. */
+/** Instant controls changed what Write would write: update the Write look (deferred to the UI thread). */
+function clipChanged() {
+  if (dev.clipMode && dev.ready) outlet(OUT_DISPLAY, "refresh");
+}
+
 function paramsChanged() {
   if (!dev.ready) return;
   if (dev.autoRegen) regenerateWith(dev.seeded ? dev.seed : randomSeed());
@@ -692,6 +699,7 @@ function playAbsStep(abs) {
 }
 
 function emitStep(idx) {
+  if (dev.clipMode) return; // Clip mode: the clip plays the notes
   var st = dev.states[dev.sequence[idx]];
   if (!st || st.isRest || st.note < 0) return;
   var len = stepMs();
@@ -968,7 +976,7 @@ function patternModel() {
     }
     rows.push({ name: dev.states[s].name, color: rows.length, cells: cells });
   }
-  var model = { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
+  var model = { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, behind: dev.clipMode && clipWaiting(), rows: rows };
   var overlay = ruleOverlay(rows);
   if (overlay) model.rule = overlay;
   return model;
@@ -1090,6 +1098,7 @@ function refreshUI() {
   if (drumsBox) drumsBox.message("set", n); // follow the drum list; "set" doesn't output
   applyVisibility();
   applyStates();
+  applyClipUI();
   applyDrumColors();
   sendPatternView();
   sendChanceView();
@@ -1306,6 +1315,157 @@ function startAutomap() {
 
 
 // ---------------------------------------------------------------------------
+// CLIP OUTPUT: the pattern as clip notes, and Write into the selected clip slot
+// ---------------------------------------------------------------------------
+
+/**
+ * Pure: the pattern of `d` as Live clip notes, in beats from the clip start.
+ * { length, pitches (the notes it owns: not Rest, not off), notes: [{pitch, start_time,
+ * duration, velocity}] }. Rolls become extra notes inside their step; each note ends where
+ * the next hit of the step starts.
+ */
+function clipNotes(d) {
+  var stepBeats = 4 / d.division;
+  var notes = [];
+  var pitches = [];
+  for (var s = 0; s < d.states.length; s++) {
+    var st = d.states[s];
+    if (!st.isRest && st.note >= 0 && pitches.indexOf(st.note) < 0) pitches.push(st.note);
+  }
+  for (var i = 0; i < d.sequence.length; i++) {
+    var state = d.states[d.sequence[i]];
+    if (!state || state.isRest || state.note < 0) continue;
+    var hits = [{ frac: 0, velocity: d.velocity }];
+    var graces = d.rolls[i] || [];
+    for (var g = 0; g < graces.length; g++) {
+      var frac = graces[g].delayFrac;
+      if (frac > hits[hits.length - 1].frac && frac < 1) hits.push({ frac: frac, velocity: clamp(Math.round(d.velocity * graces[g].velScale), 1, 127) });
+    }
+    for (var h = 0; h < hits.length; h++) {
+      var end = h + 1 < hits.length ? hits[h + 1].frac : 1;
+      notes.push({
+        pitch: state.note,
+        start_time: (i + hits[h].frac) * stepBeats,
+        duration: Math.min(d.gate, end - hits[h].frac) * stepBeats,
+        velocity: hits[h].velocity
+      });
+    }
+  }
+  return { length: d.sequence.length * stepBeats, pitches: pitches, notes: notes };
+}
+
+
+var clipOut = { result: null, resultPrint: "", written: "" }; // not stored with the Set
+
+/** The pattern showing, as a comparable string (what Write would write). */
+function clipPrint() {
+  return JSON.stringify(clipNotes(dev));
+}
+
+/** Does the clip lag behind the pattern showing (nothing written yet, or changed since)? */
+function clipWaiting() {
+  return clipOut.written !== clipPrint();
+}
+
+/** The message line: {text, kind: dim | normal | accent}. An outcome shows until anything changes. */
+function clipStatus() {
+  if (clipOut.result && clipOut.resultPrint === clipPrint()) return clipOut.result;
+  if (!clipOut.written) return { text: "Nothing written yet", kind: "dim" };
+  return { text: "", kind: "normal" };
+}
+
+/** The slot Write goes to: the selected one if it's on this track, else the first empty slot here. */
+function clipTarget() {
+  var track = liveApi(THIS_TRACK);
+  var selected = liveApi("live_set view highlighted_clip_slot");
+  if (Number(selected.id) !== 0) {
+    var path = selected.unquotedpath;
+    if (Number(liveApi(path + " canonical_parent").id) !== Number(track.id)) return { error: "Select a clip on this track" };
+    return { path: path };
+  }
+  var n = track.getcount("clip_slots");
+  for (var i = 0; i < n; i++) {
+    var slot = THIS_TRACK + " clip_slots " + i;
+    if (Number(liveApi(slot).get("has_clip")) === 0) return { path: liveApi(slot).unquotedpath };
+  }
+  return { error: "No empty slot on this track" };
+}
+
+function shifted(notes, by) {
+  return notes.map(function (n) { return { pitch: n.pitch, start_time: n.start_time + by, duration: n.duration, velocity: n.velocity }; });
+}
+
+/** Writes `out` (from clipNotes) into the clip slot at `path`; returns the outcome text. */
+function writeClip(path, out) {
+  var slot = liveApi(path);
+  if (Number(slot.get("has_clip")) === 0) {
+    slot.call("create_clip", out.length);
+    var fresh = liveApi(path + " clip");
+    fresh.set("name", "Runner " + dev.activeSeed);
+    if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
+    return "New clip created";
+  }
+  var clip = liveApi(path + " clip");
+  var start = Number(clip.get("start_marker"));
+  var lengthened = Number(clip.get("length")) < out.length;
+  if (lengthened) {
+    clip.set("end_marker", start + out.length);
+    clip.set("loop_end", Number(clip.get("loop_start")) + out.length);
+  }
+  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, out.length))).notes || [];
+  var ids = [];
+  for (var i = 0; i < old.length; i++) if (out.pitches.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
+  if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
+  if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
+  return lengthened ? "Clip lengthened" : "Written to clip";
+}
+
+/** write <1>: from the Write button (0 = release). Only in Clip mode. */
+function write(v) {
+  if (toInt(v, 1) === 0 || !dev.clipMode || typeof LiveAPI === "undefined") return;
+  var print = clipPrint();
+  try {
+    var target = clipTarget();
+    if (target.error) {
+      clipOut = withChanges(clipOut, { result: { text: target.error, kind: "accent" }, resultPrint: print });
+    } else {
+      var text = writeClip(target.path, clipNotes(dev));
+      clipOut = { result: { text: text, kind: "normal" }, resultPrint: print, written: print };
+    }
+  } catch (e) {
+    post("Seed Runner: Write failed: " + e.message + "\n");
+    clipOut = withChanges(clipOut, { result: { text: "Write failed", kind: "accent" }, resultPrint: print });
+  }
+  applyClipUI();
+  sendPatternView();
+}
+
+/** clipmode <0|1>: from the Clip toggle. On = the device is silent and Write is active. */
+function clipmode(v) {
+  setDev({ clipMode: toInt(v, 0) !== 0 });
+  applyClipUI();
+  sendPatternView();
+}
+
+/** Write button look and the message line (UI thread only). */
+function applyClipUI() {
+  if (!self.patcher) return;
+  var writeButton = findLive("Write");
+  var waiting = dev.clipMode && clipWaiting();
+  if (writeButton) {
+    setColor(writeButton, "textcolor", !dev.clipMode ? COLOR_DIM : waiting ? COLOR_ACCENT : COLOR_TEXT);
+    setColor(writeButton, "bordercolor", waiting ? COLOR_ACCENT : COLOR_NONE);
+  }
+  var line = self.patcher.getnamed("ui_lbl_clipmsg");
+  if (line) {
+    var st = clipStatus();
+    line.message("hidden", dev.clipMode ? 0 : 1);
+    line.message("set", st.text);
+    setColor(line, "textcolor", st.kind === "accent" ? COLOR_ACCENT : st.kind === "dim" ? COLOR_DIM : COLOR_TEXT);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // MESSAGE HANDLERS (Max calls the global function named like the message)
 // ---------------------------------------------------------------------------
 
@@ -1323,7 +1483,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   regenerateWith(dev.seed);
   store();
@@ -1430,10 +1590,12 @@ function autoregen(v) {
 
 function velocity(v) {
   setDev({ velocity: clamp(toInt(v, 100), 1, 127) });
+  clipChanged();
 }
 
 function gate(v) {
   setDev({ gate: clamp(toNum(v, 0.5), 0.01, 1) });
+  clipChanged();
 }
 
 /** Step size as note division: 4, 8, 16 or 32. Also retimes the [metro]. */
@@ -1837,6 +1999,9 @@ if (typeof module !== "undefined" && module.exports) {
     rulesModel: rulesModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf,
-    mapNotesToPads: mapNotesToPads
+    mapNotesToPads: mapNotesToPads,
+    clipNotes: clipNotes,
+    clipStatus: clipStatus,
+    clipWaiting: clipWaiting
   };
 }

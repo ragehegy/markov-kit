@@ -4,11 +4,26 @@
 // as Live does.
 
 export type FakePad = { note: number; name: string; filled: boolean };
+export type FakeNote = { note_id: number; pitch: number; start_time: number; duration: number; velocity: number };
+export type FakeClip = { name: string; length: number; start_marker: number; loop_start: number; loop_end: number; end_marker: number; notes: FakeNote[] };
 type Observer = { path: string; property: string; callback: (args: unknown[]) => void };
 
 export class FakeLive {
   devices: { id: number; kind: 'self' | 'rack' | 'synth'; pads?: FakePad[] }[] = [{ id: 1, kind: 'self' }];
   observers: Observer[] = [];
+  /** Clip slots of this track (0) and another track (1); null = empty. */
+  slots: (FakeClip | null)[][] = [[null, null, null], [null, null, null]];
+  highlighted: [number, number] | null = [0, 0];
+  nextNoteId = 1;
+  calls: string[] = [];
+
+  clip(notes: Omit<FakeNote, 'note_id'>[], length = 4, track = 0, slot = 0): this {
+    this.slots[track][slot] = {
+      name: 'mine', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length,
+      notes: notes.map((n) => ({ ...n, note_id: this.nextNoteId++ })),
+    };
+    return this;
+  }
 
   withRack(pads: { note: number; name: string }[], id = 2): this {
     const all: FakePad[] = Array.from({ length: 128 }, (_, n) => ({ note: n, name: `n${n}`, filled: false }));
@@ -39,7 +54,17 @@ export class FakeLive {
     }
   }
 
-  private resolve(path: string): { kind: string; device?: number; pad?: number } {
+  private resolve(path: string): { kind: string; device?: number; pad?: number; track?: number; slot?: number } {
+    if (path === 'live_set view highlighted_clip_slot') {
+      return this.highlighted ? { kind: 'slot', track: this.highlighted[0], slot: this.highlighted[1] } : { kind: 'none' };
+    }
+    let s = /^live_set tracks (\d+) clip_slots (\d+)( clip| canonical_parent)?$/.exec(path.replace(/^this_device canonical_parent/, 'live_set tracks 0'));
+    if (s) {
+      const kind = s[3] === ' clip' ? 'clip' : s[3] === ' canonical_parent' ? 'trackof' : 'slot';
+      return { kind, track: Number(s[1]), slot: Number(s[2]) };
+    }
+    s = /^live_set tracks (\d+)$/.exec(path);
+    if (s && s[1] !== '0') return { kind: 'othertrack', track: Number(s[1]) };
     const p = path.replace(/^this_device canonical_parent/, 'track').replace(/^live_set tracks 0/, 'track');
     if (p === 'this_device') return { kind: 'self' };
     if (p === 'track') return { kind: 'track' };
@@ -58,15 +83,62 @@ export class FakeLive {
       const path = (callback ? b : (a as string)) || '';
       const where = live.resolve(path);
       const device = where.device !== undefined ? live.devices[where.device] : undefined;
+      const slotClip = () => (where.track !== undefined ? live.slots[where.track][where.slot!] : null);
       this.path = path;
-      this.unquotedpath = path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
-      this.id = where.kind === 'self' ? 1 : where.kind === 'device' && device ? device.id : 0;
+      this.unquotedpath =
+        where.kind === 'slot' && path === 'live_set view highlighted_clip_slot'
+          ? `live_set tracks ${where.track} clip_slots ${where.slot}`
+          : path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
+      const trackId = (t: number) => 100 + t;
+      this.id =
+        where.kind === 'self' ? 1
+          : where.kind === 'device' && device ? device.id
+            : where.kind === 'track' ? trackId(0)
+              : where.kind === 'trackof' ? trackId(where.track!)
+                : where.kind === 'slot' ? 200 + where.track! * 10 + where.slot!
+                  : 0;
+      this.call = (fn: string, ...args: unknown[]) => {
+        live.calls.push(fn);
+        const clip = slotClip();
+        if (where.kind === 'slot' && fn === 'create_clip') {
+          const length = Number(args[0]);
+          live.slots[where.track!][where.slot!] = { name: '', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length, notes: [] };
+          return undefined;
+        }
+        if (where.kind === 'clip' && clip) {
+          if (fn === 'get_notes_extended') {
+            const [p0, span, t0, tspan] = args.map(Number);
+            const notes = clip.notes.filter((n) => n.pitch >= p0 && n.pitch < p0 + span && n.start_time >= t0 && n.start_time < t0 + tspan);
+            return JSON.stringify({ notes });
+          }
+          if (fn === 'remove_notes_by_id') {
+            const ids = args.map(Number);
+            clip.notes = clip.notes.filter((n) => !ids.includes(n.note_id));
+            return undefined;
+          }
+          if (fn === 'add_new_notes') {
+            const dict = args[0] as { notes: Omit<FakeNote, 'note_id'>[] };
+            clip.notes = [...clip.notes, ...dict.notes.map((n) => ({ ...n, note_id: live.nextNoteId++ }))];
+            return undefined;
+          }
+        }
+        throw new Error(`fake Live: no ${fn} on ${path}`);
+      };
+      this.set = (prop: string, value: unknown) => {
+        const clip = slotClip();
+        if (where.kind !== 'clip' || !clip) throw new Error(`fake Live: can't set ${prop} on ${path}`);
+        (clip as Record<string, unknown>)[prop] = prop === 'name' ? String(value) : Number(value);
+        if (prop === 'end_marker' || prop === 'loop_end') clip.length = Math.max(clip.loop_end, clip.end_marker) - clip.start_marker;
+      };
       this.getcount = (prop: string) => {
+        if (where.kind === 'track' && prop === 'clip_slots') return live.slots[0].length;
         if (where.kind === 'track' && prop === 'devices') return live.devices.length;
         if (where.kind === 'pad' && prop === 'chains') return device?.pads?.[where.pad!]?.filled ? 1 : 0;
         return 0;
       };
       this.get = (prop: string) => {
+        if (where.kind === 'slot' && prop === 'has_clip') return [slotClip() ? 1 : 0];
+        if (where.kind === 'clip' && slotClip()) return [(slotClip() as Record<string, unknown>)[prop]];
         if (where.kind === 'device' && prop === 'can_have_drum_pads') return [device?.kind === 'rack' ? 1 : 0];
         if (where.kind === 'pad' && device?.pads) {
           const pad = device.pads[where.pad!];

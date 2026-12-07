@@ -143,6 +143,29 @@ the first factory kit, here the 505 Core Kit, after the device and empties pad C
 **Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
 change, not only JavaScript.
 
+## Clip output: built (2026-12-07)
+
+- **Controls:** `Clip` (live.text toggle, automatable, default off) and `Write` (live.text
+  button, automatable so Push can press it) at the bottom of the Generate column, wired
+  `prepend clipmode` / `prepend write` into `markov.js`. The Generate column follows the
+  handoff's rects, except the Seed box stays 52 px wide (44 px doesn't fit 8 digits; its label
+  shrinks to 20 px instead).
+- **Engine:** `clipNotes(dev)` turns the pattern showing into clip notes (rolls as extra notes
+  inside their step, each note ending where the step's next hit starts). In Clip mode the device
+  sends no notes.
+- **Write:** to the selected slot if it's on this track, else the first empty slot here; a slot
+  on another track shows "Select a clip on this track". An empty slot gets a new clip named
+  "Runner <seed>"; an existing clip loses only its notes on the pitches the device plays,
+  inside the pattern length from the clip start, and is lengthened if shorter.
+- **Look:** Write is dim while Clip is off, accent text and outline while the clip lags the
+  pattern showing, plain when it matches; the pattern view gets a 1 px accent frame while it
+  lags. The message line (68 x 20, above Write) shows "Nothing written yet" (dim), the last
+  Write's outcome until anything changes, or the accent hint; hidden while Clip is off; not
+  stored with the Set.
+- **Tests:** `clip-notes.test.ts`, `clip-write.test.ts` (fake Live with clip slots),
+  `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
+  button press, and the layout of the new controls.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)

@@ -91,15 +91,15 @@ describe('device layout', () => {
     }
   });
 
-  it('adds the Pattern and Edit toggles, stored but not automatable, wired into markov.js', () => {
+  it('adds Pattern and Edit (stored, not automatable), Clip and Write (automatable), wired into markov.js', () => {
     const markov = byVar('markov')!;
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     for (const spec of NEW_TOGGLES) {
       const toggle = byVar(spec.varname)!;
       const pre = byVar(`${spec.varname}_prepend`)!;
       expect(toggle.maxclass).toBe('live.text');
-      expect(toggle.mode).toBe(1);
-      expect(toggle.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
+      expect(toggle.mode).toBe(spec.mode ?? 1);
+      expect(toggle.saved_attribute_attributes.valueof.parameter_invisible).toBe(spec.automatable ? 0 : 1);
       expect(pre.text).toBe(`prepend ${spec.message}`);
       expect(links).toContain(`${toggle.id}>${pre.id}`);
       expect(links).toContain(`${pre.id}>${markov.id}`);
