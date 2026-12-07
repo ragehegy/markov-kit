@@ -241,19 +241,27 @@ row (what each text says now and the agreed text): the Claude Doc
 Visible labels (tabs, the Chance heading, the Map footer, the Normalize button) go to the design
 session with the other v0.2.0 UI changes; hover text and docs need no design step.
 
+Until the tab is renamed, the Page help says "Drums: names, notes, rest and start" and the Edit
+help says "rolls, rules and the notes"; both switch to "Map" with the tab. The Repeats help keeps
+"(Stickiness)" in its title, because that is the name Live shows for its automation.
+
 ## Auto-map drum notes (approved by the owner, 2026-12-07)
 
 - **Where:** only a Drum Rack on the same track, after the device. Third-party drum plugins
   don't expose pad names, so with no Drum Rack nothing changes.
-- **Matching:** each drum's name is matched to a filled pad's name, case-insensitive, with a
-  small alias list (Kick: Kick, BD, Bass Drum; Snare: Snare, SD; Hats: Hat, HH, Closed Hat;
-  Clap: Clap, CP; Tom, Ride, Perc by name). The first pad that matches wins; a pad is used by
-  one drum only. Rest is never mapped. Works well on Ableton's factory kits; custom pad names
-  may not match.
+- **Matching:** each note's name is matched to a filled pad's name as whole words,
+  case-insensitive, with aliases (Kick: Kick, Kickdrum, Bassdrum, Bass Drum, BD, KD; Snare:
+  Snare, Snaredrum, SN, SD; Hats: Hat, Hihat, HH, CH, OH; Clap: Clap, Handclap, CP; Perc: Perc,
+  Rim, Rimshot, Conga, Bongo, Shaker, Cowbell, Tambourine, Timbale; Tom, Ride and custom names
+  by name). "Tom" never matches inside "Custom". The best pad wins: a closed hat over an open
+  or pedal hat, a plain snare over a snare rim or ghost; equal fits go to the lower pad. A pad
+  is used by one note only. Rest is never mapped. Works well on Ableton's factory kits; custom
+  pad names may not match.
 - **When:** on device load, a drum keeps its saved note if that pad is still filled, so saved
   Sets and presets don't change; drums whose pad is empty are mapped by name. When the kit or
   pads change, every drum is mapped again by name.
-- **No match:** the drum keeps its current note.
+- **No match:** the note keeps its current pitch, unless another note just took that pad; then
+  it moves to the lowest free filled pad, so two notes never play the same pad.
 - **Manual edits:** a hand-set note stays until the next kit or pad change.
 - **Pattern:** notes don't feed the sequence, so the same settings still give the same pattern.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit

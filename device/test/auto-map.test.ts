@@ -30,7 +30,7 @@ const FACTORY_KIT: Pad[] = [
 const notes = (states: State[]) => states.map((s) => s.note);
 
 describe('mapNotesToPads', () => {
-  it('maps factory kit names on a kit change, first matching pad wins', () => {
+  it('maps factory kit names on a kit change; equal fits go to the lower pad', () => {
     const kit: Pad[] = [
       { note: 48, name: 'BD Deep' },
       { note: 50, name: 'SD Tight' },
@@ -60,6 +60,41 @@ describe('mapNotesToPads', () => {
     ].map(([note, name]) => ({ note: note as number, name: name as string }));
     const all: State[] = ['Kick', 'Snare', 'Hats', 'Perc', 'Rest', 'Tom', 'Ride', 'Clap'].map((name, i) => ({ name, note: 100 + i, isRest: name === 'Rest' }));
     expect(notes(map(all, kit505, 'change'))).toEqual([36, 38, 42, 37, 104, 44, 51, 39]);
+  });
+
+  it('never puts two notes on one pad: an unmatched note moves off a taken pitch', () => {
+    const states: State[] = [...DEFAULTS, { name: 'Ride', note: 51, isRest: false }];
+    // Perc matches the Shaker on 51; Ride has no pad, so it moves to a free filled pad
+    const kit: Pad[] = [{ note: 36, name: 'Kick' }, { note: 38, name: 'Snare' }, { note: 42, name: 'Closed Hat' }, { note: 45, name: 'Fx' }, { note: 51, name: 'Shaker' }];
+    const out = notes(map(states, kit, 'change'));
+    expect(out).toEqual([36, 38, 42, 51, -1, 45]);
+  });
+
+  it('an unmatched note keeps a pitch nobody else took', () => {
+    const states: State[] = [{ name: 'Kick', note: 0, isRest: false }, { name: 'Zap', note: 60, isRest: false }];
+    expect(notes(map(states, [{ note: 36, name: 'Kick' }, { note: 60, name: 'Lead' }], 'change'))).toEqual([36, 60]);
+  });
+
+  it('matches whole words only: Tom is not in Custom or Bottom, Hat not in Chat, Ride not in Override', () => {
+    const states: State[] = [
+      { name: 'Tom', note: 1, isRest: false },
+      { name: 'Hats', note: 2, isRest: false },
+      { name: 'Ride', note: 3, isRest: false },
+    ];
+    const kit: Pad[] = [{ note: 40, name: 'Custom' }, { note: 41, name: 'Bottom' }, { note: 42, name: 'Chat' }, { note: 43, name: 'Override' }];
+    expect(notes(map(states, kit, 'change'))).toEqual([1, 2, 3]);
+  });
+
+  it('picks the best pad, not the lowest: closed hat over open hat, plain snare over snare rim', () => {
+    const states: State[] = [{ name: 'Snare', note: 0, isRest: false }, { name: 'Hats', note: 0, isRest: false }];
+    const kit: Pad[] = [{ note: 37, name: 'Snare Rim' }, { note: 38, name: 'Snare' }, { note: 40, name: 'Open Hat' }, { note: 42, name: 'Closed Hat' }];
+    expect(notes(map(states, kit, 'change'))).toEqual([38, 42]);
+  });
+
+  it('knows SN, CH, OH, KD', () => {
+    const states: State[] = [{ name: 'Kick', note: 0, isRest: false }, { name: 'Snare', note: 0, isRest: false }, { name: 'Hats', note: 0, isRest: false }];
+    expect(notes(map(states, [{ note: 35, name: 'KD 1' }, { note: 40, name: 'SN' }, { note: 44, name: 'OH' }, { note: 46, name: 'CH' }], 'change'))).toEqual([35, 40, 46]);
+    expect(notes(map(states.slice(2), [{ note: 44, name: 'OH' }], 'change'))).toEqual([44]);
   });
 
   it('does not read short aliases inside longer words', () => {

@@ -18,16 +18,16 @@ export const CONTROLS = {
   Normalize: { shortName: 'Even Out', title: 'Even out', text: 'Scale every row of the chance table so it adds up to 1. The balance between cells stays the same.' },
   Reset: { shortName: 'Reset', title: 'Reset', text: 'Back to the factory state: default notes, chances and knobs, no rules.' },
   Density: { shortName: 'Busy', title: 'Busy', text: 'Less or more silence. Works on the note marked Rest. The chance table itself is not changed.' },
-  Stickiness: { shortName: 'Repeats', title: 'Repeats', text: 'Right: notes tend to repeat. Left: notes change more often. The chance table itself is not changed.' },
+  Stickiness: { shortName: 'Repeats', title: 'Repeats (Stickiness)', text: 'Right: notes tend to repeat. Left: notes change more often. The chance table itself is not changed.' },
   'Roll Count': { shortName: 'Hits', title: 'Roll Hits', text: 'How many extra hits a roll adds (1 to 4).' },
   'Roll Offset': { shortName: 'Where', title: 'Roll Where', text: 'Where in the step the roll starts. 0.5 means halfway through the step.' },
   'Roll Velocity': { shortName: 'Volume', title: 'Roll Volume', text: 'How loud the roll is, compared with the main hit.' },
   'Remove Rule': { shortName: 'Remove Rule', title: 'Remove Rule', text: 'Delete the selected rule.' },
   'Clear Rules': { shortName: 'Clear Rules', title: 'Clear all rules', text: 'Delete all rules.' },
   Pattern: { shortName: 'Pattern', title: 'Pattern', text: 'Show or hide the pattern view next to the controls.' },
-  Edit: { shortName: 'Edit', title: 'Edit', text: 'Show or hide the editor: the chance table, rolls, rules and the map.' },
+  Edit: { shortName: 'Edit', title: 'Edit', text: 'Show or hide the editor: the chance table, rolls, rules and the notes.' },
   'Chance Mode': { shortName: 'Mode', title: 'Size | Edge', text: 'Size: drag a segment, the row rebalances. Edge: drag the border between two neighbours; only those two change.' },
-  Page: { shortName: 'Page', title: 'Editor page', text: 'Chance: the next-drum chances. Rolls: extra hits per drum. Rules: favour or block a drum on chosen steps. Drums: names, notes, rest and start drum.' },
+  Page: { shortName: 'Page', title: 'Editor page', text: 'Chance: what plays next. Rolls: extra hits per note. Rules: favour or block a note on chosen steps. Drums: names, notes, rest and start.' },
 };
 
 for (let i = 1; i <= 8; i += 1) {

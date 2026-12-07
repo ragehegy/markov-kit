@@ -1111,77 +1111,103 @@ function refreshUI() {
 // AUTO-MAP NOTES: each note's pitch from the pad names of a Drum Rack after the device
 // ---------------------------------------------------------------------------
 
-/** Pad-name words that mean a default note (lower case). Other names match themselves. */
+/**
+ * How pad names are read for each default note (lower case). words: names that match;
+ * "bass drum" = two words in a row. worse: words that make a pad a poorer fit (an
+ * open hat for Hats, a rim for Snare). Other note names match themselves.
+ */
 var NOTE_ALIASES = {
-  kick: ["kick", "bd", "bass drum", "bassdrum", "kickdrum"],
-  snare: ["snare", "sd"],
-  hats: ["hat", "hats", "hihat", "hh", "closed hat"],
-  clap: ["clap", "cp"],
-  tom: ["tom"],
-  ride: ["ride"],
-  perc: ["perc", "rim", "rimshot", "conga", "bongo", "shaker", "cowbell", "tambourine", "timbale"]
+  kick: { words: ["kick", "kickdrum", "bassdrum", "bass drum", "bd", "kd"], worse: [] },
+  snare: { words: ["snare", "snaredrum", "sn", "sd"], worse: ["rim", "side", "ghost", "roll", "flam"] },
+  hats: { words: ["closed hat", "closed hihat", "ch", "hihat", "hat", "hats", "hh", "oh"], worse: ["open", "oh", "pedal"] },
+  clap: { words: ["clap", "handclap", "cp"], worse: [] },
+  tom: { words: ["tom"], worse: [] },
+  ride: { words: ["ride"], worse: ["bell"] },
+  perc: { words: ["perc", "rim", "rimshot", "conga", "bongo", "shaker", "cowbell", "tambourine", "timbale"], worse: [] }
 };
 
 function nameWords(text) {
   return String(text).toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 0; });
 }
 
-/**
- * Does a pad name contain the alias? Short aliases (BD, SD, HH, CP) must be a whole word;
- * longer ones may start or end a word ("Snaredrum", "Handclap") or be followed by a number
- * ("kick2"). Aliases of two words match two words in a row.
- */
+/** A whole word, or the word followed by a number ("kick2"). Never part of a longer word. */
+function wordMatches(word, alias) {
+  return word === alias || (word.indexOf(alias) === 0 && /^[0-9]+$/.test(word.slice(alias.length)));
+}
+
+/** Does the pad name hold the alias as whole words in a row ("Bass Drum 1", "KD 1")? */
 function padNameMatches(padName, alias) {
   var words = nameWords(padName);
   var want = nameWords(alias);
   if (!want.length) return false;
   for (var i = 0; i + want.length <= words.length; i++) {
     var ok = true;
-    for (var j = 0; j < want.length && ok; j++) ok = wordMatches(words[i + j], want[j], want.length === 1);
+    for (var j = 0; j < want.length && ok; j++) ok = wordMatches(words[i + j], want[j]);
     if (ok) return true;
   }
   return false;
 }
 
-function wordMatches(word, alias, alone) {
-  if (word === alias) return true;
-  if (!alone || alias.length < 3) return false;
-  var at = word.indexOf(alias);
-  return at === 0 || (at > 0 && at === word.length - alias.length);
-}
-
 function aliasesOf(name) {
   var key = String(name).toLowerCase();
-  return NOTE_ALIASES.hasOwnProperty(key) ? NOTE_ALIASES[key] : [key];
+  return NOTE_ALIASES.hasOwnProperty(key) ? NOTE_ALIASES[key] : { words: [key], worse: [] };
+}
+
+/** How well a pad fits a note: null = no match, else the number of poorer-fit words (lower is better). */
+function padScore(padName, aliases) {
+  var hit = false;
+  for (var a = 0; a < aliases.words.length && !hit; a++) hit = padNameMatches(padName, aliases.words[a]);
+  if (!hit) return null;
+  var worse = 0;
+  for (var w = 0; w < aliases.worse.length; w++) if (padNameMatches(padName, aliases.worse[w])) worse++;
+  return worse;
+}
+
+/** The free pad that fits a note best (ties: the lower note), or null. */
+function bestPad(name, pads, used) {
+  var aliases = aliasesOf(name);
+  var best = null;
+  var bestScore = 0;
+  for (var i = 0; i < pads.length; i++) {
+    if (used[pads[i].note]) continue;
+    var score = padScore(pads[i].name, aliases);
+    if (score !== null && (best === null || score < bestScore)) { best = pads[i]; bestScore = score; }
+  }
+  return best;
 }
 
 /**
  * Pure: new states with each note's pitch taken from the filled pads ({note, name}) of a
  * Drum Rack. mode "load": a note keeps its pitch while that pad is filled (saved Sets don't
  * change), the rest are mapped by name. mode "change" (kit or pads changed): all are mapped
- * by name. A pad goes to one note only, the lowest matching pad first; Rest is never mapped;
- * no match keeps the current pitch.
+ * by name, to the pad that fits best. Rest is never mapped. Two notes never share a pad: a
+ * note with no match keeps its pitch unless another note took it, then it moves to the
+ * lowest free filled pad (if there is one).
  */
 function mapNotesToPads(states, pads, mode) {
   var sorted = pads.slice().sort(function (a, b) { return a.note - b.note; });
+  var filled = {};
+  for (var f = 0; f < sorted.length; f++) filled[sorted[f].note] = true;
   var used = {};
-  var keep = states.map(function (s) {
-    if (s.isRest || mode !== "load") return false;
-    for (var i = 0; i < sorted.length; i++) if (sorted[i].note === s.note && !used[s.note]) { used[s.note] = true; return true; }
-    return false;
+  var notes = states.map(function () { return null; });
+  states.forEach(function (s, k) {
+    if (!s.isRest && mode === "load" && filled[s.note] && !used[s.note]) { used[s.note] = true; notes[k] = s.note; }
   });
-  return states.map(function (s, k) {
-    if (s.isRest || keep[k]) return withChanges(s, {});
-    var aliases = aliasesOf(s.name);
-    for (var i = 0; i < sorted.length; i++) {
-      var pad = sorted[i];
-      if (used[pad.note]) continue;
-      for (var a = 0; a < aliases.length; a++) {
-        if (padNameMatches(pad.name, aliases[a])) { used[pad.note] = true; return withChanges(s, { note: pad.note }); }
+  states.forEach(function (s, k) {
+    if (s.isRest || notes[k] !== null) return;
+    var pad = bestPad(s.name, sorted, used);
+    if (pad) { used[pad.note] = true; notes[k] = pad.note; }
+  });
+  if (sorted.length) {
+    states.forEach(function (s, k) {
+      if (s.isRest || notes[k] !== null) return;
+      if (!used[s.note]) { used[s.note] = true; notes[k] = s.note; return; }
+      for (var i = 0; i < sorted.length; i++) {
+        if (!used[sorted[i].note]) { used[sorted[i].note] = true; notes[k] = sorted[i].note; return; }
       }
-    }
-    return withChanges(s, {});
-  });
+    });
+  }
+  return states.map(function (s, k) { return withChanges(s, notes[k] === null ? {} : { note: notes[k] }); });
 }
 
 // ---------------------------------------------------------------------------
