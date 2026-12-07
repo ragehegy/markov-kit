@@ -94,7 +94,7 @@ export function applyUiText(doc, version, js) {
       shortById[id] && Array.isArray(value) ? [id, [value[0], shortById[id], ...value.slice(2)]] : [id, value],
     ),
   );
-  const description = `${DEVICE_NAME} v${version}: writes drum patterns with a Markov chain. Put it before a Drum Rack and press play. Same seed, same groove. Hover any control for help.`;
+  const description = `${DEVICE_NAME} v${version}: plays a pattern by chance, each step picking the next. Put it before a Drum Rack or any instrument and press play. Same seed, same pattern. Hover any control for help.`;
   const patcher = { ...doc, patcher: { ...p, boxes, parameters, description } };
   const missing = Object.keys(CONTROLS).filter((name) => !found.has(name));
   return { patcher, report: { controls: found.size, missing } };

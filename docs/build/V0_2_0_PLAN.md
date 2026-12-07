@@ -111,6 +111,38 @@ is silent and the **Write** button is active; the clip plays the notes.
 the selected slot (`highlighted_clip_slot`), and that extending a clip doesn't move its
 start or warp settings.
 
+## Spike results (2026-12-07, Live 11.0.12 / Max 8.1.11, macOS)
+
+Run from the device's own JavaScript (`tests/spike/spike-v020.js`, built into a throwaway
+copy of the device by `scripts/spike-device.mjs`, loaded by the Live test harness).
+
+**Clip output: go.**
+
+| Question | Answer |
+|---|---|
+| Create a clip in an empty slot | `create_clip 4` works. |
+| Add notes | `add_new_notes` takes a plain JS object `{notes: [...]}`; no dict object needed. |
+| Read notes | `get_notes_extended` returns a JSON string with `note_id`s; parse it. |
+| Replace only some pitches | `remove_notes_by_id` with the ids of the drum pitches; the other pitch (60) stayed. |
+| Lengthen a clip | Setting `loop_end` and `end_marker` to 8 gave length 8; `start_marker` and `loop_start` stayed 0. |
+| Name the clip | `name` = "Runner 1234" works. |
+| See the selected slot | `live_set view highlighted_clip_slot` gives the slot path. |
+| Undo | Live has no `begin_undo_step` in 11.0.12. One Undo took back **everything the device changed since the last user action** (here: creating the clip and the Write together). In real use the Write press is a user action, so one Write is one undo step; the in-Live check with a real button press goes in the v0.2.0 test list. |
+| Speed | Setup 50 ms, Write 17 ms (3 notes). |
+
+**Auto-map drum notes: go.** Run with `node scripts/spike-device.mjs drums` (harness v2 loads
+the first factory kit, here the 505 Core Kit, after the device and empties pad C1 halfway).
+
+| Question | Answer |
+|---|---|
+| Find the Drum Rack | Walk the device's own track: `devices N` with `can_have_drum_pads` = 1. |
+| Read pads | 128 `drum_pads`; a pad with `chains` is filled; `note` and `name` give e.g. 36 "Bassdrum". All 128 read in **71 ms**, so do it once on load and on a change, never per step. |
+| Notice a change | An observer on the Rack's `chains` fired when a pad was emptied (also each pad's `chains` and `name`: an emptied pad's name becomes its note name, "C1"). Observers fire twice when set up (id, then the value); skip those. No polling needed. A whole new kit replaces the Rack device, so also observe the track's `devices`. |
+| Real pad names | "Bassdrum", "Snaredrum", "Handclap", "Closed Hi Hat", "Rimshot", "Conga Lo", "Tom Lo", "Ride". The matching now handles words joined together ("Snaredrum", "Handclap"), keeps BD/SD/HH/CP as whole words only, and Perc also matches Rim, Conga, Bongo, Shaker, Cowbell, Tambourine and Timbale. All eight default notes map on the 505 kit (test in `auto-map.test.ts`). |
+
+**Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
+change, not only JavaScript.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)
@@ -209,19 +241,27 @@ row (what each text says now and the agreed text): the Claude Doc
 Visible labels (tabs, the Chance heading, the Map footer, the Normalize button) go to the design
 session with the other v0.2.0 UI changes; hover text and docs need no design step.
 
+Until the tab is renamed, the Page help says "Drums: names, notes, rest and start" and the Edit
+help says "rolls, rules and the notes"; both switch to "Map" with the tab. The Repeats help keeps
+"(Stickiness)" in its title, because that is the name Live shows for its automation.
+
 ## Auto-map drum notes (approved by the owner, 2026-12-07)
 
 - **Where:** only a Drum Rack on the same track, after the device. Third-party drum plugins
   don't expose pad names, so with no Drum Rack nothing changes.
-- **Matching:** each drum's name is matched to a filled pad's name, case-insensitive, with a
-  small alias list (Kick: Kick, BD, Bass Drum; Snare: Snare, SD; Hats: Hat, HH, Closed Hat;
-  Clap: Clap, CP; Tom, Ride, Perc by name). The first pad that matches wins; a pad is used by
-  one drum only. Rest is never mapped. Works well on Ableton's factory kits; custom pad names
-  may not match.
+- **Matching:** each note's name is matched to a filled pad's name as whole words,
+  case-insensitive, with aliases (Kick: Kick, Kickdrum, Bassdrum, Bass Drum, BD, KD; Snare:
+  Snare, Snaredrum, SN, SD; Hats: Hat, Hihat, HH, CH, OH; Clap: Clap, Handclap, CP; Perc: Perc,
+  Rim, Rimshot, Conga, Bongo, Shaker, Cowbell, Tambourine, Timbale; Tom, Ride and custom names
+  by name). "Tom" never matches inside "Custom". The best pad wins: a closed hat over an open
+  or pedal hat, a plain snare over a snare rim or ghost; equal fits go to the lower pad. A pad
+  is used by one note only. Rest is never mapped. Works well on Ableton's factory kits; custom
+  pad names may not match.
 - **When:** on device load, a drum keeps its saved note if that pad is still filled, so saved
   Sets and presets don't change; drums whose pad is empty are mapped by name. When the kit or
   pads change, every drum is mapped again by name.
-- **No match:** the drum keeps its current note.
+- **No match:** the note keeps its current pitch, unless another note just took that pad; then
+  it moves to the lowest free filled pad, so two notes never play the same pad.
 - **Manual edits:** a hand-set note stays until the next kit or pad change.
 - **Pattern:** notes don't feed the sequence, so the same settings still give the same pattern.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit

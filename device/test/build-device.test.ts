@@ -40,7 +40,7 @@ describe('build-device', () => {
 
   it('labels the matrix cells and named objects', () => {
     const cell = boxes.find((b) => b.box.varname === 'cell_3_4');
-    expect(cell?.box.annotation_name).toBe('Transition');
+    expect(cell?.box.annotation_name).toBe('Chance');
     expect(boxes.find((b) => b.box.varname === 'rule_entry')?.box.annotation).toMatch(/press Return/);
   });
 
