@@ -264,6 +264,12 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   it moves to the lowest free filled pad, so two notes never play the same pad.
 - **Manual edits:** a hand-set note stays until the next kit or pad change.
 - **Pattern:** notes don't feed the sequence, so the same settings still give the same pattern.
+- **Built (2026-12-07):** `startAutomap()` in `markov.js` runs after load: it finds the first
+  Drum Rack after the device, maps in "load" mode, and watches the track's `devices` (a new
+  Rack maps again; other devices don't) and the Rack's `chains` (a pad filled or emptied maps
+  again). Changes are mapped once they settle (150 ms Task), outside Live's notification.
+  Tested in Node against a fake Live (`device/test/fakeLive.ts`); to check in Live: put Seed
+  Runner before a factory kit, open the Drums page, swap the kit.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.

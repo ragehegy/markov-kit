@@ -1210,6 +1210,101 @@ function mapNotesToPads(states, pads, mode) {
   return states.map(function (s, k) { return withChanges(s, notes[k] === null ? {} : { note: notes[k] }); });
 }
 
+// ---- auto-map: watching the Drum Rack after the device (Live only) --------------------
+
+var THIS_TRACK = "this_device canonical_parent";
+var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
+var kit = { rackId: 0, rackPath: "", watchers: [], settling: false, pending: null };
+
+function liveApi(path) { return new LiveAPI(path); }
+
+/** Path of the first Drum Rack after this device on its track, or "". */
+function findDrumRack() {
+  var self = liveApi("this_device");
+  var n = liveApi(THIS_TRACK).getcount("devices");
+  var seenSelf = false;
+  for (var d = 0; d < n; d++) {
+    var path = THIS_TRACK + " devices " + d;
+    var device = liveApi(path);
+    if (Number(device.id) === Number(self.id)) { seenSelf = true; continue; }
+    if (seenSelf && Number(device.get("can_have_drum_pads")) === 1) return path;
+  }
+  return "";
+}
+
+/** The filled pads of a Drum Rack: [{note, name}]. Reads all 128 pads (about 70 ms). */
+function readPads(rackPath) {
+  var pads = [];
+  for (var p = 0; p < 128; p++) {
+    var pad = liveApi(rackPath + " drum_pads " + p);
+    if (pad.getcount("chains") > 0) pads.push({ note: Number(pad.get("note")), name: String(pad.get("name")) });
+  }
+  return pads;
+}
+
+/** Maps the notes from the Rack's pads (mode "load" or "change"); no Rack, no change. */
+function automap(mode) {
+  if (!kit.rackPath) return;
+  var pads = readPads(kit.rackPath);
+  if (!pads.length) return;
+  var states = mapNotesToPads(dev.states, pads, mode);
+  var changed = false;
+  for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
+  if (!changed) return;
+  setDev({ states: states });
+  store(); // notes don't change the sequence
+  refreshUI();
+}
+
+/** Calls fn after the kit settles (Task in Max; right away in tests). */
+function afterKitSettles(fn) {
+  if (typeof Task === "undefined") return fn();
+  if (kit.pending) kit.pending.cancel();
+  kit.pending = new Task(fn, this);
+  kit.pending.schedule(KIT_SETTLE_MS);
+}
+
+function watch(path, property, onChange) {
+  kit.settling = true; // Live calls back once while an observer is set up: not a change
+  var o = new LiveAPI(function () { if (!kit.settling) afterKitSettles(onChange); }, path);
+  o.property = property;
+  kit.settling = false;
+  return o;
+}
+
+function stopWatching() {
+  for (var i = 0; i < kit.watchers.length; i++) kit.watchers[i].property = "";
+  kit.watchers = [];
+}
+
+/** Finds the Rack and watches the track's devices and the Rack's pads. */
+function watchKit() {
+  stopWatching();
+  kit.rackPath = findDrumRack();
+  kit.rackId = kit.rackPath ? Number(liveApi(kit.rackPath).id) : 0;
+  kit.watchers = [watch(THIS_TRACK, "devices", devicesChanged)];
+  if (kit.rackPath) kit.watchers.push(watch(kit.rackPath, "chains", function () { automap("change"); }));
+}
+
+/** Devices on the track changed: map again only if the Drum Rack itself changed. */
+function devicesChanged() {
+  var before = kit.rackId;
+  watchKit();
+  if (kit.rackId && kit.rackId !== before) automap("change");
+}
+
+/** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
+function startAutomap() {
+  if (typeof LiveAPI === "undefined") return; // not in Live (tests without a fake Live)
+  try {
+    watchKit();
+    automap("load");
+  } catch (e) {
+    post("Seed Runner: auto-map off: " + e.message + "\n");
+  }
+}
+
+
 // ---------------------------------------------------------------------------
 // MESSAGE HANDLERS (Max calls the global function named like the message)
 // ---------------------------------------------------------------------------
@@ -1220,6 +1315,7 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
+  startAutomap();
 }
 
 /**

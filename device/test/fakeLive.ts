@@ -1,0 +1,90 @@
+// A tiny stand-in for Max's LiveAPI over a fake Live Set: one track holding this device and,
+// optionally, a Drum Rack. Enough for the device's auto-map code: get, getcount, id, path,
+// and observers (`new LiveAPI(callback, path)` + `property`), which fire once when set up,
+// as Live does.
+
+export type FakePad = { note: number; name: string; filled: boolean };
+type Observer = { path: string; property: string; callback: (args: unknown[]) => void };
+
+export class FakeLive {
+  devices: { id: number; kind: 'self' | 'rack' | 'synth'; pads?: FakePad[] }[] = [{ id: 1, kind: 'self' }];
+  observers: Observer[] = [];
+
+  withRack(pads: { note: number; name: string }[], id = 2): this {
+    const all: FakePad[] = Array.from({ length: 128 }, (_, n) => ({ note: n, name: `n${n}`, filled: false }));
+    for (const p of pads) all[p.note] = { note: p.note, name: p.name, filled: true };
+    this.devices = [...this.devices.filter((d) => d.kind !== 'rack'), { id, kind: 'rack', pads: all }];
+    return this;
+  }
+
+  rack() {
+    return this.devices.find((d) => d.kind === 'rack');
+  }
+
+  /** Changes a pad and fires observers, as Live does after an edit. */
+  emptyPad(note: number) {
+    const rack = this.rack()!;
+    rack.pads![note] = { note, name: `n${note}`, filled: false };
+    this.fire('chains');
+  }
+
+  swapKit(pads: { note: number; name: string }[], id: number) {
+    this.withRack(pads, id);
+    this.fire('devices');
+  }
+
+  fire(property: string) {
+    for (const o of this.observers.filter((x) => x.property === property)) {
+      if (this.observers.includes(o)) o.callback([property]); // skip observers removed meanwhile
+    }
+  }
+
+  private resolve(path: string): { kind: string; device?: number; pad?: number } {
+    const p = path.replace(/^this_device canonical_parent/, 'track').replace(/^live_set tracks 0/, 'track');
+    if (p === 'this_device') return { kind: 'self' };
+    if (p === 'track') return { kind: 'track' };
+    let m = /^track devices (\d+) drum_pads (\d+)$/.exec(p);
+    if (m) return { kind: 'pad', device: Number(m[1]), pad: Number(m[2]) };
+    m = /^track devices (\d+)$/.exec(p);
+    if (m) return { kind: 'device', device: Number(m[1]) };
+    return { kind: 'none' };
+  }
+
+  LiveAPI() {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const live = this;
+    return function LiveAPI(this: Record<string, unknown>, a: unknown, b?: string) {
+      const callback = typeof a === 'function' ? (a as (args: unknown[]) => void) : null;
+      const path = (callback ? b : (a as string)) || '';
+      const where = live.resolve(path);
+      const device = where.device !== undefined ? live.devices[where.device] : undefined;
+      this.path = path;
+      this.unquotedpath = path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
+      this.id = where.kind === 'self' ? 1 : where.kind === 'device' && device ? device.id : 0;
+      this.getcount = (prop: string) => {
+        if (where.kind === 'track' && prop === 'devices') return live.devices.length;
+        if (where.kind === 'pad' && prop === 'chains') return device?.pads?.[where.pad!]?.filled ? 1 : 0;
+        return 0;
+      };
+      this.get = (prop: string) => {
+        if (where.kind === 'device' && prop === 'can_have_drum_pads') return [device?.kind === 'rack' ? 1 : 0];
+        if (where.kind === 'pad' && device?.pads) {
+          const pad = device.pads[where.pad!];
+          if (prop === 'note') return [pad.note];
+          if (prop === 'name') return [pad.name];
+        }
+        return [0];
+      };
+      Object.defineProperty(this, 'property', {
+        set(prop: string) {
+          if (!callback) return;
+          live.observers = live.observers.filter((o) => o.callback !== callback);
+          if (!prop) return; // "" stops observing
+          live.observers.push({ path, property: prop, callback });
+          callback(['id', 9]); // Live calls back right away when an observer is set up
+          callback([prop]);
+        },
+      });
+    };
+  }
+}
