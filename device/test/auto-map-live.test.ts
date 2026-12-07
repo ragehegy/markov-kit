@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeLive } from './fakeLive';
+import { FakeLive, fakeTasks } from './fakeLive';
 import { loadMaxJs } from './loadMaxJs';
 
 const KIT_808 = [
@@ -21,6 +21,15 @@ function device(live: FakeLive) {
   return { ...loaded, notes };
 }
 
+/** Acts as a saved Set that was mapped before: restores the device's data with the flag set. */
+function asSavedSet(d: ReturnType<typeof device>) {
+  const data = d.api.serialize();
+  data[data.length - 1] = 1;
+  d.g.inlet = 1;
+  d.g.list(...data);
+  d.g.inlet = 0;
+}
+
 describe('auto-map in the device', () => {
   it('maps notes from the Drum Rack after the device when it loads', () => {
     const live = new FakeLive().withRack(KIT_505);
@@ -33,6 +42,7 @@ describe('auto-map in the device', () => {
     const live = new FakeLive().withRack(KIT_808);
     const d = device(live);
     d.g.statenote(0, 38); // a hand-set Kick on the snare pad, saved with the Set
+    asSavedSet(d);
     d.g.loaded();
     expect(d.notes()).toEqual([38, 36, 42, 37, -1]); // Snare's pad is taken, so it moves to the free one
   });
@@ -48,6 +58,7 @@ describe('auto-map in the device', () => {
     const live = new FakeLive().withRack(KIT_808);
     const d = device(live);
     d.g.statenote(0, 38);
+    asSavedSet(d);
     d.g.loaded();
     expect(d.notes()[0]).toBe(38);
   });
@@ -56,6 +67,7 @@ describe('auto-map in the device', () => {
     const live = new FakeLive().withRack(KIT_808);
     const d = device(live);
     d.g.statenote(0, 38);
+    asSavedSet(d);
     d.g.loaded();
     live.emptyPad(37);
     expect(d.notes().slice(0, 3)).toEqual([36, 38, 42]); // the hand-set Kick is mapped by name again
@@ -85,5 +97,101 @@ describe('auto-map in the device', () => {
     const d = device(live);
     d.g.loaded();
     expect(d.api.getDev().sequence).toEqual(plain.api.getDev().sequence);
+  });
+});
+
+describe('auto-map: fresh device, timing, edits', () => {
+  const FULL_KIT = [
+    { note: 36, name: 'Kick' }, { note: 37, name: 'Snare' }, { note: 38, name: 'Clap' },
+    { note: 39, name: 'Hihat Closed' }, { note: 40, name: 'Rim' },
+  ];
+
+  function withTasks(live: FakeLive) {
+    const tasks = fakeTasks();
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+    const notes = () => d.api.getDev().states.map((s: { note: number }) => s.note);
+    return { ...d, tasks, notes };
+  }
+
+  it('a fresh device maps by name even when its default notes all land on filled pads', () => {
+    const live = new FakeLive().withRack(FULL_KIT);
+    const d = device(live);
+    d.g.loaded();
+    expect(d.notes()).toEqual([36, 37, 39, 40, -1]); // Snare on the Snare pad, not on Clap (38)
+  });
+
+  it('a saved Set that was mapped keeps its notes on load', () => {
+    const live = new FakeLive().withRack(FULL_KIT);
+    const first = device(live);
+    first.g.loaded();
+    first.g.statenote(1, 38); // the user moved Snare to the Clap pad by hand
+    const saved = first.api.serialize();
+    const again = device(new FakeLive().withRack(FULL_KIT));
+    again.g.inlet = 1;
+    again.g.list(...saved);
+    again.g.inlet = 0;
+    again.g.loaded();
+    expect(again.notes()[1]).toBe(38);
+  });
+
+  it('saved data from before this flag is treated as already mapped', () => {
+    const d0 = device(new FakeLive());
+    const saved = d0.api.serialize().slice(0, -1); // the old format had no flag
+    const d = device(new FakeLive().withRack(FULL_KIT));
+    d.g.inlet = 1;
+    d.g.list(...saved);
+    d.g.inlet = 0;
+    d.g.loaded();
+    expect(d.notes()).toEqual([36, 38, 42, 37, -1].map((n) => (n === 42 ? 39 : n))); // only the empty-pad note (42) moves
+  });
+
+  it('does not map from observers firing while they are set up (nothing is scheduled)', () => {
+    const live = new FakeLive().withRack(KIT_808);
+    const d = withTasks(live);
+    d.g.loaded();
+    d.g.statenote(0, 60);
+    expect(d.tasks.pending()).toBe(0);
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(60);
+  });
+
+  it('waits for changes to settle, then maps once', () => {
+    const live = new FakeLive().withRack(KIT_808);
+    const d = withTasks(live);
+    d.g.loaded();
+    live.swapKit(KIT_505, 3);
+    expect(d.notes()[0]).toBe(36); // not yet
+    d.tasks.flush();
+    expect(d.notes()).toEqual([48, 50, 51, 49, -1]);
+  });
+
+  it('a pad change right after a kit swap does not cancel finding the new Rack', () => {
+    const live = new FakeLive().withRack(KIT_808);
+    const d = withTasks(live);
+    d.g.loaded();
+    live.swapKit(KIT_505, 3); // devices changed
+    live.fire('chains'); // and a pad change arrives before the wait ends
+    d.tasks.flush();
+    expect(d.notes()).toEqual([48, 50, 51, 49, -1]);
+  });
+
+  it('a new sample on a filled pad (its name changes) maps again', () => {
+    const live = new FakeLive().withRack([{ note: 36, name: 'Kick' }, { note: 38, name: 'Thing' }]);
+    const d = withTasks(live);
+    d.g.loaded();
+    expect(d.notes()[1]).toBe(38); // Snare: no match, keeps 38
+    live.renamePad(38, 'Snare 909');
+    live.renamePad(36, 'Snare Tight');
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(36); // lower of two snare pads
+  });
+
+  it('Reset maps the factory notes from the Rack again', () => {
+    const live = new FakeLive().withRack(KIT_505);
+    const d = device(live);
+    d.g.loaded();
+    d.g.statenote(0, 60);
+    d.g.init();
+    expect(d.notes()).toEqual([48, 50, 51, 49, -1]);
   });
 });
