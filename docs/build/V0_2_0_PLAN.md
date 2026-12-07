@@ -130,9 +130,15 @@ copy of the device by `scripts/spike-device.mjs`, loaded by the Live test harnes
 | Undo | Live has no `begin_undo_step` in 11.0.12. One Undo took back **everything the device changed since the last user action** (here: creating the clip and the Write together). In real use the Write press is a user action, so one Write is one undo step; the in-Live check with a real button press goes in the v0.2.0 test list. |
 | Speed | Setup 50 ms, Write 17 ms (3 notes). |
 
-**Auto-map drum notes:** waiting for the Drum Rack run (`node scripts/spike-device.mjs drums`),
-which needs harness v2 installed (`npm run test:live -- install`, restart Live, pick
-SeedRunnerHarness as the Control Surface instead of MarkovKitHarness).
+**Auto-map drum notes: go.** Run with `node scripts/spike-device.mjs drums` (harness v2 loads
+the first factory kit, here the 505 Core Kit, after the device and empties pad C1 halfway).
+
+| Question | Answer |
+|---|---|
+| Find the Drum Rack | Walk the device's own track: `devices N` with `can_have_drum_pads` = 1. |
+| Read pads | 128 `drum_pads`; a pad with `chains` is filled; `note` and `name` give e.g. 36 "Bassdrum". All 128 read in **71 ms**, so do it once on load and on a change, never per step. |
+| Notice a change | An observer on the Rack's `chains` fired when a pad was emptied (also each pad's `chains` and `name`: an emptied pad's name becomes its note name, "C1"). Observers fire twice when set up (id, then the value); skip those. No polling needed. A whole new kit replaces the Rack device, so also observe the track's `devices`. |
+| Real pad names | "Bassdrum", "Snaredrum", "Handclap", "Closed Hi Hat", "Rimshot", "Conga Lo", "Tom Lo", "Ride". The matching now handles words joined together ("Snaredrum", "Handclap"), keeps BD/SD/HH/CP as whole words only, and Perc also matches Rim, Conga, Bongo, Shaker, Cowbell, Tambourine and Timbale. All eight default notes map on the 505 kit (test in `auto-map.test.ts`). |
 
 **Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
 change, not only JavaScript.

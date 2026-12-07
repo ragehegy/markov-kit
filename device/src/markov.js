@@ -1113,33 +1113,41 @@ function refreshUI() {
 
 /** Pad-name words that mean a default note (lower case). Other names match themselves. */
 var NOTE_ALIASES = {
-  kick: ["kick", "bd", "bass drum"],
+  kick: ["kick", "bd", "bass drum", "bassdrum", "kickdrum"],
   snare: ["snare", "sd"],
   hats: ["hat", "hats", "hihat", "hh", "closed hat"],
   clap: ["clap", "cp"],
   tom: ["tom"],
   ride: ["ride"],
-  perc: ["perc"]
+  perc: ["perc", "rim", "rimshot", "conga", "bongo", "shaker", "cowbell", "tambourine", "timbale"]
 };
 
 function nameWords(text) {
   return String(text).toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 0; });
 }
 
-/** Does a pad name contain the alias as whole words ("kick" matches "Kick 808" and "kick2")? */
+/**
+ * Does a pad name contain the alias? Short aliases (BD, SD, HH, CP) must be a whole word;
+ * longer ones may start or end a word ("Snaredrum", "Handclap") or be followed by a number
+ * ("kick2"). Aliases of two words match two words in a row.
+ */
 function padNameMatches(padName, alias) {
   var words = nameWords(padName);
   var want = nameWords(alias);
   if (!want.length) return false;
   for (var i = 0; i + want.length <= words.length; i++) {
     var ok = true;
-    for (var j = 0; j < want.length && ok; j++) {
-      var w = words[i + j];
-      ok = w === want[j] || (w.indexOf(want[j]) === 0 && /^[0-9]+$/.test(w.slice(want[j].length)));
-    }
+    for (var j = 0; j < want.length && ok; j++) ok = wordMatches(words[i + j], want[j], want.length === 1);
     if (ok) return true;
   }
   return false;
+}
+
+function wordMatches(word, alias, alone) {
+  if (word === alias) return true;
+  if (!alone || alias.length < 3) return false;
+  var at = word.indexOf(alias);
+  return at === 0 || (at > 0 && at === word.length - alias.length);
 }
 
 function aliasesOf(name) {

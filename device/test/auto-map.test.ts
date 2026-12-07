@@ -52,6 +52,21 @@ describe('mapNotesToPads', () => {
     expect(notes(map(states, FACTORY_KIT, 'change'))).toEqual([36, 38, 42, 39]);
   });
 
+  it('maps the pad names of the 505 Core Kit (read from Live 11.0.12)', () => {
+    const kit505: Pad[] = [
+      [36, 'Bassdrum'], [37, 'Rimshot'], [38, 'Snaredrum'], [39, 'Handclap'], [40, 'Conga Lo'],
+      [41, 'Timbale'], [42, 'Closed Hi Hat'], [43, 'Conga Hi'], [44, 'Tom Lo'], [45, 'Tom Mid'],
+      [46, 'Open Hi Hat'], [47, 'Tom Hi'], [48, 'Cowbell Lo'], [49, 'Crash'], [50, 'Hi Cowbell'], [51, 'Ride'],
+    ].map(([note, name]) => ({ note: note as number, name: name as string }));
+    const all: State[] = ['Kick', 'Snare', 'Hats', 'Perc', 'Rest', 'Tom', 'Ride', 'Clap'].map((name, i) => ({ name, note: 100 + i, isRest: name === 'Rest' }));
+    expect(notes(map(all, kit505, 'change'))).toEqual([36, 38, 42, 37, 104, 44, 51, 39]);
+  });
+
+  it('does not read short aliases inside longer words', () => {
+    const states: State[] = [{ name: 'Snare', note: 0, isRest: false }];
+    expect(notes(map(states, [{ note: 36, name: 'Bassdrum' }], 'change'))).toEqual([0]);
+  });
+
   it('matches a custom name by the name itself, ignoring case', () => {
     const states: State[] = [{ name: 'Cowbell', note: 60, isRest: false }];
     expect(notes(map(states, [{ note: 56, name: 'COWBELL 909' }], 'change'))).toEqual([56]);

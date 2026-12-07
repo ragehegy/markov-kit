@@ -12,6 +12,7 @@ import { request } from './live-test.mjs';
 
 const NAME = 'Seed Runner Spike';
 const OUT = '/private/tmp/seedrunner-spike.json';
+const INDEX_WAIT_MS = 8000;
 const LIBRARY = join(homedir(), 'Music', 'Ableton', 'User Library', 'Presets', 'MIDI Effects', 'Max MIDI Effect');
 
 export function spikeDevice(deviceBytes, spikeJs, fileName) {
@@ -27,6 +28,7 @@ async function main() {
   writeFileSync(target, spikeDevice(readFileSync(new URL('device/Seed Runner.amxd', root)), readFileSync(new URL('tests/spike/spike-v020.js', root)), `${NAME}.amxd`));
   rmSync(OUT, { force: true });
   try {
+    await new Promise((done) => setTimeout(done, INDEX_WAIT_MS)); // let Live's browser see the new file
     const answer = await request({ cmd: 'spike', device: NAME, seconds: 8, kit: mode === 'drums' });
     console.info(JSON.stringify(answer));
     if (!existsSync(OUT)) throw new Error('the spike device wrote no findings');
