@@ -166,6 +166,13 @@ change, not only JavaScript.
   `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
   button press, and the layout of the new controls.
 
+## Roll sliders in %: built (2026-12-07)
+
+Roll 1 to 8 are live.sliders from 0 to 100 (whole numbers, unit "%d"); `rollchance` takes
+percent and stores a share of 1, so the engine and saved state are unchanged. A "Roll chance %"
+label sits above the sliders. Old Sets aren't converted (decided 2026-12-06). The golden test
+in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12 with this build.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)

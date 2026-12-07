@@ -16,9 +16,9 @@ const OUT_GRACE = 1;
 export const SCENARIOS = {
   factory: { live: {}, engine: [] },
   rolls: {
-    live: { 'Roll 2': 0.6, Hits: 2 },
+    live: { 'Roll 2': 60, Hits: 2 },
     engine: [
-      ['rollchance', 1, 0.6],
+      ['rollchance', 1, 60],
       ['rollcount', 2],
     ],
   },

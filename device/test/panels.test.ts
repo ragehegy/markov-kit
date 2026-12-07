@@ -112,7 +112,7 @@ describe('Apply and Seed states', () => {
 
   it('sends the pattern view its model: non-rest drums in colour order, hits and rolls, dirty flag', () => {
     const { g, find } = setup();
-    g.rollchance(1, 1);
+    g.rollchance(1, 100);
     g.regenerate();
     const view = find('pattern_view');
     const m = JSON.parse(String(view.attrs.model?.[0]));

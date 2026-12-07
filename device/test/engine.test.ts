@@ -190,7 +190,7 @@ describe('device glue', () => {
     g.rule('Snare step % 4 == 2 x8');
     g.steps(12);
     g.seed(777);
-    g.rollchance(1, 1);
+    g.rollchance(1, 100);
     g.density(0.4);
     outlets.length = 0;
 
@@ -294,4 +294,14 @@ describe('builder script', () => {
       ['quantize', '8n'],
     ]);
   });
+
+describe('roll sliders in percent', () => {
+  it('rollchance takes 0 to 100 and stores a share of 1', () => {
+    const { g, api } = loadMaxJs();
+    g.rollchance(2, 60);
+    expect(api.getDev().rollChance[2]).toBeCloseTo(0.6);
+    g.rollchance(2, 250);
+    expect(api.getDev().rollChance[2]).toBe(1);
+  });
+});
 });

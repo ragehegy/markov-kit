@@ -1748,10 +1748,11 @@ function staterest(i, v) {
 // ---- roll layer -------------------------------------------------------------
 
 /** rollchance <slot 0-based> <0..1> */
+/** rollchance <i> <0..100>: from the Roll sliders (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0), 0, 1)) });
+  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0) / 100, 0, 1)) });
   recomputeRolls();
 }
 
