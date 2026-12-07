@@ -178,6 +178,37 @@ Sets and presets saved with Markov Kit look for `Markov Kit.amxd`.
   owner's rule: no uploads before v0.2.0). The listing URL slug may stay `markov-kit`.
 - Release asset name: `Seed-Runner-v<version>.zip`.
 
+## Wording for v0.2.0 (agreed with the owner, 2026-12-07)
+
+The device stops saying "drum" for a row, so it reads right with a synth too. Full list, row by
+row (what each text says now and the agreed text): the Claude Doc
+[Seed Runner: drum wording audit for v0.2.0](https://claude.ai/artifact/2Pc9tJiSPk9B55uq4iQC13).
+
+- **One row is a "note"** where the device says drum today. A broader word can come with the
+  audio-effects work (states that drive parameters).
+- **Roll stays** everywhere (no "ratchet").
+- **Control and parameter names stay** (automation, Push, MIDI mapping keep working), with one
+  exception: the Normalize button's label goes back from "Even Out" to **Normalize**.
+- **Default notes stay** Kick, Snare, Hats, Perc, Rest, Tom, Ride, Clap.
+- **Tabs:** Chance | Rolls | Rules | **Map**. Map page footer label: **Notes**.
+- **Chance page:** heading "Plays after..."; row and column names "Playing now" / "Plays next";
+  bar and cell hover texts say "note".
+- **Hover help** (`device/src/ui-text.mjs`): 14 controls and 14 other objects reworded with
+  "note", "hit" and "roll"; technical words go (State, Transition, Step Weight, matrix); the
+  Rest box no longer names the old "Density" control.
+- **Device description:** "Seed Runner v0.2.0: plays a pattern by chance, each step picking the
+  next. Put it before a Drum Rack or any instrument and press play. Same seed, same pattern."
+- **Rule error:** "rule needs a note name".
+- **Code:** the editor page key "drums" becomes "map"; script names and the saved state
+  ("markovdata") stay so saved Sets keep their settings.
+- **Docs:** README tagline, Quick start (add a "With a synth" step), Controls, Rules, FAQ (new
+  "Can I use it with a synth?"), Markov basics, issue templates, the web simulator labels,
+  the maxforlive.com text and the reel lines use the same words. Screenshots are retaken after
+  the UI change.
+
+Visible labels (tabs, the Chance heading, the Map footer, the Normalize button) go to the design
+session with the other v0.2.0 UI changes; hover text and docs need no design step.
+
 ## Auto-map drum notes (approved by the owner, 2026-12-07)
 
 - **Where:** only a Drum Rack on the same track, after the device. Third-party drum plugins
