@@ -1,4 +1,4 @@
-# Markov Kit: the Max for Live device (Live 11, macOS)
+# Seed Runner: the Max for Live device (Live 11, macOS)
 
 A MIDI Effect that sits in front of a Drum Rack (or any instrument). It generates a
 first-order Markov-chain rhythm locked to Live's tempo and bar grid. Incoming MIDI
@@ -9,7 +9,7 @@ passes through unchanged. This is a port of the web prototype in this repo
 
 | File | What it is |
 |---|---|
-| [Markov Kit.amxd](Markov%20Kit.amxd) | The frozen device. Drag it onto a MIDI track in Live. |
+| [Seed Runner.amxd](Seed%20Runner.amxd) | The frozen device. Drag it onto a MIDI track in Live. |
 | [src/markov.js](src/markov.js) | The whole engine plus device glue, for one `[js]` object. ES5 (Max 8). Frozen into the .amxd. |
 | [src/ui-layout.mjs](src/ui-layout.mjs) | Where every control sits, the labels, and the Drums/Rolls/Rules page tab. Applied by `npm run build:device`. |
 | [src/ui-text.mjs](src/ui-text.mjs) | The Info View help text and short names for every control. Applied by `npm run build:device`. |
@@ -24,12 +24,12 @@ Build docs live in [docs/build/](../docs/build/): the [patch guide](../docs/buil
 
 ## Build it from scratch (one time)
 
-To just use the device, drag [Markov Kit.amxd](Markov%20Kit.amxd) onto a MIDI track. The steps
+To just use the device, drag [Seed Runner.amxd](Seed%20Runner.amxd) onto a MIDI track. The steps
 below rebuild the patch from source.
 
 1. Live 11: **Browser > Max for Live > Max MIDI Effect**. Drag it onto a MIDI track
    that has a Drum Rack after it, then click **Edit**.
-2. Save as `Markov Kit.amxd` and copy `src/markov.js` and `tools/markov_ui_builder.js` next to it.
+2. Save as `Seed Runner.amxd` and copy `src/markov.js` and `tools/markov_ui_builder.js` next to it.
 3. Follow the [patch guide](../docs/build/PATCH_GUIDE.md) sections 1 to 7. The minimum that
    makes sound is sections 1 to 4 (pass-through, js, note path, clock).
 4. Freeze the device (snowflake) and save it. It now shows up in your User Library.
@@ -40,7 +40,7 @@ Full user guide: [Quick start](../docs/user/QUICK_START.md) and the other pages 
 [docs/user/](../docs/user/). The short version:
 
 
-1. Put **Markov Kit** on a MIDI track, before a Drum Rack. Press play in Live.
+1. Put **Seed Runner** on a MIDI track, before a Drum Rack. Press play in Live.
 2. Default states are Kick 36, Snare 38, Hats 42, Perc 37 and Rest. These match the
    standard Drum Rack pads (C1, D1, F#1, C#1). Change a state's note in its row
    (set it to -1 to make it silent).

@@ -1,4 +1,4 @@
-# Markov basics: how Markov Kit decides what plays next
+# Markov basics: how Seed Runner decides what plays next
 
 No maths background needed. This page explains the one idea behind the device, then how
 each control bends it.

@@ -61,13 +61,15 @@ brief and are built with the rest of v0.2.0.
 | **Seed box colour** | The Seed number box's background doesn't match Live's own text/number fields. | Use the colours Live uses for its fields (stock `live.numbox` look, or the theme's field colour) instead of the current one; check light and dark themes. | **v0.1.3** if it's a fixed colour swap; the theme-following part goes with **Theme colours** in v0.2.0 | S |
 | **Rules: Every / from as typed numbers** | On the Rules tab, Every and from are drawn numbers you can only drag; you can't click and type a value. | Overlay two `live.numbox` (or `textedit`) objects on the drawn view, shown only in Every mode, wired to the same `every`/`from` messages as the drag; keep the drag. | **v0.2.0** (part of the design handoff, needs layout work) | M |
 | **Remove any drum, not just the last** | The Drums box only adds or removes at the end of the list; there's no way to remove a drum from the middle. | A remove (×) button per drum row on the Drums tab. The engine already removes any row and column (`removeStateFromMatrix(m, k)`); also shift the roll chances and the Start drum, delete everything tied to that drum (owner, 2026-12-06): its rules, its roll chance, and anything else that names it; keep exactly one Rest, then set the Drums box with `set`. Undo isn't free in Max, so ask or make it easy to re-add. | **v0.2.0** (new control, needs design) | S to M |
-| **Copy / paste for the Chance table** | No way to copy chances between rows, drums or devices. | Copy and Paste buttons on the Chance tab that copy the **whole table** (owner, 2026-12-06), between Markov Kit devices in the same Live (shared through a Max global, not the system clipboard). If the two devices have a different number of drums, Paste is refused with a short message (owner agreed, 2026-12-06). | **v0.2.0** (new feature, needs design) | M |
+| **Copy / paste for the Chance table** | No way to copy chances between rows, drums or devices. | Copy and Paste buttons on the Chance tab that copy the **whole table** (owner, 2026-12-06), between Seed Runner devices in the same Live (shared through a Max global, not the system clipboard). If the two devices have a different number of drums, Paste is refused with a short message (owner agreed, 2026-12-06). | **v0.2.0** (new feature, needs design) | M |
 
 ## Stage 3: v0.2.0
 
 | Item | What the user gets | Size / risk |
 |---|---|---|
 | **Clip output** | A **Clip** toggle (off = Play) and a **Write** button: the pattern goes into the selected clip on the device's track, replacing only the drum-pitch notes (details below). | L. A 1 to 2 day **spike** first, on Live 11.0.12 / Max 8.1.11 from the device's JavaScript: create a clip, read its notes, remove only some pitches, add notes, change loop length, and check that one Write is one undo step (`create_clip`, `get_notes_extended`, `remove_notes_by_id`, `add_new_notes`, `loop_end`). Go / no-go. |
+| **Auto-map drum notes** (owner, 2026-12-07) | When the device loads, and when the Drum Rack on the same track changes its pads or kit, each drum's note is set from the Rack's pad names (details below). Manual note edits still work. | M. Spike: from the device's JavaScript on Live 11.0.12 / Max 8.1.11, find the first Drum Rack after the device (`can_have_drum_pads`), read `drum_pads` `note` and `name`, and observe pad/chain changes without polling. |
+| **Drums tab renamed to Map** (owner, 2026-12-07) | The tab that lists the drums is called **Map**, a word Live users know from macros and modulators. It still fits when rows play synth notes or drive effect settings later. Drum names (Kick, Snare…) and Rest stay as they are. | S: tab label, Info View text, docs and screenshots. Goes to the design session with the other v0.2.0 UI changes. |
 | Push banks | Two banks on Push: Main and Rolls. | S; needs `live.banks` checked in Max 8.1, else parameter order. |
 | Theme colours | The device follows Live's light/dark theme. | S to M; needs `live.colors` checked in Max 8.1, else a two-palette fallback. |
 | Roll sliders in % | Rolls read 0 to 100 %. | S |
@@ -92,7 +94,7 @@ is silent and the **Write** button is active; the clip plays the notes.
      written there with rolls and velocities. Other pitches, the clip name and colour stay.
      If the clip is **shorter** than the pattern, its length and loop end are extended to fit.
      If it's **longer**, only the first pattern-length is written; the rest is untouched.
-   - Empty slot: a new clip of Steps x Rate, named after the seed ("Markov 1234").
+   - Empty slot: a new clip of Steps x Rate, named after the seed ("Runner 1234").
 4. Launch and edit the clip in Live as usual. Write again any time to replace the drum
    notes; Cmd-Z undoes a Write. Another variation = select an empty slot and Write.
 
@@ -136,7 +138,97 @@ retouched default layout. How each part maps onto Live 11.0 / Max 8.1:
 of old Sets. Nobody uses v0.1 Sets yet; the owner re-adds the device in their own Sets.
 
 Spike list, updated: create, read and replace clip notes; lengthen a clip; one Write = one undo
-step; see the selected slot; read theme colours with `live.colors` and react to a theme change.
+step; see the selected slot; read theme colours with `live.colors` and react to a theme change;
+read a Drum Rack's pad names and notes and observe kit changes.
+
+## Rename to Seed Runner (owner, 2026-12-07)
+
+The owner picked **Seed Runner** (was Markov Kit): seeds and runners are the two ways plants
+spread, the Seed box starts each pattern, and the name doesn't say drums. It ships with the
+next release. Clips written by Clip output are named **"Runner 1234"** (the seed), so the seed
+stays visible in a narrow clip slot.
+
+**Done in the repo (branch `claude/project-thread-nkj5w5`):**
+- `device/Seed Runner.amxd` (the file name is the title Live shows). The build names the
+  patcher inside the file `Seed Runner.amxd`, points Max's project folder at
+  `Seed Runner Project/code`, and writes the description as "Seed Runner v…". A test checks
+  that no "Markov Kit" is left inside the device.
+- `--install` copies `Seed Runner.amxd` to the User Library; CI, tests and the Live test
+  harness (`tests/live-harness/SeedRunnerHarness`) use the new name.
+- Package name `seed-runner`, issue templates, Info View text, all current docs. History
+  (old changelog entries, the v0.1.0 release notes, the compatibility log) keeps the old name.
+- `markov.js` keeps its name: it's the engine, and it describes the method.
+
+**Migration for saved Sets and presets.** Live finds a Max for Live device by its file name, so
+Sets and presets saved with Markov Kit look for `Markov Kit.amxd`.
+1. `--install` adds `Seed Runner.amxd` and never deletes `Markov Kit.amxd`.
+2. Keep `Markov Kit.amxd` in the User Library until each Set using it has Seed Runner put in
+   and is saved again. Settings don't carry over between the two files (same as the roll
+   range change, decided 2026-12-06: nobody relies on v0.1 Sets yet).
+3. The release notes and the maxforlive.com text say "Seed Runner (formerly Markov Kit)" for
+   v0.2.0 and the release after, so people searching the old name find it.
+4. To check in Live during the v0.2.0 test: the device title shows "Seed Runner", and
+   unfreezing creates `Seed Runner Project` (not `Markov Kit Project`).
+
+**Outside the repo (need the owner's OK, at release time):**
+- Rename the GitHub repo `ragehegy/markov-kit` to `seed-runner`. GitHub redirects the old
+  URLs and git remotes; then update the links in the docs (they still say `markov-kit`) and
+  the local remote.
+- maxforlive.com listing 17588: change the title to Seed Runner when v0.2.0 is uploaded (the
+  owner's rule: no uploads before v0.2.0). The listing URL slug may stay `markov-kit`.
+- Release asset name: `Seed-Runner-v<version>.zip`.
+
+## Wording for v0.2.0 (agreed with the owner, 2026-12-07)
+
+The device stops saying "drum" for a row, so it reads right with a synth too. Full list, row by
+row (what each text says now and the agreed text): the Claude Doc
+[Seed Runner: drum wording audit for v0.2.0](https://claude.ai/artifact/2Pc9tJiSPk9B55uq4iQC13).
+
+- **One row is a "note"** where the device says drum today. A broader word can come with the
+  audio-effects work (states that drive parameters).
+- **Roll stays** everywhere (no "ratchet").
+- **Control and parameter names stay** (automation, Push, MIDI mapping keep working), with one
+  exception: the Normalize button's label goes back from "Even Out" to **Normalize**.
+- **Default notes stay** Kick, Snare, Hats, Perc, Rest, Tom, Ride, Clap.
+- **Tabs:** Chance | Rolls | Rules | **Map**. Map page footer label: **Notes**.
+- **Chance page:** heading "Plays after..."; row and column names "Playing now" / "Plays next";
+  bar and cell hover texts say "note".
+- **Hover help** (`device/src/ui-text.mjs`): 14 controls and 14 other objects reworded with
+  "note", "hit" and "roll"; technical words go (State, Transition, Step Weight, matrix); the
+  Rest box no longer names the old "Density" control.
+- **Device description:** "Seed Runner v0.2.0: plays a pattern by chance, each step picking the
+  next. Put it before a Drum Rack or any instrument and press play. Same seed, same pattern."
+- **Rule error:** "rule needs a note name".
+- **Code:** the editor page key "drums" becomes "map"; script names and the saved state
+  ("markovdata") stay so saved Sets keep their settings.
+- **Docs:** README tagline, Quick start (add a "With a synth" step), Controls, Rules, FAQ (new
+  "Can I use it with a synth?"), Markov basics, issue templates, the web simulator labels,
+  the maxforlive.com text and the reel lines use the same words. Screenshots are retaken after
+  the UI change.
+
+Visible labels (tabs, the Chance heading, the Map footer, the Normalize button) go to the design
+session with the other v0.2.0 UI changes; hover text and docs need no design step.
+
+## Auto-map drum notes (approved by the owner, 2026-12-07)
+
+- **Where:** only a Drum Rack on the same track, after the device. Third-party drum plugins
+  don't expose pad names, so with no Drum Rack nothing changes.
+- **Matching:** each drum's name is matched to a filled pad's name, case-insensitive, with a
+  small alias list (Kick: Kick, BD, Bass Drum; Snare: Snare, SD; Hats: Hat, HH, Closed Hat;
+  Clap: Clap, CP; Tom, Ride, Perc by name). The first pad that matches wins; a pad is used by
+  one drum only. Rest is never mapped. Works well on Ableton's factory kits; custom pad names
+  may not match.
+- **When:** on device load, a drum keeps its saved note if that pad is still filled, so saved
+  Sets and presets don't change; drums whose pad is empty are mapped by name. When the kit or
+  pads change, every drum is mapped again by name.
+- **No match:** the drum keeps its current note.
+- **Manual edits:** a hand-set note stays until the next kit or pad change.
+- **Pattern:** notes don't feed the sequence, so the same settings still give the same pattern.
+- **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
+  names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
+  kit-swap on a real Drum Rack.
+- **UI:** may need a small on/off toggle or a "mapped from Rack" hint; this goes to the
+  design session before building.
 
 ## Not planned yet
 

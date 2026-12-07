@@ -45,7 +45,7 @@ export const OBJECTS = {
   'note_name_*': { title: 'Note name', text: 'The note as Live names it (36 = C1). "off" = this drum is silent.' },
   'row_name_*': { title: 'Drum now', text: 'Row = the drum playing now; the numbers are the chances of each next drum.' },
   drum_chips: { title: 'Drum colours', text: 'Each drum keeps this colour in the pattern view and on its roll slider. The rest drum is grey.' },
-  version_label: { title: 'Version', text: 'Markov Kit version.' },
+  version_label: { title: 'Version', text: 'Seed Runner version.' },
   pattern_view: { title: 'Pattern', text: 'The pattern: one row per drum, one cell per step. Coloured = the drum plays; a notch = it rolls; the bright column is the step playing now. Dimmed while edits wait for Apply. Long patterns show 32 steps at a time. On the Rules page, rings mark the selected rule\'s steps: click a step to add or remove it.' },
   status: { title: 'Status', text: 'Device version, whether the pattern is up to date, and the seed that made it.' },
   step_num: { title: 'Step', text: 'The step playing now (counts from 0).' },

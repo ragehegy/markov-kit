@@ -5,7 +5,7 @@ import { applyLayout } from '../../scripts/device-layout.mjs';
 import { CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
-const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Markov Kit.amxd', import.meta.url))));
+const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Seed Runner.amxd', import.meta.url))));
 const { doc, report } = applyLayout(DOC);
 const boxes: Box[] = doc.patcher.boxes;
 const byVar = (v: string) => boxes.find((b) => b.box.varname === v)?.box;

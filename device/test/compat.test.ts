@@ -10,7 +10,7 @@ const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 const matrix = JSON.parse(read('compat/matrix.json'));
 const allowlist = JSON.parse(read('compat/max-objects.json')).objects as Record<string, string>;
-const deviceBytes = readFileSync(new URL('device/Markov Kit.amxd', root));
+const deviceBytes = readFileSync(new URL('device/Seed Runner.amxd', root));
 const patcher = readPatcher(parseAmxd(deviceBytes)).patcher;
 
 function objectsInDevice(): string[] {

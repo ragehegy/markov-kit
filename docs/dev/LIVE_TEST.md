@@ -1,16 +1,16 @@
 # Golden-pattern test in Live
 
-Checks that Markov Kit, running in a real Live, plays exactly the notes the engine predicts.
+Checks that Seed Runner, running in a real Live, plays exactly the notes the engine predicts.
 It's the in-Live layer of the [compatibility plan](../build/COMPATIBILITY_PLAN.md): any
 difference between operating systems, Live or Max versions that changes notes, velocities or
 timing shows up as a failed comparison, with no listening needed.
 
 ## How it works
 
-1. A small Live **control-surface script**, `tests/live-harness/MarkovKitHarness`, runs inside
+1. A small Live **control-surface script**, `tests/live-harness/SeedRunnerHarness`, runs inside
    Live and listens on `127.0.0.1:9898` (this computer only).
 2. `npm run test:live -- run` asks it to:
-   1. add a temporary MIDI track with Markov Kit (from your User Library), and a second track
+   1. add a temporary MIDI track with Seed Runner (from your User Library), and a second track
       that records its MIDI;
    2. set the scenario's parameters;
    3. play 2 lead-in bars plus the bars to check (default 2) at 120 BPM, recording them;
@@ -37,12 +37,12 @@ Scenarios (in `scripts/live-test-lib.mjs`): **factory** (seed 1234, factory sett
 ## One-time setup
 
 1. `npm run test:live -- install` copies the harness to
-   `~/Music/Ableton/User Library/Remote Scripts/MarkovKitHarness` on macOS, or
-   `~\Documents\Ableton\User Library\Remote Scripts\MarkovKitHarness` on Windows.
+   `~/Music/Ableton/User Library/Remote Scripts/SeedRunnerHarness` on macOS, or
+   `~\Documents\Ableton\User Library\Remote Scripts\SeedRunnerHarness` on Windows.
 2. Restart Live.
-3. In **Preferences > Link, Tempo & MIDI**, pick **MarkovKitHarness** in a free **Control
+3. In **Preferences > Link, Tempo & MIDI**, pick **SeedRunnerHarness** in a free **Control
    Surface** slot. Input and Output stay "None".
-4. Make sure the current `device/Markov Kit.amxd` is in your User Library
+4. Make sure the current `device/Seed Runner.amxd` is in your User Library
    (`npm run build:device -- --install` on macOS; on Windows, copy it to
    `User Library\Presets\MIDI Effects\Max MIDI Effect`).
 
@@ -82,7 +82,7 @@ will show the steps.
 
 The runner lists the first differences, e.g.
 `cycle 2, note 5 (beat 1.250): velocity 90, expected 100`. Check Live's `Log.txt` for lines
-starting with `MarkovKitHarness`.
+starting with `SeedRunnerHarness`.
 
 Common causes:
 

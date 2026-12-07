@@ -6,12 +6,12 @@
 Live 11 or newer: Suite, or Standard with the Max for Live add-on, on macOS or Windows. Max comes
 with Live; you don't install it separately.
 
-**Markov Kit won't load in Live Standard (or Intro, or Lite).**
+**Seed Runner won't load in Live Standard (or Intro, or Lite).**
 That's how Live works: without Max for Live, Standard and Intro only run Ableton's own built-in
 Max for Live devices, and can't load any other `.amxd` file
 ([Ableton's article](https://help.ableton.com/hc/en-us/articles/360019145319-Max-for-Live-Devices-in-Live-11-Intro-and-Standard)).
 Installing Max on its own doesn't change that. You need **Live Suite**, or the **Max for Live
-add-on** for Standard (sold by Ableton). To try Markov Kit first, use Ableton's free 30-day
+add-on** for Standard (sold by Ableton). To try Seed Runner first, use Ableton's free 30-day
 trial of Live Suite. **About Live** shows which edition you have (Live menu on macOS, Help menu on Windows).
 
 **Live 12? Windows?**
@@ -26,7 +26,7 @@ No. They can't run Max for Live devices.
 ## No sound or wrong sound
 
 **I press play and hear nothing.**
-- Is Markov Kit on the same track as the instrument, to its **left** (in front)?
+- Is Seed Runner on the same track as the instrument, to its **left** (in front)?
 - Is Live's transport running? The device only plays while Live plays.
 - Does the instrument have sounds on notes 36, 38, 42 and 37? Those are the default notes.
   A Drum Rack does. For other instruments, change the **Note** column in **Edit** > **Drums**.
@@ -83,11 +83,11 @@ Yes, with the Live Set: knobs, drums, chances and rules, and whether Pattern and
 Yes. Use **File > Collect All and Save** so the device file travels with the Set.
 
 **A preset I saved on one computer gives an error on another.**
-A device preset (`.adv`) doesn't hold Markov Kit itself; it points at `Markov Kit.amxd` in
+A device preset (`.adv`) doesn't hold Seed Runner itself; it points at `Seed Runner.amxd` in
 the User Library folder it was saved from (for example `Presets/MIDI Effects/Max MIDI
-Effect/Imported/`). On the other computer, put `Markov Kit.amxd` in that same folder of its
+Effect/Imported/`). On the other computer, put `Seed Runner.amxd` in that same folder of its
 User Library first, then put the preset in `Presets/MIDI Effects/Max MIDI Effect/` and load it
-from **Places > User Library**. Or drag `Markov Kit.amxd` onto a track there and save the preset again.
+from **Places > User Library**. Or drag `Seed Runner.amxd` onto a track there and save the preset again.
 
 ## Help
 

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Markov Kit doesn't work or sounds wrong
+description: Something in Seed Runner doesn't work or sounds wrong
 labels: [bug]
 body:
   - type: markdown
@@ -23,7 +23,7 @@ body:
   - type: input
     id: device
     attributes:
-      label: Markov Kit version
+      label: Seed Runner version
       description: Shown in the bottom-right corner of the Drums tab (Edit > Drums), for example v0.1.0.
       placeholder: v0.1.0
     validations:
@@ -34,7 +34,7 @@ body:
       label: What did you do?
       description: Step by step, so we can do the same.
       placeholder: |
-        1. Put Markov Kit before a Drum Rack
+        1. Put Seed Runner before a Drum Rack
         2. Turned Busy fully right
         3. Pressed play
     validations:

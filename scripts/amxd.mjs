@@ -135,6 +135,17 @@ function paddedName(name) {
   return padded;
 }
 
+/** Returns a new model with one embedded file renamed (directory name field included). */
+export function withFileName(model, name, newName) {
+  if (!model.files.some((f) => f.name === name)) throw new Error(`amxd: no embedded file named ${name}`);
+  const files = model.files.map((f) =>
+    f.name !== name
+      ? f
+      : { ...f, name: newName, fields: f.fields.map((x) => (x.tag === 'fnam' ? { tag: 'fnam', data: paddedName(newName) } : x)) },
+  );
+  return { ...model, files };
+}
+
 /**
  * Returns a new model with a text file embedded (added at the end, or replaced if a file of
  * that name exists). Directory fields copy an existing TEXT entry (markov.js).

@@ -1,6 +1,6 @@
-# Releasing Markov Kit
+# Releasing Seed Runner
 
-How to turn the source in `device/` into a clean, frozen `device/Markov Kit.amxd`
+How to turn the source in `device/` into a clean, frozen `device/Seed Runner.amxd`
 and publish it. Follow it top to bottom for every release.
 
 ## 1. Code
@@ -38,7 +38,7 @@ idempotent.
 Code and text changes never need Max. Structural changes do:
 
 1. In Live, open the device editor and click the **snowflake** to unfreeze. Max copies the
-   frozen files to `~/Documents/Max 8/Max for Live Devices/Markov Kit Project/code/` and
+   frozen files to `~/Documents/Max 8/Max for Live Devices/Seed Runner Project/code/` and
    loads `markov.js` from **there** from now on (not from next to the `.amxd`).
 2. Copy the new `device/src/markov.js` into that `code/` folder. To make the `[js]` object
    reload it, create a one-shot `[js reload_markov.js]` box (it runs on creation) with:
@@ -52,7 +52,7 @@ Code and text changes never need Max. Structural changes do:
 
 3. Make the patch change, delete any temporary boxes, click the snowflake to **freeze**
    (console: `Adding file markov.js`, `freeze complete`), save, close the editor.
-4. Copy the saved `.amxd` from your User Library to `device/Markov Kit.amxd`, then run
+4. Copy the saved `.amxd` from your User Library to `device/Seed Runner.amxd`, then run
    step 2 above so the text, version and factory state are applied.
 
 ## 4. Check the file
@@ -62,7 +62,7 @@ embedded, the factory state saved, the build idempotent. To look at the saved st
 yourself:
 
 ```bash
-node --input-type=module -e "import {parseAmxd,readPatcher} from './scripts/amxd.mjs'; import {readFileSync} from 'node:fs'; const p=readPatcher(parseAmxd(readFileSync('device/Markov Kit.amxd'))).patcher; console.log(p.boxes.find(b=>b.box.varname==='markovdata').box.restore.join(' '))"
+node --input-type=module -e "import {parseAmxd,readPatcher} from './scripts/amxd.mjs'; import {readFileSync} from 'node:fs'; const p=readPatcher(parseAmxd(readFileSync('device/Seed Runner.amxd'))).patcher; console.log(p.boxes.find(b=>b.box.varname==='markovdata').box.restore.join(' '))"
 ```
 
 ## 5. Fresh-drop test
@@ -75,8 +75,8 @@ the test track afterwards.
 
 1. Update `CHANGELOG.md`.
 2. Commit and push, then tag: `git tag v<version> && git push --tags`.
-3. Create a GitHub Release from the tag. Attach `Markov-Kit-v<version>.zip` holding a folder
-   with `Markov Kit.amxd` (and the presets). Don't attach the bare `.amxd`: GitHub turns the
+3. Create a GitHub Release from the tag. Attach `Seed-Runner-v<version>.zip` holding a folder
+   with `Seed Runner.amxd` (and the presets). Don't attach the bare `.amxd`: GitHub turns the
    spaces into dots, and Live shows the file name as the device's title.
 4. **maxforlive.com listing** (owner action, needs their account): upload
-   `device/Markov Kit.amxd` and update the text: https://maxforlive.com/library/device/17588/markov-kit
+   `device/Seed Runner.amxd` and update the text: https://maxforlive.com/library/device/17588/markov-kit

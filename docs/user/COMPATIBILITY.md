@@ -1,6 +1,6 @@
 # Compatibility
 
-Where Markov Kit runs, and where it has been tested. This page is generated from
+Where Seed Runner runs, and where it has been tested. This page is generated from
 `compat/matrix.json`; don't edit it by hand.
 
 ## Requirements
@@ -20,5 +20,5 @@ Where Markov Kit runs, and where it has been tested. This page is generated from
 | any | Live 13.x | Max (bundled) | Not tested by us | Not tested yet |  |
 
 "Not tested by us" means it should work (same device file), but nobody has checked yet.
-Running Markov Kit somewhere not listed? Tell us with a
+Running Seed Runner somewhere not listed? Tell us with a
 [compatibility report](https://github.com/ragehegy/markov-kit/issues/new?template=compatibility_report.yml).

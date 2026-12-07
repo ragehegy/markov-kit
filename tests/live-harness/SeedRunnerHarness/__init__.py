@@ -1,13 +1,13 @@
-# Markov Kit test harness: a Live control-surface script used only for testing.
+# Seed Runner test harness: a Live control-surface script used only for testing.
 #
 # It listens on 127.0.0.1:9898 (this computer only) for one JSON request per line:
 #   {"cmd": "ping"}
 #   {"cmd": "golden", "params": {"Roll 2": 0.6}, "bars": 2, "tempo": 120}
-# "golden" adds a temporary MIDI track with Markov Kit, a second track that records its MIDI,
+# "golden" adds a temporary MIDI track with Seed Runner, a second track that records its MIDI,
 # plays `bars` bars, reads the recorded notes back, deletes both tracks, restores tempo and
 # launch quantization, and answers with the notes. Nothing else in the Set is touched.
 #
-# Install with `npm run test:live -- install`, then pick "MarkovKitHarness" as a Control
+# Install with `npm run test:live -- install`, then pick "SeedRunnerHarness" as a Control
 # Surface in Live's Preferences (Link, Tempo & MIDI). See docs/dev/LIVE_TEST.md.
 
 import json
@@ -20,17 +20,17 @@ from _Framework.ControlSurface import ControlSurface
 HOST = "127.0.0.1"
 PORT = 9898
 HARNESS_VERSION = 1
-DEVICE_NAMES = ("Markov Kit.amxd", "Markov Kit")
+DEVICE_NAMES = ("Seed Runner.amxd", "Seed Runner")
 QUANTIZE_1_BAR = 4  # Live.Song.Quantization.q_bar
 MONITOR_OFF = 2
 TIMEOUT_S = 90
 
 
 def create_instance(c_instance):
-    return MarkovKitHarness(c_instance)
+    return SeedRunnerHarness(c_instance)
 
 
-class MarkovKitHarness(ControlSurface):
+class SeedRunnerHarness(ControlSurface):
     def __init__(self, c_instance):
         ControlSurface.__init__(self, c_instance)
         self._server = None
@@ -43,9 +43,9 @@ class MarkovKitHarness(ControlSurface):
             self._server.bind((HOST, PORT))
             self._server.listen(1)
             self._server.setblocking(False)
-            self.log_message("MarkovKitHarness listening on %s:%d" % (HOST, PORT))
+            self.log_message("SeedRunnerHarness listening on %s:%d" % (HOST, PORT))
         except Exception as e:  # port taken, etc.: stay inert, never break Live
-            self.log_message("MarkovKitHarness: could not listen: %s" % e)
+            self.log_message("SeedRunnerHarness: could not listen: %s" % e)
             self._server = None
 
     # ---- Live calls this about every 100 ms ---------------------------------------------
@@ -60,7 +60,7 @@ class MarkovKitHarness(ControlSurface):
                     self._reply(self._job.result)
                     self._job = None
         except Exception as e:
-            self.log_message("MarkovKitHarness error: %s" % e)
+            self.log_message("SeedRunnerHarness error: %s" % e)
             if self._job is not None:
                 self._job.cleanup()
                 self._job = None
@@ -136,7 +136,7 @@ def live_version():
 
 
 def find_device_item(browser):
-    """Breadth-first search of the User Library for the Markov Kit device file."""
+    """Breadth-first search of the User Library for the Seed Runner device file."""
     queue = [(browser.user_library, 0)]
     while queue:
         item, depth = queue.pop(0)
@@ -196,13 +196,13 @@ class GoldenRun(object):
         self.song.clip_trigger_quantization = QUANTIZE_1_BAR
         self.song.create_midi_track(-1)
         self.source = self.song.tracks[-1]
-        self.source.name = "Markov Kit test"
+        self.source.name = "Seed Runner test"
         self.song.create_midi_track(-1)
         self.recorder = self.song.tracks[-1]
-        self.recorder.name = "Markov Kit test recorder"
+        self.recorder.name = "Seed Runner test recorder"
         item = find_device_item(Live.Application.get_application().browser)
         if item is None:
-            return self.fail("Markov Kit not found in the User Library")
+            return self.fail("Seed Runner not found in the User Library")
         self.song.view.selected_track = self.source
         Live.Application.get_application().browser.load_item(item)
         self.state = "wait_device"
@@ -287,4 +287,4 @@ class GoldenRun(object):
             self.song.clip_trigger_quantization = self.saved["quantization"]
             self.song.current_song_time = self.saved["time"]
         except Exception as e:
-            self.surface.log_message("MarkovKitHarness cleanup: %s" % e)
+            self.surface.log_message("SeedRunnerHarness cleanup: %s" % e)

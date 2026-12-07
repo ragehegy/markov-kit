@@ -7,7 +7,7 @@ import { CONTROLS } from '../src/ui-text.mjs';
 
 const { buildDevice } = buildModule;
 
-const DEVICE = readFileSync(new URL('../Markov Kit.amxd', import.meta.url));
+const DEVICE = readFileSync(new URL('../Seed Runner.amxd', import.meta.url));
 const JS = readFileSync(new URL('../src/markov.js', import.meta.url), 'utf8');
 
 type Box = { box: Record<string, any> };
@@ -48,7 +48,15 @@ describe('build-device', () => {
     const model = parseAmxd(bytes);
     const js = model.files.find((f: { name: string }) => f.name === 'markov.js');
     expect(js.data.toString('utf8')).toBe(JS);
-    expect(readPatcher(model).patcher.description).toMatch(/^Markov Kit v\d+\.\d+\.\d+/);
+    expect(readPatcher(model).patcher.description).toMatch(/^Seed Runner v\d+\.\d+\.\d+/);
+  });
+
+  it('names the device Seed Runner inside the file, with no trace of the old name', () => {
+    const model = parseAmxd(bytes);
+    expect(model.files.find((f: { type: string }) => f.type === 'JSON').name).toBe('Seed Runner.amxd');
+    const bootpaths = readPatcher(model).patcher.dependency_cache.map((d: { bootpath: string }) => d.bootpath);
+    expect(bootpaths.every((b: string) => b.endsWith('/Seed Runner Project/code'))).toBe(true);
+    expect(bytes.includes(Buffer.from('Markov Kit', 'latin1'))).toBe(false);
   });
 
   it('ships the factory state no matter what the source device had saved', () => {

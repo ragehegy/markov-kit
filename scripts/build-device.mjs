@@ -1,4 +1,4 @@
-// Builds device/Markov Kit.amxd from source without opening Max:
+// Builds device/Seed Runner.amxd from source without opening Max:
 //   1. embeds device/src/markov.js into the frozen device
 //   2. applies the layout (positions, labels, Page tab) from device/src/ui-layout.mjs
 //      and the Info View text and short names from device/src/ui-text.mjs
@@ -6,20 +6,24 @@
 //   4. resets the saved state (pattr "markovdata") to the factory defaults, computed by
 //      running markov.js itself, so every build ships clean
 //
-// Usage: npm run build:device             rewrite device/Markov Kit.amxd
+// Usage: npm run build:device             rewrite device/Seed Runner.amxd
 //        npm run build:device -- --install also copy it to your Live User Library
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { parseAmxd, readPatcher, serializeAmxd, withFile, withPatcher, withTextFile } from './amxd.mjs';
+import { parseAmxd, patcherFile, readPatcher, serializeAmxd, withFile, withFileName, withPatcher, withTextFile } from './amxd.mjs';
 import { JSUI_VIEWS } from '../device/src/ui-layout.mjs';
 import { CONTROLS, OBJECTS } from '../device/src/ui-text.mjs';
 import { applyLayout } from './device-layout.mjs';
 
+/** The device's name: its file name, the name inside the file, and Max's project folder. */
+export const DEVICE_NAME = 'Seed Runner';
+const DEVICE_FILE = `${DEVICE_NAME}.amxd`;
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const DEVICE = join(ROOT, 'device', 'Markov Kit.amxd');
+const DEVICE = join(ROOT, 'device', DEVICE_FILE);
 const SOURCE_JS = join(ROOT, 'device', 'src', 'markov.js');
 const UI_DIR = join(ROOT, 'device', 'src', 'ui');
 const USER_LIBRARY = join(homedir(), 'Music', 'Ableton', 'User Library', 'Presets', 'MIDI Effects', 'Max MIDI Effect');
@@ -90,7 +94,7 @@ export function applyUiText(doc, version, js) {
       shortById[id] && Array.isArray(value) ? [id, [value[0], shortById[id], ...value.slice(2)]] : [id, value],
     ),
   );
-  const description = `Markov Kit v${version}: writes drum patterns with a Markov chain. Put it before a Drum Rack and press play. Same seed, same groove. Hover any control for help.`;
+  const description = `${DEVICE_NAME} v${version}: writes drum patterns with a Markov chain. Put it before a Drum Rack and press play. Same seed, same groove. Hover any control for help.`;
   const patcher = { ...doc, patcher: { ...p, boxes, parameters, description } };
   const missing = Object.keys(CONTROLS).filter((name) => !found.has(name));
   return { patcher, report: { controls: found.size, missing } };
@@ -101,13 +105,20 @@ export function readViewSources() {
   return Object.fromEntries(JSUI_VIEWS.map((v) => [v.file, readFileSync(join(UI_DIR, v.file), 'utf8')]));
 }
 
+/** Points a dependency at this device's Max project folder ("<name> Project/code"). */
+function withProjectBootpath(dep) {
+  const bootpath = dep.bootpath ? dep.bootpath.replace(/[^/]+ Project\/code$/, `${DEVICE_NAME} Project/code`) : dep.bootpath;
+  return { ...dep, bootpath };
+}
+
 /** Adds each embedded script to the patch's dependency list (same folder as markov.js). */
 function withDependencies(doc, files) {
   const cache = doc.patcher.dependency_cache || [];
   const main = cache.find((d) => d.name === 'markov.js') || { bootpath: '', type: 'TEXT', implicit: 1 };
   const others = cache.filter((d) => !files.includes(d.name));
   const added = files.map((name) => ({ ...main, name }));
-  return { ...doc, patcher: { ...doc.patcher, dependency_cache: [...others, ...added] } };
+  const dependency_cache = [...others, ...added].map(withProjectBootpath);
+  return { ...doc, patcher: { ...doc.patcher, dependency_cache } };
 }
 
 /** Pure: frozen device bytes + markov.js source (+ view scripts) -> new device bytes and a report. */
@@ -121,7 +132,8 @@ export function buildDevice(deviceBytes, jsSource, viewSources = readViewSources
     (m, [name, src]) => withTextFile(m, name, Buffer.from(src, 'utf8')),
     withFile(model, 'markov.js', Buffer.from(jsSource, 'utf8')),
   );
-  const next = withPatcher(withViews, patcher);
+  const named = withFileName(withViews, patcherFile(withViews).name, DEVICE_FILE);
+  const next = withPatcher(named, patcher);
   return { bytes: serializeAmxd(next), report: { ...report, version, layout: laidOut.report } };
 }
 
@@ -135,7 +147,7 @@ function main() {
   writeFileSync(DEVICE, bytes);
   console.info(`build-device: v${report.version}, ${report.controls} controls labelled, layout: ${report.layout.removed} old objects removed, ${report.layout.created} created -> ${DEVICE}`);
   if (process.argv.includes('--install')) {
-    const target = join(USER_LIBRARY, 'Markov Kit.amxd');
+    const target = join(USER_LIBRARY, DEVICE_FILE);
     copyFileSync(DEVICE, target);
     console.info(`build-device: installed -> ${target}`);
   }
