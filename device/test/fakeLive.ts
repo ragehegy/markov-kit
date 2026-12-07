@@ -21,6 +21,13 @@ export class FakeLive {
     return this.devices.find((d) => d.kind === 'rack');
   }
 
+  /** Renames a filled pad (a new sample dropped on it) and fires its name observer. */
+  renamePad(note: number, name: string) {
+    const rack = this.rack()!;
+    rack.pads![note] = { ...rack.pads![note], name };
+    for (const o of this.observers.filter((x) => x.property === 'name' && x.path.endsWith(` drum_pads ${note}`))) o.callback(['name', name]);
+  }
+
   /** Changes a pad and fires observers, as Live does after an edit. */
   emptyPad(note: number) {
     const rack = this.rack()!;
@@ -87,4 +94,33 @@ export class FakeLive {
       });
     };
   }
+}
+
+/** Max's Task, run by hand: tests call flush() to let scheduled tasks run. */
+export function fakeTasks() {
+  const queue: { fn: () => void; ms: number; live: boolean }[] = [];
+  function Task(this: { entry: { fn: () => void; ms: number; live: boolean } }, fn: () => void) {
+    this.entry = { fn, ms: 0, live: false };
+  }
+  Task.prototype.schedule = function schedule(this: { entry: { fn: () => void; ms: number; live: boolean } }, ms: number) {
+    this.entry.ms = ms;
+    this.entry.live = true;
+    if (!queue.includes(this.entry)) queue.push(this.entry);
+  };
+  Task.prototype.cancel = function cancel(this: { entry: { live: boolean } }) {
+    this.entry.live = false;
+  };
+  return {
+    Task,
+    pending: () => queue.filter((e) => e.live).length,
+    flush() {
+      while (queue.length) {
+        const e = queue.shift()!;
+        if (e.live) {
+          e.live = false;
+          e.fn();
+        }
+      }
+    },
+  };
 }
