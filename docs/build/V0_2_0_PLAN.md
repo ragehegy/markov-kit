@@ -173,6 +173,15 @@ percent and stores a share of 1, so the engine and saved state are unchanged. A 
 label sits above the sliders. Old Sets aren't converted (decided 2026-12-06). The golden test
 in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12 with this build.
 
+## Push banks: built (2026-12-07)
+
+Two banks saved in the patch's parameter list (`parameterbanks`, the way Max stores a
+live.banks setup): **Main** (New, Lock, Busy, Repeats, Length, Velocity, Apply, Write) and
+**Rolls** (Roll 1 to 5, Hits, Where, Volume). Checked in Live 11.0.12 from the device's own
+JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. Roll Velocity keeps
+the short name "Volume" (it fits Push's 8 characters, and the dial shows its short name, which
+the handoff keeps as "Volume").
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)

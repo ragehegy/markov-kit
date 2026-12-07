@@ -104,6 +104,11 @@ function tick1() {
   trackPath = attempt("track path", function () { return api("this_device canonical_parent").unquotedpath; });
   attempt("live version", function () { var a = api("live_app"); return a.call("get_major_version") + "." + a.call("get_minor_version") + "." + a.call("get_bugfix_version"); });
   attempt("song has begin_undo_step", function () { return String(api("live_set").info).indexOf("begin_undo_step") >= 0; });
+  attempt("push banks", function () {
+    var d = api("this_device"), n = Number(d.call("get_bank_count")), out = [];
+    for (var b = 0; b < n; b++) out.push([String(d.call("get_bank_name", b)), String(d.call("get_bank_parameters", b))]);
+    return { count: n, banks: out };
+  });
   attempt("highlighted_clip_slot", function () { return api("live_set view highlighted_clip_slot").unquotedpath; });
   attempt("create_clip 4 beats", function () { api(trackPath + " clip_slots 0").call("create_clip", 4); });
   clipPath = trackPath + " clip_slots 0 clip";

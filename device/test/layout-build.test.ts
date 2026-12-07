@@ -224,4 +224,15 @@ describe('device layout', () => {
       expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 1, 9, '%d']);
     }
   });
+
+  it('saves two Push banks, Main and Rolls, of 8 existing parameters each', () => {
+    const banks = doc.patcher.parameters.parameterbanks;
+    expect(Object.keys(banks)).toEqual(['0', '1']);
+    expect(banks['0'].name).toBe('Main');
+    expect(banks['1'].name).toBe('Rolls');
+    for (const bank of Object.values(banks) as { parameters: string[] }[]) {
+      expect(bank.parameters).toHaveLength(8);
+      for (const name of bank.parameters) expect(byLong(name), name).toBeTruthy();
+    }
+  });
 });
