@@ -359,7 +359,7 @@ function toggleRuleStep(rule, step, steps) {
  */
 function ruleFromInput(raw) {
   if (!raw || typeof raw !== "object") return { ok: false, error: "rule must be an object" };
-  if (typeof raw.state !== "string" || !/\S/.test(raw.state)) return { ok: false, error: "rule needs a drum name" };
+  if (typeof raw.state !== "string" || !/\S/.test(raw.state)) return { ok: false, error: "rule needs a note name" };
   var state = sanitizeName(raw.state);
   var multiplier = Number(raw.multiplier);
   if (raw.type === "mod") {
