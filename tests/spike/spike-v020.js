@@ -95,10 +95,19 @@ function drumSpike(rack) {
   later(function () { attempt("filled pads at end", function () { return filledPads(rack); }); log("done", true); save(); }, 5000);
 }
 function bang() {}
-function anything() {}
+var THEME_NAMES = ["surface_bg", "surface_frame", "control_bg", "control_fg", "control_fg_on", "control_fg_off", "control_selection", "control_text_bg", "control_zombie", "lcd_bg", "lcd_frame", "lcd_control_fg", "lcd_control_fg_alt", "lcd_control_fg_zombie", "selection", "value_arc", "value_bar", "contrast_frame", "led_bg", "meter_bg", "accent", "bogus_name"];
+function themecolor() { var a = arrayfromargs(arguments); log("theme " + a[0], a.slice(1)); save(); }
+function themechanged() { log("theme changed", true); save(); }
+function anything() { log("message " + messagename, arrayfromargs(arguments)); save(); }
+function askTheme() {
+  var lc = this.patcher.getnamed("theme_colors");
+  log("live.colors found", !!lc);
+  if (lc) for (var i = 0; i < THEME_NAMES.length; i++) lc.message(THEME_NAMES[i]);
+}
 
 // 1. an existing clip with "someone's" notes (kick, snare and a synth note)
 function tick1() {
+  attempt("ask theme", function () { askTheme(); });
   var started = new Date().getTime();
   var dev = api("this_device");
   trackPath = attempt("track path", function () { return api("this_device canonical_parent").unquotedpath; });

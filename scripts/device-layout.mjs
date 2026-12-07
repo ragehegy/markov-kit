@@ -37,6 +37,7 @@ export const GENERATED = [
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
   /^(clip_toggle|write_button)(_prepend)?$/,
+  /^theme_(colors|color_prepend|changed_prepend)$/,
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
   /^drum_chips$/,
@@ -315,6 +316,12 @@ export function applyLayout(doc) {
     return { spec, toggle, pre };
   });
 
+  // Live's theme: markov.js asks [live.colors] for each colour ("themecolor <name> r g b a"
+  // comes back) and hears when the theme changes ("themechanged").
+  const themeColors = newobj(newId(), 'theme_colors', 'live.colors', (y += 30), 2);
+  const themeColorPre = newobj(newId(), 'theme_color_prepend', 'prepend themecolor', (y += 30));
+  const themeChangedPre = newobj(newId(), 'theme_changed_prepend', 'prepend themechanged', (y += 30));
+
   const route = kept.find(({ box }) => isWidthRoute(box));
   const thisDevice = kept.find(({ box }) => box.maxclass === 'newobj' && /^live\.thisdevice\b/.test(box.text || ''));
   if (!route || !thisDevice) throw new Error('device-layout: width wiring needs the display route and live.thisdevice');
@@ -342,6 +349,10 @@ export function applyLayout(doc) {
     ...radios.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
     ...views.filter(({ view }) => view.toDevice).map(({ box }) => line(box.box.id, markov.box.id)),
     ...(modeTarget ? [line(modeTab.box.id, modeTarget.box.box.id)] : []),
+    line(themeColors.box.id, themeColorPre.box.id, 0),
+    line(themeColorPre.box.id, markov.box.id),
+    line(themeColors.box.id, themeChangedPre.box.id, 1),
+    line(themeChangedPre.box.id, markov.box.id),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
@@ -358,9 +369,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab, themeColors, themeColorPre, themeChangedPre],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1 + 3, missing } };
 }

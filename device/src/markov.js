@@ -937,6 +937,11 @@ function noteName(n) {
   return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2);
 }
 
+// Theme colours from [live.colors] (wired in the patch). Placeholders until the
+// palette switch lands: they keep theme replies from posting "unknown message".
+function themecolor() {}
+function themechanged() {}
+
 var COLOR_ACCENT = [1, 0.612, 0.227, 1];
 var COLOR_TEXT = [0.824, 0.824, 0.824, 1];
 var COLOR_DIM = [0.549, 0.549, 0.549, 1];
