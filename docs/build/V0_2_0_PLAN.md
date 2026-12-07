@@ -68,6 +68,7 @@ brief and are built with the rest of v0.2.0.
 | Item | What the user gets | Size / risk |
 |---|---|---|
 | **Clip output** | A **Clip** toggle (off = Play) and a **Write** button: the pattern goes into the selected clip on the device's track, replacing only the drum-pitch notes (details below). | L. A 1 to 2 day **spike** first, on Live 11.0.12 / Max 8.1.11 from the device's JavaScript: create a clip, read its notes, remove only some pitches, add notes, change loop length, and check that one Write is one undo step (`create_clip`, `get_notes_extended`, `remove_notes_by_id`, `add_new_notes`, `loop_end`). Go / no-go. |
+| **Auto-map drum notes** (owner, 2026-12-07) | When the device loads, and when the Drum Rack on the same track changes its pads or kit, each drum's note is set from the Rack's pad names (details below). Manual note edits still work. | M. Spike: from the device's JavaScript on Live 11.0.12 / Max 8.1.11, find the first Drum Rack after the device (`can_have_drum_pads`), read `drum_pads` `note` and `name`, and observe pad/chain changes without polling. |
 | Push banks | Two banks on Push: Main and Rolls. | S; needs `live.banks` checked in Max 8.1, else parameter order. |
 | Theme colours | The device follows Live's light/dark theme. | S to M; needs `live.colors` checked in Max 8.1, else a two-palette fallback. |
 | Roll sliders in % | Rolls read 0 to 100 %. | S |
@@ -136,7 +137,29 @@ retouched default layout. How each part maps onto Live 11.0 / Max 8.1:
 of old Sets. Nobody uses v0.1 Sets yet; the owner re-adds the device in their own Sets.
 
 Spike list, updated: create, read and replace clip notes; lengthen a clip; one Write = one undo
-step; see the selected slot; read theme colours with `live.colors` and react to a theme change.
+step; see the selected slot; read theme colours with `live.colors` and react to a theme change;
+read a Drum Rack's pad names and notes and observe kit changes.
+
+## Auto-map drum notes (approved by the owner, 2026-12-07)
+
+- **Where:** only a Drum Rack on the same track, after the device. Third-party drum plugins
+  don't expose pad names, so with no Drum Rack nothing changes.
+- **Matching:** each drum's name is matched to a filled pad's name, case-insensitive, with a
+  small alias list (Kick: Kick, BD, Bass Drum; Snare: Snare, SD; Hats: Hat, HH, Closed Hat;
+  Clap: Clap, CP; Tom, Ride, Perc by name). The first pad that matches wins; a pad is used by
+  one drum only. Rest is never mapped. Works well on Ableton's factory kits; custom pad names
+  may not match.
+- **When:** on device load, a drum keeps its saved note if that pad is still filled, so saved
+  Sets and presets don't change; drums whose pad is empty are mapped by name. When the kit or
+  pads change, every drum is mapped again by name.
+- **No match:** the drum keeps its current note.
+- **Manual edits:** a hand-set note stays until the next kit or pad change.
+- **Pattern:** notes don't feed the sequence, so the same settings still give the same pattern.
+- **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
+  names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
+  kit-swap on a real Drum Rack.
+- **UI:** may need a small on/off toggle or a "mapped from Rack" hint; this goes to the
+  design session before building.
 
 ## Not planned yet
 

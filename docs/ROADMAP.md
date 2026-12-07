@@ -233,7 +233,7 @@ Where each doc lives: see **Repository structure** below.
 
 - Release order (agreed 2026-12-02): **v0.1.1** fresh-eyes fixes → **stable 0.1.x** with the
   testing setup and Windows tested → **v0.2.0** Clip output (always its own clip), Push banks,
-  theme colours, rolls in %, version watcher. See [build/V0_2_0_PLAN.md](build/V0_2_0_PLAN.md)
+  theme colours, rolls in %, version watcher, drum notes auto-mapped from the Drum Rack. See [build/V0_2_0_PLAN.md](build/V0_2_0_PLAN.md)
   and [build/COMPATIBILITY_PLAN.md](build/COMPATIBILITY_PLAN.md).
 - Live 12 / 13: not tested (no upgrade licence); community reports welcome. Live 10: unsupported.
 
