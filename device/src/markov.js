@@ -1108,6 +1108,75 @@ function refreshUI() {
 }
 
 // ---------------------------------------------------------------------------
+// AUTO-MAP NOTES: each note's pitch from the pad names of a Drum Rack after the device
+// ---------------------------------------------------------------------------
+
+/** Pad-name words that mean a default note (lower case). Other names match themselves. */
+var NOTE_ALIASES = {
+  kick: ["kick", "bd", "bass drum"],
+  snare: ["snare", "sd"],
+  hats: ["hat", "hats", "hihat", "hh", "closed hat"],
+  clap: ["clap", "cp"],
+  tom: ["tom"],
+  ride: ["ride"],
+  perc: ["perc"]
+};
+
+function nameWords(text) {
+  return String(text).toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 0; });
+}
+
+/** Does a pad name contain the alias as whole words ("kick" matches "Kick 808" and "kick2")? */
+function padNameMatches(padName, alias) {
+  var words = nameWords(padName);
+  var want = nameWords(alias);
+  if (!want.length) return false;
+  for (var i = 0; i + want.length <= words.length; i++) {
+    var ok = true;
+    for (var j = 0; j < want.length && ok; j++) {
+      var w = words[i + j];
+      ok = w === want[j] || (w.indexOf(want[j]) === 0 && /^[0-9]+$/.test(w.slice(want[j].length)));
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+function aliasesOf(name) {
+  var key = String(name).toLowerCase();
+  return NOTE_ALIASES.hasOwnProperty(key) ? NOTE_ALIASES[key] : [key];
+}
+
+/**
+ * Pure: new states with each note's pitch taken from the filled pads ({note, name}) of a
+ * Drum Rack. mode "load": a note keeps its pitch while that pad is filled (saved Sets don't
+ * change), the rest are mapped by name. mode "change" (kit or pads changed): all are mapped
+ * by name. A pad goes to one note only, the lowest matching pad first; Rest is never mapped;
+ * no match keeps the current pitch.
+ */
+function mapNotesToPads(states, pads, mode) {
+  var sorted = pads.slice().sort(function (a, b) { return a.note - b.note; });
+  var used = {};
+  var keep = states.map(function (s) {
+    if (s.isRest || mode !== "load") return false;
+    for (var i = 0; i < sorted.length; i++) if (sorted[i].note === s.note && !used[s.note]) { used[s.note] = true; return true; }
+    return false;
+  });
+  return states.map(function (s, k) {
+    if (s.isRest || keep[k]) return withChanges(s, {});
+    var aliases = aliasesOf(s.name);
+    for (var i = 0; i < sorted.length; i++) {
+      var pad = sorted[i];
+      if (used[pad.note]) continue;
+      for (var a = 0; a < aliases.length; a++) {
+        if (padNameMatches(pad.name, aliases[a])) { used[pad.note] = true; return withChanges(s, { note: pad.note }); }
+      }
+    }
+    return withChanges(s, {});
+  });
+}
+
+// ---------------------------------------------------------------------------
 // MESSAGE HANDLERS (Max calls the global function named like the message)
 // ---------------------------------------------------------------------------
 
@@ -1637,6 +1706,7 @@ if (typeof module !== "undefined" && module.exports) {
     chanceModel: chanceModel,
     rulesModel: rulesModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
-    slotOf: slotOf
+    slotOf: slotOf,
+    mapNotesToPads: mapNotesToPads
   };
 }

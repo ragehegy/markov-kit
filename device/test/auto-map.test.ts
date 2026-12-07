@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { loadMaxJs } from './loadMaxJs';
+
+type State = { name: string; note: number; isRest: boolean };
+type Pad = { note: number; name: string };
+
+const { api } = loadMaxJs();
+const map = (states: State[], pads: Pad[], mode: 'load' | 'change'): State[] => api.mapNotesToPads(states, pads, mode);
+
+const DEFAULTS: State[] = [
+  { name: 'Kick', note: 36, isRest: false },
+  { name: 'Snare', note: 38, isRest: false },
+  { name: 'Hats', note: 42, isRest: false },
+  { name: 'Perc', note: 37, isRest: false },
+  { name: 'Rest', note: -1, isRest: true },
+];
+
+// Pad names as Ableton's factory kits write them (from a Drum Rack's drum_pads).
+const FACTORY_KIT: Pad[] = [
+  { note: 36, name: 'Kick 808' },
+  { note: 37, name: 'Rim 808' },
+  { note: 38, name: 'Snare 808' },
+  { note: 39, name: 'Clap 808' },
+  { note: 42, name: 'Hihat Closed 808' },
+  { note: 46, name: 'Hihat Open 808' },
+  { note: 47, name: 'Tom Low 808' },
+  { note: 49, name: 'Cymbal 808' },
+];
+
+const notes = (states: State[]) => states.map((s) => s.note);
+
+describe('mapNotesToPads', () => {
+  it('maps factory kit names on a kit change, first matching pad wins', () => {
+    const kit: Pad[] = [
+      { note: 48, name: 'BD Deep' },
+      { note: 50, name: 'SD Tight' },
+      { note: 52, name: 'Hi-Hat Closed' },
+      { note: 54, name: 'Perc Shaker' },
+      { note: 56, name: 'Kick Two' },
+    ];
+    expect(notes(map(DEFAULTS, kit, 'change'))).toEqual([48, 50, 52, 54, -1]);
+  });
+
+  it('knows the aliases: BD, Bass Drum, SD, HH, Hihat, CP', () => {
+    const states: State[] = [
+      { name: 'Kick', note: 0, isRest: false },
+      { name: 'Snare', note: 0, isRest: false },
+      { name: 'Hats', note: 0, isRest: false },
+      { name: 'Clap', note: 0, isRest: false },
+    ];
+    expect(notes(map(states, [{ note: 40, name: 'Bass Drum 1' }, { note: 41, name: 'sd' }, { note: 42, name: 'HH closed' }, { note: 43, name: 'CP' }], 'change'))).toEqual([40, 41, 42, 43]);
+    expect(notes(map(states, FACTORY_KIT, 'change'))).toEqual([36, 38, 42, 39]);
+  });
+
+  it('matches a custom name by the name itself, ignoring case', () => {
+    const states: State[] = [{ name: 'Cowbell', note: 60, isRest: false }];
+    expect(notes(map(states, [{ note: 56, name: 'COWBELL 909' }], 'change'))).toEqual([56]);
+  });
+
+  it('keeps the current note when no pad matches', () => {
+    const states: State[] = [{ name: 'Ride', note: 51, isRest: false }];
+    expect(notes(map(states, FACTORY_KIT, 'change'))).toEqual([51]);
+  });
+
+  it('never maps Rest', () => {
+    const rest: State[] = [{ name: 'Rest', note: -1, isRest: true }];
+    expect(notes(map(rest, [{ note: 36, name: 'Rest' }], 'change'))).toEqual([-1]);
+  });
+
+  it('gives each pad to one drum only', () => {
+    const states: State[] = [
+      { name: 'Kick', note: 0, isRest: false },
+      { name: 'Kick', note: 1, isRest: false },
+    ];
+    expect(notes(map(states, [{ note: 36, name: 'Kick A' }], 'change'))).toEqual([36, 1]);
+    expect(notes(map(states, [{ note: 36, name: 'Kick A' }, { note: 35, name: 'Kick B' }], 'change'))).toEqual([35, 36]);
+  });
+
+  it('on load keeps a saved note whose pad is filled and maps only the others', () => {
+    const saved: State[] = [
+      { name: 'Kick', note: 47, isRest: false }, // hand-set onto the tom pad: kept
+      { name: 'Snare', note: 70, isRest: false }, // pad 70 empty: mapped by name
+      { name: 'Hats', note: 42, isRest: false },
+    ];
+    expect(notes(map(saved, FACTORY_KIT, 'load'))).toEqual([47, 38, 42]);
+  });
+
+  it('on load does not hand a kept pad to another drum', () => {
+    const saved: State[] = [
+      { name: 'Snare', note: 70, isRest: false },
+      { name: 'Perc', note: 38, isRest: false }, // kept on the snare pad
+    ];
+    expect(notes(map(saved, [{ note: 38, name: 'Snare' }], 'load'))).toEqual([70, 38]);
+  });
+
+  it('with no pads (no Drum Rack) changes nothing', () => {
+    expect(map(DEFAULTS, [], 'change')).toEqual(DEFAULTS);
+  });
+
+  it('returns new objects and leaves the input alone', () => {
+    const input = DEFAULTS.map((s) => ({ ...s }));
+    const out = map(input, FACTORY_KIT, 'change');
+    expect(input).toEqual(DEFAULTS);
+    expect(out).not.toBe(input);
+  });
+});
