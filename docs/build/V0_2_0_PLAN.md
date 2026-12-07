@@ -293,6 +293,13 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   again). Changes are mapped once they settle (150 ms Task), outside Live's notification.
   Tested in Node against a fake Live (`device/test/fakeLive.ts`); to check in Live: put Seed
   Runner before a factory kit, open the Drums page, swap the kit.
+- **After review (2026-12-08):** the saved data ends with a "notes mapped" flag (0 in the
+  factory state; data saved before v0.2.0 has none and counts as mapped), so a fresh device
+  maps by name even when its default notes all sit on filled pads. Devices and pads wait on
+  separate timers. Each filled pad's `name` is watched too, so a new sample on a pad maps
+  again (to confirm in Live). Reset maps the factory notes from the Rack. Not covered: a Drum
+  Rack nested inside another rack, and reading pads is still one call per pad (about 70 ms,
+  only on load and changes).
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.

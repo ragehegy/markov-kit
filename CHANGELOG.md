@@ -5,7 +5,18 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Notes follow your Drum Rack.** Put Seed Runner before a Drum Rack and each note takes the
+  pad whose name matches (Kick finds "Kick 808", "BD" or "Bassdrum"; Hats prefers a closed hat).
+  A new device maps when it loads; a saved Set keeps its notes. When you swap the kit, add or
+  remove a pad, or drop a new sample on a pad, the notes are mapped again. Reset maps them too.
+  Notes never change the pattern.
+
 ### Changed
+
+- Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
+  with a synth too.
 
 - **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.
   Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in

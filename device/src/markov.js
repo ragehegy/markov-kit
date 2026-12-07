@@ -506,6 +506,7 @@ function defaultDev() {
     gate: 0.5,
     division: 16,
     clipMode: false,
+    notesMapped: false,
     autoRegen: false,
     rollChance: filled(LIMITS.maxStates, 0),
     roll: { count: 1, offset: 0.5, velScale: 0.55 },
@@ -611,6 +612,7 @@ function serialize() {
     if (r.type === "mod") out.push(r.state, 0, r.multiplier, r.n, r.k);
     else out = out.concat([r.state, 1, r.multiplier, r.steps.length], r.steps);
   }
+  out.push(dev.notesMapped ? 1 : 0); // added in v0.2.0; older data ends before it
   return out;
 }
 
@@ -653,7 +655,10 @@ function deserialize(list) {
       }
       if (res.ok) rules.push(res.rule);
     }
-    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules };
+    // Notes mapped from a Drum Rack yet? Data saved before v0.2.0 has no flag: treat it as
+    // mapped, so a saved Set keeps its notes.
+    var mapped = p < list.length ? toInt(next(), 0) === 1 : true;
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -1223,7 +1228,7 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var kit = { rackId: 0, rackPath: "", watchers: [], settling: false, pending: null };
+var kit = { rackId: 0, rackPath: "", watchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1241,7 +1246,7 @@ function findDrumRack() {
   return "";
 }
 
-/** The filled pads of a Drum Rack: [{note, name}]. Reads all 128 pads (about 70 ms). */
+/** The filled pads of a Drum Rack: [{note, name}] (pad index = its note). About 70 ms. */
 function readPads(rackPath) {
   var pads = [];
   for (var p = 0; p < 128; p++) {
@@ -1251,48 +1256,61 @@ function readPads(rackPath) {
   return pads;
 }
 
-/** Maps the notes from the Rack's pads (mode "load" or "change"); no Rack, no change. */
+/**
+ * Maps the notes from the Rack's pads (mode "load" or "change"); no Rack or no filled pad,
+ * no change. Afterwards the notes count as mapped, and each filled pad's name is watched (a
+ * new sample on a pad renames it).
+ */
 function automap(mode) {
   if (!kit.rackPath) return;
   var pads = readPads(kit.rackPath);
+  watchPadNames(pads);
   if (!pads.length) return;
   var states = mapNotesToPads(dev.states, pads, mode);
-  var changed = false;
+  var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
   if (!changed) return;
-  setDev({ states: states });
+  setDev({ states: states, notesMapped: true });
   store(); // notes don't change the sequence
   refreshUI();
 }
 
-/** Calls fn after the kit settles (Task in Max; right away in tests). */
-function afterKitSettles(fn) {
+/** Calls fn once changes of this kind settle (a Task per kind in Max; right away without Task). */
+function afterKitSettles(kind, fn) {
   if (typeof Task === "undefined") return fn();
-  if (kit.pending) kit.pending.cancel();
-  kit.pending = new Task(fn, this);
-  kit.pending.schedule(KIT_SETTLE_MS);
+  if (kit.pending[kind]) kit.pending[kind].cancel();
+  kit.pending[kind] = new Task(fn, this);
+  kit.pending[kind].schedule(KIT_SETTLE_MS);
 }
 
-function watch(path, property, onChange) {
+function watch(path, property, kind, onChange) {
   kit.settling = true; // Live calls back once while an observer is set up: not a change
-  var o = new LiveAPI(function () { if (!kit.settling) afterKitSettles(onChange); }, path);
+  var o = new LiveAPI(function () { if (!kit.settling) afterKitSettles(kind, onChange); }, path);
   o.property = property;
   kit.settling = false;
   return o;
 }
 
-function stopWatching() {
-  for (var i = 0; i < kit.watchers.length; i++) kit.watchers[i].property = "";
-  kit.watchers = [];
+function unwatch(list) {
+  for (var i = 0; i < list.length; i++) list[i].property = "";
+  return [];
+}
+
+function padsChanged() { automap("change"); }
+
+function watchPadNames(pads) {
+  kit.padWatchers = unwatch(kit.padWatchers);
+  for (var i = 0; i < pads.length; i++) kit.padWatchers.push(watch(kit.rackPath + " drum_pads " + pads[i].note, "name", "pads", padsChanged));
 }
 
 /** Finds the Rack and watches the track's devices and the Rack's pads. */
 function watchKit() {
-  stopWatching();
+  kit.watchers = unwatch(kit.watchers);
+  kit.padWatchers = unwatch(kit.padWatchers);
   kit.rackPath = findDrumRack();
   kit.rackId = kit.rackPath ? Number(liveApi(kit.rackPath).id) : 0;
-  kit.watchers = [watch(THIS_TRACK, "devices", devicesChanged)];
-  if (kit.rackPath) kit.watchers.push(watch(kit.rackPath, "chains", function () { automap("change"); }));
+  kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
+  if (kit.rackPath) kit.watchers.push(watch(kit.rackPath, "chains", "pads", padsChanged));
 }
 
 /** Devices on the track changed: map again only if the Drum Rack itself changed. */
@@ -1300,6 +1318,7 @@ function devicesChanged() {
   var before = kit.rackId;
   watchKit();
   if (kit.rackId && kit.rackId !== before) automap("change");
+  else if (kit.rackPath) watchPadNames(readPads(kit.rackPath));
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
@@ -1307,7 +1326,7 @@ function startAutomap() {
   if (typeof LiveAPI === "undefined") return; // not in Live (tests without a fake Live)
   try {
     watchKit();
-    automap("load");
+    automap(dev.notesMapped ? "load" : "change"); // a fresh device maps by name
   } catch (e) {
     post("Seed Runner: auto-map off: " + e.message + "\n");
   }
@@ -1492,6 +1511,7 @@ function init() {
   var entry = self.patcher ? self.patcher.getnamed("rule_entry") : null;
   if (entry) entry.message("clear");
   refreshUI();
+  if (kit.rackPath) automap("change"); // Reset: the factory notes, mapped from the Rack
 }
 
 /** Show the defaults on the live.* controls without making them send (set = no output). */
@@ -1948,7 +1968,7 @@ function list() {
     return;
   }
   lastStored = args.join(" ");
-  setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0 });
+  setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
   if (dev.ready) regenerate();
 }
 
