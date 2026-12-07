@@ -3,9 +3,13 @@
 # It listens on 127.0.0.1:9898 (this computer only) for one JSON request per line:
 #   {"cmd": "ping"}
 #   {"cmd": "golden", "params": {"Roll 2": 0.6}, "bars": 2, "tempo": 120}
+#   {"cmd": "spike", "device": "Seed Runner Spike", "seconds": 6, "kit": true}
 # "golden" adds a temporary MIDI track with Seed Runner, a second track that records its MIDI,
 # plays `bars` bars, reads the recorded notes back, deletes both tracks, restores tempo and
 # launch quantization, and answers with the notes. Nothing else in the Set is touched.
+# "spike" adds a temporary MIDI track with the named device and (unless "kit" is false) the
+# first Drum Rack kit from Live's browser, empties one filled pad after half the time (so the device can see a kit
+# change), waits, and deletes the track. The device reports its own findings.
 #
 # Install with `npm run test:live -- install`, then pick "SeedRunnerHarness" as a Control
 # Surface in Live's Preferences (Link, Tempo & MIDI). See docs/dev/LIVE_TEST.md.
@@ -19,7 +23,7 @@ from _Framework.ControlSurface import ControlSurface
 
 HOST = "127.0.0.1"
 PORT = 9898
-HARNESS_VERSION = 1
+HARNESS_VERSION = 2
 DEVICE_NAMES = ("Seed Runner.amxd", "Seed Runner")
 QUANTIZE_1_BAR = 4  # Live.Song.Quantization.q_bar
 MONITOR_OFF = 2
@@ -126,6 +130,8 @@ class SeedRunnerHarness(ControlSurface):
             self._reply({"ok": True, "harness": HARNESS_VERSION, "live": live_version()})
         elif cmd == "golden":
             self._job = GoldenRun(self, request)
+        elif cmd == "spike":
+            self._job = SpikeRun(self, request)
         else:
             self._reply({"ok": False, "error": "unknown command: %s" % cmd})
 
@@ -135,13 +141,22 @@ def live_version():
     return "%d.%d.%d" % (app.get_major_version(), app.get_minor_version(), app.get_bugfix_version())
 
 
-def find_device_item(browser):
-    """Breadth-first search of the User Library for the Seed Runner device file."""
-    queue = [(browser.user_library, 0)]
+def find_device_item(browser, names=DEVICE_NAMES):
+    """Breadth-first search of the User Library for a device file."""
+    return find_item(browser.user_library, lambda c: c.name in names)
+
+
+def find_drum_kit(browser):
+    """The first loadable Drum Rack kit preset in Live's Drums browser."""
+    return find_item(browser.drums, lambda c: c.name.endswith(".adg"))
+
+
+def find_item(root, match):
+    queue = [(root, 0)]
     while queue:
         item, depth = queue.pop(0)
         for child in item.children:
-            if child.name in DEVICE_NAMES and child.is_loadable:
+            if match(child) and child.is_loadable:
                 return child
             if child.is_folder and depth < 6:
                 queue.append((child, depth + 1))
@@ -286,5 +301,85 @@ class GoldenRun(object):
             self.song.tempo = self.saved["tempo"]
             self.song.clip_trigger_quantization = self.saved["quantization"]
             self.song.current_song_time = self.saved["time"]
+        except Exception as e:
+            self.surface.log_message("SeedRunnerHarness cleanup: %s" % e)
+
+
+class SpikeRun(object):
+    """Temporary track: a Drum Rack kit and a test device; one pad is emptied halfway."""
+
+    def __init__(self, surface, request):
+        self.surface = surface
+        self.song = surface.song()
+        name = request.get("device") or "Seed Runner Spike"
+        self.names = (name + ".amxd", name)
+        self.seconds = float(request.get("seconds", 6))
+        self.with_kit = bool(request.get("kit", True))
+        self.done = False
+        self.result = None
+        self.state = "setup"
+        self.started = time.time()
+        self.wait_until = 0
+        self.track = None
+        self.emptied = None
+
+    def finish(self, payload):
+        self.cleanup()
+        self.result = payload
+        self.done = True
+
+    def fail(self, message):
+        self.finish({"ok": False, "error": message})
+
+    def step(self):
+        if time.time() - self.started > TIMEOUT_S:
+            return self.fail("timed out in state %s" % self.state)
+        if time.time() < self.wait_until:
+            return
+        getattr(self, "state_" + self.state)()
+
+    def state_setup(self):
+        browser = Live.Application.get_application().browser
+        kit = find_drum_kit(browser) if self.with_kit else None
+        device = find_device_item(browser, self.names)
+        if self.with_kit and kit is None:
+            return self.fail("no Drum Rack kit found in the Drums browser")
+        if device is None:
+            return self.fail("%s not found in the User Library" % self.names[1])
+        self.song.create_midi_track(-1)
+        self.track = self.song.tracks[-1]
+        self.track.name = "Seed Runner spike"
+        self.song.view.selected_track = self.track
+        self.kit_name = None
+        if kit is not None:
+            browser.load_item(kit)
+            self.kit_name = kit.name
+        self.device_item = device
+        self.state = "load_device"
+        self.wait_until = time.time() + 1.0
+
+    def state_load_device(self):
+        Live.Application.get_application().browser.load_item(self.device_item)
+        self.state = "change_kit"
+        self.wait_until = time.time() + self.seconds / 2
+
+    def state_change_kit(self):
+        racks = [d for d in self.track.devices if d.can_have_drum_pads]
+        if racks:
+            filled = [p for p in racks[0].drum_pads if len(p.chains) > 0]
+            if filled:
+                self.emptied = {"note": filled[0].note, "name": filled[0].name}
+                filled[0].delete_all_chains()
+        self.state = "finish"
+        self.wait_until = time.time() + self.seconds / 2
+
+    def state_finish(self):
+        devices = [d.name for d in self.track.devices]
+        self.finish({"ok": True, "harness": HARNESS_VERSION, "live": live_version(), "kit": self.kit_name, "devices": devices, "emptied": self.emptied})
+
+    def cleanup(self):
+        try:
+            if self.track is not None and self.track in list(self.song.tracks):
+                self.song.delete_track(list(self.song.tracks).index(self.track))
         except Exception as e:
             self.surface.log_message("SeedRunnerHarness cleanup: %s" % e)

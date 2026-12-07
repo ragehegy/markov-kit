@@ -111,6 +111,32 @@ is silent and the **Write** button is active; the clip plays the notes.
 the selected slot (`highlighted_clip_slot`), and that extending a clip doesn't move its
 start or warp settings.
 
+## Spike results (2026-12-07, Live 11.0.12 / Max 8.1.11, macOS)
+
+Run from the device's own JavaScript (`tests/spike/spike-v020.js`, built into a throwaway
+copy of the device by `scripts/spike-device.mjs`, loaded by the Live test harness).
+
+**Clip output: go.**
+
+| Question | Answer |
+|---|---|
+| Create a clip in an empty slot | `create_clip 4` works. |
+| Add notes | `add_new_notes` takes a plain JS object `{notes: [...]}`; no dict object needed. |
+| Read notes | `get_notes_extended` returns a JSON string with `note_id`s; parse it. |
+| Replace only some pitches | `remove_notes_by_id` with the ids of the drum pitches; the other pitch (60) stayed. |
+| Lengthen a clip | Setting `loop_end` and `end_marker` to 8 gave length 8; `start_marker` and `loop_start` stayed 0. |
+| Name the clip | `name` = "Runner 1234" works. |
+| See the selected slot | `live_set view highlighted_clip_slot` gives the slot path. |
+| Undo | Live has no `begin_undo_step` in 11.0.12. One Undo took back **everything the device changed since the last user action** (here: creating the clip and the Write together). In real use the Write press is a user action, so one Write is one undo step; the in-Live check with a real button press goes in the v0.2.0 test list. |
+| Speed | Setup 50 ms, Write 17 ms (3 notes). |
+
+**Auto-map drum notes:** waiting for the Drum Rack run (`node scripts/spike-device.mjs drums`),
+which needs harness v2 installed (`npm run test:live -- install`, restart Live, pick
+SeedRunnerHarness as the Control Surface instead of MarkovKitHarness).
+
+**Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
+change, not only JavaScript.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)
