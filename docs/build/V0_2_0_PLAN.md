@@ -197,8 +197,18 @@ with no rolls. The sliders stay float so a 0-to-1 value survives the load. Saved
 the "notes mapped" flag is from before v0.2.0: while it loads, a roll value of 1 or less is
 multiplied by 100 (whichever of the sliders and the data Live restores first), the slider
 shows the new value, and the data is stored again so it converts once. Automation recorded on
-the old range isn't converted (CHANGELOG says so). To check in Live: load DnB groove and see
-40 % and 20 %.
+the old range isn't converted (CHANGELOG says so).
+
+**Re-review, checked in Live 11.0.12 (2026-12-08):** a copy of the owner's DnB groove preset
+pointed at the new device first loaded with Roll 2 = 0.4 and Roll 3 = 0.2 on Live's side,
+although the device had converted them inside: Live puts its saved values back over anything a
+slider is set to while the device loads, and `set` never reaches Live. The device now sends
+the converted values to the sliders 1 s after the load (`float`, which Live keeps): Live then
+reads Roll 2 = 40 and Roll 3 = 20, and the stored data ends with the flag, so it converts once.
+A preset recalled on a running device keeps converting for 0.5 s, so sliders arriving after
+its data convert too. The sliders show "%d %%" (e.g. "40 %"). Dev builds saved between the
+flag (594572d) and this change hold 0-to-1 rolls with the flag and don't convert; only matters
+for presets saved while testing v0.2.
 
 ## Design handoff: adaptations (2026-12-06)
 

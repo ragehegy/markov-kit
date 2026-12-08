@@ -1876,7 +1876,7 @@ function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
   var percent = toNum(v, 0);
-  if (legacyRolls && !dev.ready && legacyPercent(percent) !== percent) {
+  if (legacyRolls && legacyPercent(percent) !== percent) {
     percent = legacyPercent(percent);
     showRoll(i, percent);
   }
@@ -2093,10 +2093,28 @@ var legacyRolls = false;
 
 function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
 
-/** Shows a converted roll value on its slider without output (Live saves the new value). */
+// Converted values go to the sliders a moment after the load: Live puts back the values it
+// saved over anything a slider is set to while the device loads (seen in Live 11.0.12), and a
+// "set" (no output) doesn't reach Live's parameter at all.
+var SHOW_ROLLS_MS = 1000;
+var rollsToShow = [];
+var showRollsTask = null;
+
+/** Puts a converted roll value on its slider (Live saves the new value). */
 function showRoll(i, percent) {
-  var slider = findLive("Roll " + (i + 1));
-  if (slider) slider.message("set", percent);
+  rollsToShow.push([i, percent]);
+  if (typeof Task === "undefined") return showRollsNow();
+  if (!showRollsTask) showRollsTask = new Task(showRollsNow, this);
+  showRollsTask.schedule(SHOW_ROLLS_MS);
+}
+
+function showRollsNow() {
+  var list = rollsToShow;
+  rollsToShow = [];
+  for (var k = 0; k < list.length; k++) {
+    var slider = findLive("Roll " + (list[k][0] + 1));
+    if (slider) slider.message("float", list[k][1]); // sends it back: rollchance takes it as is
+  }
 }
 
 /** Old data restored: convert roll values the sliders already sent; later ones convert on arrival. */
@@ -2112,7 +2130,18 @@ function convertLegacyRolls() {
     }
   }
   setDev({ rollChance: chances });
-  if (dev.ready) finishLegacyRolls();
+  if (dev.ready) finishLegacyRollsSoon();
+}
+
+// A preset recalled on a running device: its sliders may still be on their way, so the
+// conversion stays open a moment (kept in a variable: Max may drop an unreferenced Task).
+var LEGACY_WINDOW_MS = 500;
+var legacyTask = null;
+
+function finishLegacyRollsSoon() {
+  if (typeof Task === "undefined") return finishLegacyRolls();
+  if (!legacyTask) legacyTask = new Task(finishLegacyRolls, this);
+  legacyTask.schedule(LEGACY_WINDOW_MS);
 }
 
 /** After load: save the data again (with the flag), so the values convert only once. */

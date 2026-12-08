@@ -221,7 +221,7 @@ describe('device layout', () => {
   it('roll sliders read 0 to 100 as whole numbers', () => {
     for (let i = 1; i <= 8; i += 1) {
       const v = byLong(`Roll ${i}`)!.saved_attribute_attributes.valueof;
-      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d']); // float: old 0-to-1 values survive the load
+      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d %%']); // float: old 0-to-1 values survive the load
     }
   });
 });
