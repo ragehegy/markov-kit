@@ -286,6 +286,10 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   `property` returns). Deleting the device stops every observer and wait. Still open: a
   v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
   can land on the lowest free filled pad, whatever its sample.
+- **Re-review (2026-12-08):** until the first mapping since the Set or its saved data loaded,
+  a mapped device maps in "load" mode (saved notes on filled pads stay), so a Rack, pads or
+  data that arrive after `loaded()` can't remap hand-set notes. Until the Follow Rack switch
+  (approved UI) lands, a real pad change (new sample, renamed pad) still maps every note.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.
