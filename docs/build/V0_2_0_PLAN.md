@@ -197,6 +197,17 @@ change, not only JavaScript.
   the pattern no longer changes every cycle while Clip is on (the device is silent there):
   Write takes the pattern showing, and New makes another. The Clip hover text could say so;
   that wording goes to the design session.
+- **Fourth review (2026-12-08):** a memory now knows its clip by the clip's id this session
+  and, after a Set or preset loads (ids change), by its content: the clip still reaches past
+  the pattern and at least half of the notes written are where they were. A rename keeps the
+  memory; an Undo of the Write, another clip in the slot or memory from another Set doesn't
+  match. A clip moved by a new scene keeps its memory. Notes are kept at their time in the
+  clip with the start marker used, so moving the start marker after a Write still clears the
+  old notes. Only a clip the device made, with its loop and end as the device left them,
+  shrinks. A preset, Hot-Swap or Undo on a running device keeps the session's memory; saved
+  memory only fills slots the session knows nothing of. Hashes stay below 2^24 (pattr floats)
+  and a Write with more than 1024 notes is remembered for the session only. The Write look
+  follows edits, renames and Undo in the target clip (its `notes` and `name` are watched).
 
 ## Roll sliders in %: built (2026-12-07)
 
@@ -211,6 +222,15 @@ the "notes mapped" flag is from before v0.2.0: while it loads, a roll value of 1
 multiplied by 100 (whichever of the sliders and the data Live restores first), the slider
 shows the new value, and the data is stored again so it converts once. Automation recorded on
 the old range isn't converted (CHANGELOG says so).
+
+**Fourth review (2026-12-08):** the device keeps each slider's value as Live sent it. Values
+that came with old data convert: all of them while a Set loads; on a running device (preset,
+Hot-Swap, Undo) those from the 1.5 s before the data and those that arrive while the
+conversion is open. A value the user set earlier stays (Undo to old data doesn't make 1 %
+into 100 %). A newer value replaces a queued conversion, our own value comes back within
+1e-3 (a 32-bit float), and new data during a conversion takes the sliders as they are. The
+data is stored again only if a value converted; old data that converted nothing is stored as
+new before a roll of 1 % or less counts. Deleting the device stops the conversion.
 
 **Re-review, checked in Live 11.0.12 (2026-12-08):** a copy of the owner's DnB groove preset
 pointed at the new device first loaded with Roll 2 = 0.4 and Roll 3 = 0.2 on Live's side,
@@ -381,6 +401,11 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   `property` returns). Deleting the device stops every observer and wait. Still open: a
   v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
   can land on the lowest free filled pad, whatever its sample.
+- **Fourth review (2026-12-08):** the load window ends on the first mapping that finds filled
+  pads (10 s at most), not after a fixed 2 s. Data restored on a running device (preset,
+  Hot-Swap, Undo) maps to the Rack once it settles: saved notes on filled pads stay when the
+  data says they were mapped, the others map by name. The DnB groove preset is saved as not
+  mapped, so it follows the kit it lands on.
 - **Re-review (2026-12-08):** until the first mapping since the Set or its saved data loaded,
   a mapped device maps in "load" mode (saved notes on filled pads stay), so a Rack, pads or
   data that arrive after `loaded()` can't remap hand-set notes. Until the Follow Rack switch

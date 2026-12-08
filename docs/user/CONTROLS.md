@@ -24,7 +24,7 @@ Live shows in automation lanes and MIDI mapping, and on Push for the controls in
 | **Steps** | 1 to 512 (16) | Length of the pattern. 16 steps at 1/16 = one bar of 4/4. |
 | **Rate** | 1/4, 1/8, 1/16, 1/32 (1/16) | Length of one step. Follows Live's tempo. |
 | **Clip** | on/off (off) | Off: the device plays the pattern. On: the device is silent and **Write** puts the pattern into a clip. With **Lock** off, the pattern holds still while Clip is on; press **New** for another. |
-| **Write** | button | Only while **Clip** is on. Writes the pattern showing into the clip selected on this track, or into a new clip (named "Runner" and the seed) on an empty slot. Only the drums' notes are replaced; notes you added by hand at other pitches stay. A shorter clip is lengthened. Live's **Undo** takes a Write back. Write has an orange outline while the selected clip doesn't hold this pattern yet. |
+| **Write** | button | Only while **Clip** is on. Writes the pattern showing into the clip selected on this track, or into a new clip (named "Runner" and the seed) on an empty slot. Only the drums' notes are replaced; notes you added by hand at other pitches stay. A shorter clip is lengthened. Live's **Undo** takes a Write back. Write has an orange outline while the selected clip doesn't hold this pattern yet. The outline compares the pattern with the last Write into that clip, not the clip's notes: notes you edit by hand don't bring it back, an Undo of the Write does. |
 
 The line above **Write** says what happened: "New clip created", "Written to clip", "Clip
 lengthened", "Select a clip on this track", "No empty slot on this track", "Write failed" or
