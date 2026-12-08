@@ -91,8 +91,39 @@ function drumSpike(rack) {
       attempt("watch pad " + pad[0] + " name", function () { watch("pad " + pad[0] + " name", rack + " drum_pads " + pad[2], "name"); });
     })(pads[i]);
   }
+  idSpike(rack);
   save();
   later(function () { attempt("filled pads at end", function () { return filledPads(rack); }); log("done", true); save(); }, 5000);
+}
+// By id (what markov.js uses since the PR 6 review): drum_pads ids, "id N" paths, and
+// whether Live calls an observer back while it is set up or later.
+function idSpike(rack) {
+  var rackId = attempt("rack id", function () { return Number(api(rack).id); });
+  var ids = attempt("drum_pads by id", function () {
+    var raw = api("id " + rackId).get("drum_pads");
+    var out = [];
+    for (var i = 0; i + 1 < raw.length; i += 2) if (raw[i] === "id") out.push(Number(raw[i + 1]));
+    return out;
+  }) || [];
+  log("drum_pads count", ids.length);
+  var firstFilled = 0;
+  for (var k = 0; k < ids.length && !firstFilled; k++) if (api("id " + ids[k]).getcount("chains") > 0) firstFilled = ids[k];
+  attempt("first filled pad by id", function () { var pd = api("id " + firstFilled); return [firstFilled, Number(pd.get("note")), String(pd.get("name"))]; });
+  timedWatch("id rack chains", "id " + rackId, "chains");
+  if (firstFilled) timedWatch("id pad name", "id " + firstFilled, "name");
+}
+
+function timedWatch(label, path, property) {
+  var settingUp = true;
+  var o = new LiveAPI(function () {
+    var a = arrayfromargs(arguments);
+    log("event " + label, { during_setup: settingUp, ms: new Date().getTime() - R.t0, args: String(a[0]).slice(0, 80) });
+    save();
+  }, path);
+  o.property = property;
+  settingUp = false;
+  watchers.push(o);
+  log("watching " + label, String(o.property));
 }
 function bang() {}
 function anything() {}
@@ -112,6 +143,13 @@ function tick1() {
   attempt("highlighted_clip_slot", function () { return api("live_set view highlighted_clip_slot").unquotedpath; });
   attempt("create_clip 4 beats", function () { api(trackPath + " clip_slots 0").call("create_clip", 4); });
   clipPath = trackPath + " clip_slots 0 clip";
+  attempt("select slot 1 by id, then read highlighted", function () {
+    var slot1 = api(trackPath + " clip_slots 1");
+    api("live_set view").set("highlighted_clip_slot", "id", Number(slot1.id));
+    return [Number(slot1.id), Number(api("live_set view highlighted_clip_slot").id), api("live_set view highlighted_clip_slot").unquotedpath];
+  });
+  attempt("clip id after create", function () { return Number(api(clipPath).id); });
+  attempt("clip id of empty slot 2", function () { return Number(api(trackPath + " clip_slots 2 clip").id); });
   attempt("add_new_notes (JS object)", function () {
     api(clipPath).call("add_new_notes", { notes: [
       { pitch: 36, start_time: 0, duration: 0.25, velocity: 100 },
