@@ -456,6 +456,111 @@ describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
     expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.7);
   });
 
+  it('a newer slider value replaces a converted one still queued (no stale 100 %)', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.g.rollchance(0, 1); // the user sets Roll 1 to 1 %...
+    t.restore(t.old()); // ...an old preset comes...
+    t.g.rollchance(0, 0); // ...with Roll 1 = 0
+    t.tasks.flush();
+    expect(t.long('Roll 1').attrs.float).toBeUndefined();
+    expect(t.api.getDev().rollChance[0]).toBe(0);
+  });
+
+  it('an echo that comes back as a 32-bit float is not converted again', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.003);
+    t.restore(t.old());
+    t.g.loaded();
+    t.tasks.flushBelow(400); // 0.3 goes to the slider
+    t.g.rollchance(1, 0.30000001192092896);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.003);
+  });
+
+  it('a value the user set long before an old preset (or Undo) is not multiplied', () => {
+    const t = setup();
+    t.g.loaded();
+    t.g.rollchance(1, 1); // 1 %
+    t.tasks.flush(); // a while later...
+    t.restore(t.old()); // ...Undo brings back old data; the slider isn't sent again
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+  });
+
+  it('old data that converts nothing stores nothing (Undo keeps its Redo)', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    const before = t.outlets.filter((o) => o.n === 4).length;
+    t.restore(t.old());
+    t.tasks.flush();
+    expect(t.outlets.filter((o) => o.n === 4).length).toBe(before);
+  });
+
+  it('old data kept as it was is saved as new before a 1 % roll counts', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.tasks.flush();
+    t.g.rollchance(2, 0.5); // the user sets 0.5 %
+    const stored = t.outlets.filter((o) => o.n === 4).pop()!.args;
+    expect(t.api.deserialize(stored).legacy).toBe(false);
+  });
+
+  it('the same data as stored, from a preset, still ends an old conversion', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.statenote(0, 40); // stores
+    t.restore(t.api.serialize());
+    t.g.rollchance(1, 1);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a newer preset whose 1 % arrives before its data keeps 1 %', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 1); // the newer preset's Roll 2 (converted while the old one is open)...
+    t.restore(loadMaxJs().api.serialize()); // ...then its data
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a second old preset keeps the conversion open until its values are shown', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(0, 0.2);
+    t.tasks.flushBelow(400); // 20 shown; the conversion would close 500 ms later...
+    t.restore(t.old()); // ...but another old preset comes
+    t.g.rollchance(1, 0.3);
+    expect(t.tasks.pending()).toBe(1); // only the show is waiting; it closes the conversion after
+    t.tasks.flushBelow(400);
+    t.g.rollchance(0, 0.6);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[0]).toBeCloseTo(0.6);
+  });
+
+  it('deleting the device stops a conversion: nothing sent, nothing stored', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.notifydeleted();
+    expect(t.tasks.pending()).toBe(0);
+  });
+
   it('Reset stops a conversion under way', () => {
     const t = setup();
     t.g.loaded();

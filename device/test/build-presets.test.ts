@@ -35,7 +35,7 @@ describe('build-presets', () => {
     const hex = blobHex(dnb).replace(/\s/g, '');
     const text = Buffer.from(hex, 'hex').toString('utf8');
     expect(text).toContain('"markovdata" : [ 1, 5, "Kick", 36');
-    expect(text).toContain('"Hats", 0, 2, 2, 1, 1, 0 ]');
+    expect(text).toContain('"Hats", 0, 2, 2, 1, 0, 0 ]'); // not mapped yet: it maps to the kit it lands on
     expect(text.endsWith('\u0000')).toBe(true);
   });
 
