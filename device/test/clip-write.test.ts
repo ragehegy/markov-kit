@@ -97,11 +97,13 @@ describe('Write into a clip', () => {
   });
 
   it('writes from the start marker of a clip that starts later, lengthening by its markers', () => {
-    const live = new FakeLive().clip([{ pitch: 60, start_time: 2.5, duration: 0.5, velocity: 90 }], 4);
-    Object.assign(live.slots[0][0]!, { start_marker: 2, loop_start: 2, loop_end: 6, end_marker: 6, length: 4 });
+    const live = new FakeLive().clip([{ pitch: 60, start_time: 2.5, duration: 0.5, velocity: 90 }], 2);
+    Object.assign(live.slots[0][0]!, { start_marker: 2, loop_start: 2, loop_end: 4, end_marker: 4, length: 2 });
     const d = device(live);
-    d.g.write(1);
     const out = d.api.clipNotes(d.api.getDev());
+    expect(out.length).toBeGreaterThan(2); // the clip really is shorter than the pattern
+    d.g.write(1);
+    expect(d.api.clipStatus().text).toBe('Clip lengthened');
     const clip = live.slots[0][0]!;
     const drums = clip.notes.filter((n) => n.pitch !== 60);
     expect(drums).toHaveLength(out.notes.length);
@@ -115,14 +117,56 @@ describe('Write into a clip', () => {
     const live = new FakeLive();
     const d = device(live);
     d.g.write(1);
-    const kick = d.api.getDev().states[0].note;
-    const hadKick = live.slots[0][0]!.notes.some((n) => n.pitch === kick);
-    d.g.statenote(0, 61);
+    const played = live.slots[0][0]!.notes.map((n) => n.pitch);
+    const drum = d.api.getDev().states.findIndex((s: { note: number }) => played.includes(s.note));
+    const old = d.api.getDev().states[drum].note;
+    d.g.statenote(drum, 61);
     d.g.write(1);
     const clip = live.slots[0][0]!;
-    expect(clip.notes.some((n) => n.pitch === kick)).toBe(false);
-    expect(clip.notes.some((n) => n.pitch === 61)).toBe(hadKick);
+    expect(clip.notes.some((n) => n.pitch === old)).toBe(false);
+    expect(clip.notes.some((n) => n.pitch === 61)).toBe(true);
     expect(clip.notes).toHaveLength(d.api.clipNotes(d.api.getDev()).notes.length);
+  });
+
+  it('a shorter pattern leaves no old tail, and a clip the device made shrinks to fit', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const long = d.api.clipNotes(d.api.getDev()).length;
+    d.g.rate(32); // same steps, half the length
+    d.g.write(1);
+    const out = d.api.clipNotes(d.api.getDev());
+    const clip = live.slots[0][0]!;
+    expect(out.length).toBe(long / 2);
+    expect(clip.notes.every((n) => n.start_time < out.length)).toBe(true);
+    expect(clip.notes).toHaveLength(out.notes.length);
+    expect([clip.loop_end, clip.end_marker]).toEqual([out.length, out.length]);
+  });
+
+  it("in someone's clip, the old pattern's tail goes but the clip and other notes stay", () => {
+    const live = new FakeLive().clip([{ pitch: 60, start_time: 7, duration: 0.5, velocity: 90 }], 8);
+    const d = device(live);
+    d.g.write(1);
+    d.g.rate(32);
+    d.g.write(1);
+    const out = d.api.clipNotes(d.api.getDev());
+    const clip = live.slots[0][0]!;
+    expect(clip.notes.filter((n) => n.pitch !== 60).every((n) => n.start_time < out.length)).toBe(true);
+    expect(clip.notes.some((n) => n.pitch === 60 && n.start_time === 7)).toBe(true);
+    expect(clip.loop_end).toBe(8);
+  });
+
+  it('two quick presses write once (one Task, kept by the device)', () => {
+    const live = new FakeLive();
+    const tasks = fakeTasks();
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+    d.g.loaded();
+    d.g.clipmode(1);
+    d.g.write(1);
+    d.g.write(1);
+    tasks.flush();
+    expect(live.calls.filter((c) => c === 'create_clip')).toHaveLength(1);
+    expect(live.calls.filter((c) => c === 'add_new_notes')).toHaveLength(1);
   });
 
   it('changing Rate puts the clip behind', () => {

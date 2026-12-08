@@ -83,7 +83,7 @@ export const CONVERT = {
 /** Roll sliders read 0 to 100 (whole numbers, "%d"); markov.js divides by 100. */
 // Float, not int: a Set or preset saved before v0.2.0 holds 0-to-1 values, which an int slider
 // would round to 0 before markov.js can convert them (see convertLegacyRolls).
-export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 9, parameter_units: '%d' };
+export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 9, parameter_units: '%d %%' };
 for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider', valueof: ROLL_PERCENT };
 
 /**
