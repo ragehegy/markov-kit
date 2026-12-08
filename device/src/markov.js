@@ -2541,8 +2541,7 @@ function cancelLegacyRolls() {
 function undoLegacyRolls() {
   cancelLegacyRolls();
   var chances = rollRaw.map(function (raw) { return clamp(raw / 100, 0, 1); });
-  setDev({ rollChance: chances });
-  recomputeRolls();
+  setDev({ rollChance: chances }); // list() regenerates with them (the states may have changed)
 }
 
 /** Closes the conversion; saves the data again (with the flag) if a value was converted. */
