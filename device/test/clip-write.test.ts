@@ -589,6 +589,20 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect(d.api.clipWaiting()).toBe(false);
   });
 
+  it('data that comes after the load settled still brings the Set\'s clip memory', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const saved = d.api.serialize();
+    d.g.notifydeleted();
+    live.slots[0][0]!.id += 1000;
+    const r = loadMaxJs({ globals: { LiveAPI: live.LiveAPI() } });
+    r.g.loaded(); // no load window here: the data counts as arriving on a running device
+    restore(r, saved);
+    r.g.clipmode(1);
+    expect(r.api.clipWaiting()).toBe(false);
+  });
+
   it('saved hashes fit a 32-bit float', () => {
     const live = new FakeLive();
     const d = device(live);
