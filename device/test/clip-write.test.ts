@@ -313,3 +313,95 @@ describe('Write: per clip, across reopen, in a rack', () => {
   });
 });
 
+describe('Write memory only acts on the clip it wrote', () => {
+  function reopen(live: FakeLive, saved: unknown[]) {
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI() } });
+    d.g.inlet = 1;
+    d.g.list(...saved);
+    d.g.inlet = 0;
+    d.g.loaded();
+    d.g.clipmode(1);
+    return d;
+  }
+
+  it('a different clip in the slot (scene inserted, clip replaced) gets no memory', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const written = live.slots[0][0]!.notes.map((n) => ({ ...n }));
+    // another clip now sits in that slot, holding the same notes by coincidence
+    live.slots[0][0] = { ...live.slots[0][0]!, id: 999, name: 'Verse', notes: written.map((n, k) => ({ ...n, note_id: 5000 + k })) };
+    live.select(0, 0);
+    expect(d.api.clipWaiting()).toBe(true);
+    expect(d.api.clipStatus().text).toBe('Nothing written yet');
+    d.g.rate(32); // a shorter pattern: with memory the old tail would go
+    d.g.write(1);
+    const out = d.api.clipNotes(d.api.getDev());
+    const keptTail = live.slots[0][0]!.notes.filter((n) => n.note_id >= 5000 && n.start_time >= out.length);
+    expect(keptTail.length).toBe(written.filter((n) => n.start_time >= out.length).length);
+  });
+
+  it('a deleted clip no longer looks written', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipWaiting()).toBe(false);
+    live.slots[0][0] = null;
+    live.fire('has_clip');
+    expect(d.api.clipWaiting()).toBe(true);
+  });
+
+  it('a clip lengthened by hand keeps its length on the next Write', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const clip = live.slots[0][0]!;
+    const long = clip.loop_end;
+    clip.loop_end = long * 2;
+    clip.end_marker = long * 2;
+    d.g.rate(32);
+    d.g.write(1);
+    expect([clip.loop_end, clip.end_marker]).toEqual([long * 2, long * 2]);
+  });
+
+  it('after reopening, the newest Writes are the ones kept', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    for (let s = 0; s < 8; s += 1) {
+      live.select(0, s);
+      d.g.write(1);
+    }
+    const r = reopen(live, d.api.serialize());
+    live.select(0, 0);
+    expect(r.api.clipWaiting()).toBe(false);
+    r.g.seed(4321); // two new Writes after reopening, into slots 0 and 1...
+    live.select(0, 0);
+    r.g.write(1);
+    live.select(0, 1);
+    r.g.write(1);
+    const keys = Object.keys(r.api.clipMemory()).sort();
+    expect(keys).toEqual(['0', '1', '2', '3', '4', '5', '6', '7']); // ...drop no recent one
+  });
+
+  it('bad clip memory in saved data still restores the drums, chances and rules', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.statenote(1, 40);
+    const saved = d.api.serialize();
+    const broken = [...saved.slice(0, -1), 1, 'two;words', 'x']; // a clip memory that can't be read
+    const r = reopen(live, broken);
+    expect(r.api.getDev().states[1].note).toBe(40);
+    expect(r.api.clipMemory()).toEqual({});
+  });
+
+  it('only numbers are saved for the clip memory (names are hashed)', () => {
+    const live = new FakeLive().clip([], 4);
+    live.slots[0][0]!.name = 'my, odd; name 808';
+    const d = device(live);
+    d.g.write(1);
+    const tail = d.api.serialize().slice(-20);
+    expect(tail.every((x: unknown) => typeof x === 'number')).toBe(true);
+    const r = reopen(live, d.api.serialize());
+    expect(r.api.clipWaiting()).toBe(false);
+  });
+});

@@ -7,7 +7,8 @@ bottom fold out more:
 - **Edit** shows the editor, with four tabs: **Chance**, **Rolls**, **Rules** and **Drums**.
 
 Hover any control in Live to see the same help in the Info View. The names below are the ones
-Live shows in automation lanes, MIDI mapping and on Push.
+Live shows in automation lanes and MIDI mapping, and on Push for the controls in its three banks
+(Main, Rolls and Clip).
 
 ![Seed Runner with Pattern and Edit open, on the Chance tab](../assets/controls-overview.png)
 
@@ -17,7 +18,7 @@ Live shows in automation lanes, MIDI mapping and on Push.
 |---|---|---|
 | **New** | button | Builds a new random pattern from a new seed. |
 | **Seed** | 0 to 16,777,215 (1234) | The number the pattern is built from. Same seed and settings, same pattern. Turns orange while **Lock** is off and shows each new loop's seed. |
-| **Lock** | on/off (on) | On: the pattern repeats exactly. Off: a new pattern every loop. Turning Lock back on keeps the one playing. |
+| **Lock** | on/off (on) | On: the pattern repeats exactly. Off: a new pattern every loop. Turning Lock back on keeps the one playing. While **Clip** is on, the pattern holds still either way. |
 | **Apply** | button | Rebuilds the pattern with your latest edits. It lights up orange while edits are waiting. |
 | **Auto** | on/off (off) | On: every edit applies straight away. Off: edits wait for **Apply**. |
 | **Steps** | 1 to 512 (16) | Length of the pattern. 16 steps at 1/16 = one bar of 4/4. |
@@ -26,7 +27,9 @@ Live shows in automation lanes, MIDI mapping and on Push.
 | **Write** | button | Only while **Clip** is on. Writes the pattern showing into the clip selected on this track, or into a new clip (named "Runner" and the seed) on an empty slot. Only the drums' notes are replaced; notes you added by hand at other pitches stay. A shorter clip is lengthened. Live's **Undo** takes a Write back. Write has an orange outline while the selected clip doesn't hold this pattern yet. |
 
 The line above **Write** says what happened: "New clip created", "Written to clip", "Clip
-lengthened", "Select a clip on this track" or "Nothing written yet".
+lengthened", "Select a clip on this track", "No empty slot on this track", "Write failed" or
+"Nothing written yet". A clip Write made shrinks when you write a shorter pattern, unless you
+changed its length by hand.
 
 ## Feel
 

@@ -400,3 +400,72 @@ describe('converted roll values reach the sliders after the load', () => {
   });
 });
 
+
+describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
+  function setup() {
+    const tasks = fakeTasks();
+    const objects = deviceObjects();
+    const d = loadMaxJs({ patcher: fakePatcher(objects), globals: { Task: tasks.Task } });
+    const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
+    const restore = (data: unknown[]) => {
+      d.g.inlet = 1;
+      d.g.list(...data);
+      d.g.inlet = 0;
+    };
+    const old = () => loadMaxJs().api.serialize().slice(0, -2);
+    return { ...d, tasks, long, restore, old };
+  }
+
+  it('waits for the load to end, and converts an old value Live puts back late', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.4);
+    t.restore(t.old());
+    t.tasks.flush(); // however long the Set takes, nothing is sent before loaded()
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    t.g.loaded();
+    t.tasks.flushBelow(400); // the values go to the sliders
+    expect(Number(t.long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    t.long('Roll 2').attrs.float = undefined;
+    t.g.rollchance(1, 0.4); // Live puts the saved 0.4 back afterwards
+    t.tasks.flush();
+    expect(Number(t.long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.4);
+  });
+
+  it('our own value coming back is not converted again (0.01 becomes 1 %, not 100 %)', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.01);
+    t.restore(t.old());
+    t.g.loaded();
+    t.tasks.flushBelow(400);
+    t.g.rollchance(1, 1); // the slider sends our 1 % back
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a newer preset recalled right after an old one wins', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4); // old preset: converted to 40, on its way to the slider
+    t.restore(loadMaxJs().api.serialize()); // a newer preset
+    t.g.rollchance(1, 70);
+    t.tasks.flush();
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.7);
+  });
+
+  it('Reset stops a conversion under way', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.init();
+    t.tasks.flush();
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    t.g.rollchance(1, 1);
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+});

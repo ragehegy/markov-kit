@@ -231,7 +231,7 @@ live.banks setup): **Main** (New, Lock, Busy, Repeats, Length, Velocity, Apply, 
 JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. **Adaptation:** the
 handoff names the eighth Rolls dial "Roll Vol"; Roll Velocity keeps its existing short name
 "Volume" instead (it fits Push's 8 characters, and renaming it would change a short name that
-saved automation and mappings show). Clip isn't in a bank (as in the handoff), so on Push the
+saved automation and mappings show). (Superseded 2026-12-08: the owner asked for Clip on Push, now a third bank.) Clip isn't in a bank (as in the handoff), so on Push the
 Write dial does nothing until Clip is turned on on the device.
 
 **Owner, 2026-12-08:** a third bank, **Clip** (Clip, Write, Steps, Rate), so Write works from
