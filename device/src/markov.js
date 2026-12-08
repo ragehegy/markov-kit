@@ -1654,16 +1654,15 @@ function movedTo(slots, key, found) {
   return out;
 }
 
-/** Where Write would go now: {key, path, entry (its memory, if it matches), from, empty, error}. */
+/** Where Write would go now: {key, path, entry (its memory, if it matches), from, error}. */
 function currentTarget() {
   if (typeof LiveAPI === "undefined") return { key: "", entry: null, error: "" };
   try {
     var t = clipTarget();
     if (t.error) return { key: "", entry: null, error: t.error };
     var key = slotKey(t.path);
-    var empty = Number(liveApi(t.path).get("has_clip")) === 0;
     var found = memoryAt(t.path, key, clipOut.slots);
-    return { key: key, path: t.path, entry: found.entry, from: found.from, empty: empty, error: "" };
+    return { key: key, path: t.path, entry: found.entry, from: found.from, error: "" };
   } catch (e) {
     return { key: "", entry: null, error: "" };
   }
@@ -1683,7 +1682,6 @@ function updateTarget() {
   var ok = !!t.entry;
   var slots = clipOut.slots;
   if (t.entry && t.entry !== slots[t.key]) slots = movedTo(slots, t.key, t); // its id found, or it moved
-  if (t.empty && slots[t.key]) slots = withoutSlot(slots, t.key); // its clip was deleted
   var changed = t.key !== clipOut.target || ok !== clipOut.targetOk || t.error !== clipOut.targetError;
   var lost = clipOut.targetOk && !ok && t.key === clipOut.target; // that clip is gone or replaced
   clipOut = withChanges(clipOut, { slots: slots, target: t.key, targetOk: ok, targetError: t.error, result: lost ? null : clipOut.result });

@@ -554,6 +554,16 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect(Object.keys(d.api.clipMemory())).toEqual(['1']);
   });
 
+  it('a clip moved down while its old slot is selected keeps its memory', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    for (const t of live.slots) t.splice(0, 0, null); // scene inserted above; slot 0 selected
+    live.fire('has_clip');
+    live.select(0, 1);
+    expect(d.api.clipWaiting()).toBe(false);
+  });
+
   it('saved hashes fit a 32-bit float', () => {
     const live = new FakeLive();
     const d = device(live);
