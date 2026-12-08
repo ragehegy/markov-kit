@@ -564,3 +564,26 @@ describe('Write and a deleted device', () => {
     expect(live.slots[0][0]).toBeFalsy();
   });
 });
+
+describe('the Write look follows the clip', () => {
+  it('an Undo that takes the notes out updates the look without a new selection', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipStatus().text).not.toBe('Nothing written yet');
+    live.slots[0][0]!.notes = [];
+    live.fire('notes');
+    expect(d.api.clipStatus().text).toBe('Nothing written yet');
+  });
+
+  it('watches the clip in the target slot for edits and renames', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const id = live.slots[0][0]!.id;
+    const props = live.observers.filter((o) => o.path === `id ${id}`).map((o) => o.property).sort();
+    expect(props).toEqual(['name', 'notes']);
+    d.g.notifydeleted();
+    expect(live.observers.length).toBe(0);
+  });
+});
