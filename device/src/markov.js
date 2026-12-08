@@ -1628,7 +1628,33 @@ function entryFor(path, entry) {
   return entry.clipId === id ? entry : withChanges(entry, { clipId: id });
 }
 
-/** Where Write would go now: {key, path, entry (its memory, if it matches), empty, error}. */
+/**
+ * The memory of the clip in the slot at `path` (slot `key`): {entry, from (the slot it was
+ * kept under)}. A clip moved to another slot this session (a scene inserted above it) is found
+ * by its id.
+ */
+function memoryAt(path, key, slots) {
+  var direct = entryFor(path, slots[key] || null);
+  if (direct) return { entry: direct, from: key };
+  if (Number(liveApi(path).get("has_clip")) === 0) return { entry: null, from: "" };
+  var id = Number(liveApi(path + " clip").id);
+  for (var k in slots) {
+    if (k === key || slots[k].clipId !== id) continue;
+    var moved = entryFor(path, slots[k]);
+    if (moved) return { entry: moved, from: k };
+  }
+  return { entry: null, from: "" };
+}
+
+/** `slots` with the memory found by memoryAt kept under `key` (where its clip is now). */
+function movedTo(slots, key, found) {
+  if (!found.entry) return slots;
+  var out = withoutSlot(slots, found.from);
+  out[key] = found.entry;
+  return out;
+}
+
+/** Where Write would go now: {key, path, entry (its memory, if it matches), from, empty, error}. */
 function currentTarget() {
   if (typeof LiveAPI === "undefined") return { key: "", entry: null, error: "" };
   try {
@@ -1636,7 +1662,8 @@ function currentTarget() {
     if (t.error) return { key: "", entry: null, error: t.error };
     var key = slotKey(t.path);
     var empty = Number(liveApi(t.path).get("has_clip")) === 0;
-    return { key: key, path: t.path, entry: entryFor(t.path, clipOut.slots[key] || null), empty: empty, error: "" };
+    var found = memoryAt(t.path, key, clipOut.slots);
+    return { key: key, path: t.path, entry: found.entry, from: found.from, empty: empty, error: "" };
   } catch (e) {
     return { key: "", entry: null, error: "" };
   }
@@ -1655,11 +1682,7 @@ function updateTarget() {
   watchTargetSlot(t.path || "");
   var ok = !!t.entry;
   var slots = clipOut.slots;
-  if (t.entry && t.entry !== slots[t.key]) { // the clip's id, found
-    var withId = {};
-    withId[t.key] = t.entry;
-    slots = withChanges(slots, withId);
-  }
+  if (t.entry && t.entry !== slots[t.key]) slots = movedTo(slots, t.key, t); // its id found, or it moved
   if (t.empty && slots[t.key]) slots = withoutSlot(slots, t.key); // its clip was deleted
   var changed = t.key !== clipOut.target || ok !== clipOut.targetOk || t.error !== clipOut.targetError;
   var lost = clipOut.targetOk && !ok && t.key === clipOut.target; // that clip is gone or replaced
@@ -1754,13 +1777,13 @@ function newestWrite(slots) {
   return at;
 }
 
-/** clipOut.slots with `key` set to `entry`, keeping the CLIP_MEMORY_SLOTS most recent. */
-function rememberSlot(key, entry) {
+/** `from` with `key` set to `entry`, keeping the CLIP_MEMORY_SLOTS most recent. */
+function rememberSlot(from, key, entry) {
   var keys = [];
   var slots = {};
-  for (var k in clipOut.slots) if (k !== key) keys.push(k);
-  keys.sort(function (a, b) { return clipOut.slots[b].at - clipOut.slots[a].at; });
-  for (var j = 0; j < keys.length && j < CLIP_MEMORY_SLOTS - 1; j++) slots[keys[j]] = clipOut.slots[keys[j]];
+  for (var k in from) if (k !== key) keys.push(k);
+  keys.sort(function (a, b) { return from[b].at - from[a].at; });
+  for (var j = 0; j < keys.length && j < CLIP_MEMORY_SLOTS - 1; j++) slots[keys[j]] = from[keys[j]];
   slots[key] = entry;
   return slots;
 }
@@ -1860,8 +1883,10 @@ function writeNow() {
       clipOut = withChanges(clipOut, { result: { text: target.error, kind: "accent" }, resultPrint: print, resultKey: "", target: "", targetOk: false, targetError: target.error });
     } else {
       var key = slotKey(target.path);
-      var done = writeClip(target.path, clipNotes(dev), entryFor(target.path, clipOut.slots[key] || null));
-      clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, resultKey: key, slots: rememberSlot(key, done.entry), target: key, targetOk: true, targetError: "" };
+      var found = memoryAt(target.path, key, clipOut.slots);
+      var done = writeClip(target.path, clipNotes(dev), found.entry);
+      var slots = found.entry ? withoutSlot(clipOut.slots, found.from) : clipOut.slots;
+      clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, resultKey: key, slots: rememberSlot(slots, key, done.entry), target: key, targetOk: true, targetError: "" };
       store(); // the memory of what was written is saved with the Set
     }
   } catch (e) {
@@ -2463,8 +2488,11 @@ function showRoll(i, percent) {
   rollsToShow = next;
 }
 
+/** Shows the queued values in a moment; the conversion stays open until they are shown. */
 function scheduleShowRolls() {
-  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+  if (!dev.ready) return;
+  if (legacyTask) legacyTask.cancel();
+  showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
 }
 
 function showRollsNow() {

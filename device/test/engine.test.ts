@@ -535,6 +535,22 @@ describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
     expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
   });
 
+  it('a second old preset keeps the conversion open until its values are shown', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(0, 0.2);
+    t.tasks.flushBelow(400); // 20 shown; the conversion would close 500 ms later...
+    t.restore(t.old()); // ...but another old preset comes
+    t.g.rollchance(1, 0.3);
+    expect(t.tasks.pending()).toBe(1); // only the show is waiting; it closes the conversion after
+    t.tasks.flushBelow(400);
+    t.g.rollchance(0, 0.6);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[0]).toBeCloseTo(0.6);
+  });
+
   it('deleting the device stops a conversion: nothing sent, nothing stored', () => {
     const t = setup();
     t.g.loaded();
