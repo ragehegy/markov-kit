@@ -7,7 +7,7 @@
 
 export type FakePad = { note: number; name: string; filled: boolean };
 export type FakeNote = { note_id: number; pitch: number; start_time: number; duration: number; velocity: number };
-export type FakeClip = { name: string; length: number; start_marker: number; loop_start: number; loop_end: number; end_marker: number; notes: FakeNote[] };
+export type FakeClip = { id: number; name: string; length: number; start_marker: number; loop_start: number; loop_end: number; end_marker: number; notes: FakeNote[] };
 type Observer = { path: string; property: string; callback: (args: unknown[]) => void };
 
 export class FakeLive {
@@ -17,11 +17,14 @@ export class FakeLive {
   slots: (FakeClip | null)[][] = [[null, null, null], [null, null, null]];
   highlighted: [number, number] | null = [0, 0];
   nextNoteId = 1;
+  nextClipId = 300;
+  /** create_clip does nothing (Live refused). */
+  failCreate = false;
   calls: string[] = [];
 
   clip(notes: Omit<FakeNote, 'note_id'>[], length = 4, track = 0, slot = 0): this {
     this.slots[track][slot] = {
-      name: 'mine', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length,
+      id: this.nextClipId++, name: 'mine', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length,
       notes: notes.map((n) => ({ ...n, note_id: this.nextNoteId++ })),
     };
     return this;
@@ -75,6 +78,7 @@ export class FakeLive {
   }
 
   private resolve(path: string): { kind: string; device?: number; pad?: number; track?: number; slot?: number } {
+    if (path === 'live_set view') return { kind: 'view' };
     if (path === 'live_set view highlighted_clip_slot') {
       return this.highlighted ? { kind: 'slot', track: this.highlighted[0], slot: this.highlighted[1] } : { kind: 'none' };
     }
@@ -126,13 +130,15 @@ export class FakeLive {
             : where.kind === 'track' ? trackId(0)
               : where.kind === 'trackof' ? trackId(where.track!)
                 : where.kind === 'slot' ? 200 + where.track! * 10 + where.slot!
-                  : 0;
+                  : where.kind === 'clip' ? (slotClip()?.id ?? 0)
+                    : 0;
       this.call = (fn: string, ...args: unknown[]) => {
         live.calls.push(fn);
         const clip = slotClip();
         if (where.kind === 'slot' && fn === 'create_clip') {
+          if (live.failCreate) return undefined;
           const length = Number(args[0]);
-          live.slots[where.track!][where.slot!] = { name: '', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length, notes: [] };
+          live.slots[where.track!][where.slot!] = { id: live.nextClipId++, name: '', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length, notes: [] };
           return undefined;
         }
         if (where.kind === 'clip' && clip) {
@@ -154,7 +160,13 @@ export class FakeLive {
         }
         throw new Error(`fake Live: no ${fn} on ${path}`);
       };
-      this.set = (prop: string, value: unknown) => {
+      this.set = (prop: string, ...values: unknown[]) => {
+        const value = values[values.length - 1];
+        if (where.kind === 'view' && prop === 'highlighted_clip_slot') {
+          const id = Number(value) - 200;
+          live.highlighted = [Math.floor(id / 10), id % 10];
+          return;
+        }
         const clip = slotClip();
         if (where.kind !== 'clip' || !clip) throw new Error(`fake Live: can't set ${prop} on ${path}`);
         (clip as Record<string, unknown>)[prop] = prop === 'name' ? String(value) : Number(value);

@@ -138,6 +138,13 @@ function tick1() {
   attempt("highlighted_clip_slot", function () { return api("live_set view highlighted_clip_slot").unquotedpath; });
   attempt("create_clip 4 beats", function () { api(trackPath + " clip_slots 0").call("create_clip", 4); });
   clipPath = trackPath + " clip_slots 0 clip";
+  attempt("select slot 1 by id, then read highlighted", function () {
+    var slot1 = api(trackPath + " clip_slots 1");
+    api("live_set view").set("highlighted_clip_slot", "id", Number(slot1.id));
+    return [Number(slot1.id), Number(api("live_set view highlighted_clip_slot").id), api("live_set view highlighted_clip_slot").unquotedpath];
+  });
+  attempt("clip id after create", function () { return Number(api(clipPath).id); });
+  attempt("clip id of empty slot 2", function () { return Number(api(trackPath + " clip_slots 2 clip").id); });
   attempt("add_new_notes (JS object)", function () {
     api(clipPath).call("add_new_notes", { notes: [
       { pitch: 36, start_time: 0, duration: 0.25, velocity: 100 },

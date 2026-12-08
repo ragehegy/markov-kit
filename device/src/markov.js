@@ -1412,7 +1412,9 @@ function clipNotes(d) {
 }
 
 
-var clipOut = { result: null, resultPrint: "", written: "" }; // not stored with the Set
+// Not stored with the Set. `owned`: per clip id, the pitches the last Write put there, so a
+// drum whose note changed since doesn't leave its old notes behind.
+var clipOut = { result: null, resultPrint: "", written: "", owned: {} };
 
 /** The pattern showing, as a comparable string (what Write would write). */
 function clipPrint() {
@@ -1452,42 +1454,81 @@ function shifted(notes, by) {
   return notes.map(function (n) { return { pitch: n.pitch, start_time: n.start_time + by, duration: n.duration, velocity: n.velocity }; });
 }
 
-/** Writes `out` (from clipNotes) into the clip slot at `path`; returns the outcome text. */
+/** Shows the slot at `path` as selected in Live (a new clip is selected, as after a click). */
+function selectSlot(path) {
+  liveApi("live_set view").set("highlighted_clip_slot", "id", Number(liveApi(path).id));
+}
+
+/** Remembers which pitches the device wrote into a clip (see clipOut.owned). */
+function ownPitches(clipId, pitches) {
+  var owned = {};
+  for (var k in clipOut.owned) owned[k] = clipOut.owned[k];
+  owned[clipId] = pitches.slice();
+  return owned;
+}
+
+/** Pitches to clear before writing: the drums' notes now, and those the last Write put here. */
+function pitchesToClear(clipId, out) {
+  var before = clipOut.owned[clipId] || [];
+  var all = out.pitches.slice();
+  for (var i = 0; i < before.length; i++) if (all.indexOf(before[i]) < 0) all.push(before[i]);
+  return all;
+}
+
+/**
+ * Writes `out` (from clipNotes) into the clip slot at `path`; returns {text, owned}. The
+ * pattern goes from the clip's start marker; the clip is lengthened when the part after the
+ * start marker, or its loop, is shorter than the pattern.
+ */
 function writeClip(path, out) {
   var slot = liveApi(path);
   if (Number(slot.get("has_clip")) === 0) {
     slot.call("create_clip", out.length);
     var fresh = liveApi(path + " clip");
+    if (Number(fresh.id) === 0) throw new Error("Live made no clip");
     fresh.set("name", "Runner " + dev.activeSeed);
     if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
-    return "New clip created";
+    selectSlot(path);
+    return { text: "New clip created", owned: ownPitches(Number(fresh.id), out.pitches) };
   }
   var clip = liveApi(path + " clip");
+  var clipId = Number(clip.id);
   var start = Number(clip.get("start_marker"));
-  var lengthened = Number(clip.get("length")) < out.length;
-  if (lengthened) {
-    clip.set("end_marker", start + out.length);
-    clip.set("loop_end", Number(clip.get("loop_start")) + out.length);
-  }
+  var shortEnd = Number(clip.get("end_marker")) - start < out.length;
+  var loopStart = Number(clip.get("loop_start"));
+  var shortLoop = Number(clip.get("loop_end")) - loopStart < out.length;
+  if (shortEnd) clip.set("end_marker", start + out.length);
+  if (shortLoop) clip.set("loop_end", loopStart + out.length);
+  var clear = pitchesToClear(clipId, out);
   var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, out.length))).notes || [];
   var ids = [];
-  for (var i = 0; i < old.length; i++) if (out.pitches.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
+  for (var i = 0; i < old.length; i++) if (clear.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
   if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
   if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
-  return lengthened ? "Clip lengthened" : "Written to clip";
+  return { text: shortEnd || shortLoop ? "Clip lengthened" : "Written to clip", owned: ownPitches(clipId, out.pitches) };
 }
 
-/** write <1>: from the Write button (0 = release). Only in Clip mode. */
+/**
+ * write <1>: from the Write button (0 = release). Only in Clip mode. Deferred a moment in Max:
+ * a press from automation or Push arrives as a Live notification, and Live refuses changes
+ * made from inside one.
+ */
 function write(v) {
   if (toInt(v, 1) === 0 || !dev.clipMode || typeof LiveAPI === "undefined") return;
+  if (typeof Task === "undefined") return writeNow();
+  new Task(writeNow, this).schedule(0);
+}
+
+function writeNow() {
+  if (!dev.clipMode) return;
   var print = clipPrint();
   try {
     var target = clipTarget();
     if (target.error) {
       clipOut = withChanges(clipOut, { result: { text: target.error, kind: "accent" }, resultPrint: print });
     } else {
-      var text = writeClip(target.path, clipNotes(dev));
-      clipOut = { result: { text: text, kind: "normal" }, resultPrint: print, written: print };
+      var done = writeClip(target.path, clipNotes(dev));
+      clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, written: print, owned: done.owned };
     }
   } catch (e) {
     post("Seed Runner: Write failed: " + e.message + "\n");
@@ -1665,6 +1706,7 @@ function rate(v) {
   }
   setDev({ division: d, lastAbsStep: -1 });
   retimeClock();
+  clipChanged(); // the notes' timing changed: the clip is behind
 }
 
 /** Keep [metro] interval and grid quantize equal to the step division. */

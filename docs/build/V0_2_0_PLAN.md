@@ -165,6 +165,16 @@ change, not only JavaScript.
 - **Tests:** `clip-notes.test.ts`, `clip-write.test.ts` (fake Live with clip slots),
   `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
   button press, and the layout of the new controls.
+- **After review (2026-12-08):** a new clip is selected in Live (`live_set view`
+  `highlighted_clip_slot` set by id; checked in the spike). Changing Rate puts the clip behind.
+  The device remembers, per clip, the pitches its last Write put there and clears those too,
+  so a drum whose note changed (by hand or by auto-map) leaves no old notes; this memory is
+  not saved with the Set. The clip is lengthened when the part after its start marker or its
+  loop is shorter than the pattern. If Live makes no clip, the line says "Write failed". Write
+  runs a moment after the press (a Task), because a press from automation or Push arrives as
+  a Live notification. Kept as designed: with Lock off in Clip mode the pattern still changes
+  every cycle, and Write takes the one showing; a highlighted slot on another track shows the
+  hint rather than writing elsewhere.
 
 ## Design handoff: adaptations (2026-12-06)
 
