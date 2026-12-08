@@ -1644,6 +1644,28 @@ function movedTo(slots, key, found) {
   return out;
 }
 
+/**
+ * `slots` before a Write into slot `key`: a memory still kept there for a clip that has moved
+ * (a scene inserted above it) follows its clip to the slot it is in now.
+ */
+function displaced(slots, key) {
+  var e = slots[key];
+  if (!e || !e.clipId) return slots;
+  var out = withoutSlot(slots, key);
+  var tp = trackPath();
+  if (!tp) return out;
+  var n = liveApi(tp).getcount("clip_slots");
+  for (var i = 0; i < n; i++) {
+    var path = tp + " clip_slots " + i;
+    if (String(i) === key || out[String(i)] || Number(liveApi(path).get("has_clip")) === 0) continue;
+    if (Number(liveApi(path + " clip").id) === e.clipId) {
+      out[String(i)] = e;
+      break;
+    }
+  }
+  return out;
+}
+
 /** Where Write would go now: {key, path, entry (its memory, if it matches), from, error}. */
 function currentTarget() {
   if (typeof LiveAPI === "undefined") return { key: "", entry: null, error: "" };
@@ -1873,7 +1895,7 @@ function writeNow() {
       var key = slotKey(target.path);
       var found = memoryAt(target.path, key, clipOut.slots);
       var done = writeClip(target.path, clipNotes(dev), found.entry);
-      var slots = found.entry ? withoutSlot(clipOut.slots, found.from) : clipOut.slots;
+      var slots = found.entry ? withoutSlot(clipOut.slots, found.from) : displaced(clipOut.slots, key);
       clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, resultKey: key, slots: rememberSlot(slots, key, done.entry), target: key, targetOk: true, targetError: "" };
       store(); // the memory of what was written is saved with the Set
     }
