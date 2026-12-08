@@ -1,0 +1,37 @@
+{
+  "name": "DnB groove",
+  "parameters": {
+    "Auto Regen": 1,
+    "Density": 0.5,
+    "Gate": 0.5,
+    "Rate": 2,
+    "Roll 2": 40,
+    "Roll 3": 20,
+    "Roll Count": 2,
+    "Roll Offset": 0.5,
+    "Roll Velocity": 0.55,
+    "Seed": 14353740,
+    "Seeded": 1,
+    "Start": 1,
+    "States": 5,
+    "Steps": 32,
+    "Stickiness": 0.3,
+    "Velocity": 110
+  },
+  "hidden": {
+    "Chance Mode": 0,
+    "Edit": 1,
+    "Page": 3,
+    "Pattern": 1
+  },
+  "markovdata": [
+    1, 5, "Kick", 36, 0, "Snare", 38, 0, "Hats", 42, 0, "Perc", 37, 0, "Rest", -1, 1,
+    0.05, 0.2, 0.25, 0.2, 0.3,
+    0.25, 0.05, 0.3, 0.15, 0.25,
+    0.1, 0.15, 0.35, 0.15, 0.25,
+    0.2, 0.2, 0.2, 0.2, 0.2,
+    0.3, 0.25, 0.15, 0.15, 0.15,
+    3, "Snare", 0, 2, 8, 4, "Kick", 1, 2, 2, 10, 26, "Hats", 0, 2, 2, 1,
+    1, 0
+  ]
+}
