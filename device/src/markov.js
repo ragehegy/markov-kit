@@ -1219,7 +1219,8 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var kit = { rackId: 0, signature: "", mappedSinceLoad: false, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+var LOAD_WINDOW_MS = 2000; // how long after load a late Rack, pads or data keep saved notes
+var kit = { rackId: 0, signature: "", mappedSinceLoad: false, loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1275,9 +1276,9 @@ function automap(mode) {
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
-  // Until the first mapping since the Set (or saved data) loaded, a mapped device keeps its
-  // saved notes: the Rack, its pads or the data can arrive after load.
-  if (mode === "change" && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
+  // Shortly after load, until the first mapping, a mapped device keeps its saved notes: the
+  // Rack, its pads or the data can arrive late. After that window a kit change maps by name.
+  if (mode === "change" && kit.loadWindow && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
   kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
@@ -1343,6 +1344,16 @@ function stopAutomap() {
   kit.padWatchers = unwatch(kit.padWatchers);
   for (var kind in kit.pending) if (kit.pending[kind]) kit.pending[kind].cancel();
   kit.pending = {};
+  if (kit.windowTask) kit.windowTask.cancel();
+  kit.loadWindow = false;
+}
+
+/** Opens the load window; it closes after LOAD_WINDOW_MS (stays open without Max's Task). */
+function openLoadWindow() {
+  kit.loadWindow = true;
+  if (typeof Task === "undefined") return;
+  if (!kit.windowTask) kit.windowTask = new Task(function () { kit.loadWindow = false; }, this);
+  kit.windowTask.schedule(LOAD_WINDOW_MS);
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
@@ -1353,6 +1364,7 @@ function startAutomap() {
     kit.rackId = findDrumRack();
     kit.signature = "";
     kit.mappedSinceLoad = false;
+    openLoadWindow();
     kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
     watchRack();
     automap(dev.notesMapped ? "load" : "change"); // a fresh device maps by name
@@ -1850,7 +1862,9 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
-  kit.mappedSinceLoad = false; // the next mapping keeps these saved notes where their pads are filled
+  // While the Set loads, the next mapping keeps these saved notes where their pads are filled.
+  // Later (undo, a preset recalled) the saved notes stand until the kit really changes.
+  if (!dev.ready || kit.loadWindow) kit.mappedSinceLoad = false;
   if (dev.ready) regenerate();
 }
 

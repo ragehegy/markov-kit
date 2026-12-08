@@ -141,13 +141,25 @@ export function fakeTasks() {
   return {
     Task,
     pending: () => queue.filter((e) => e.live).length,
+    /** Runs every scheduled task, the shortest wait first (a 150 ms settle before a 2 s window). */
     flush() {
-      while (queue.length) {
-        const e = queue.shift()!;
-        if (e.live) {
-          e.live = false;
-          e.fn();
-        }
+      for (;;) {
+        const live = queue.filter((e) => e.live);
+        if (!live.length) break;
+        const e = live.reduce((a, b) => (b.ms < a.ms ? b : a));
+        e.live = false;
+        e.fn();
+      }
+      queue.splice(0, queue.length, ...queue.filter((e) => e.live));
+    },
+    /** Runs only tasks waiting less than ms (time passes up to just before ms). */
+    flushBelow(ms: number) {
+      for (;;) {
+        const live = queue.filter((e) => e.live && e.ms < ms);
+        if (!live.length) break;
+        const e = live.reduce((a, b) => (b.ms < a.ms ? b : a));
+        e.live = false;
+        e.fn();
       }
     },
   };
