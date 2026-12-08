@@ -575,6 +575,20 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect(Object.keys(d.api.clipMemory()).sort()).toEqual(['0', '1']);
   });
 
+  it('data restored while the device is (re)loading keeps this session\'s Writes', () => {
+    const live = new FakeLive();
+    const tasks = fakeTasks();
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+    d.g.loaded();
+    tasks.flush();
+    d.g.clipmode(1);
+    d.g.write(1);
+    tasks.flush();
+    d.g.loaded(); // Live sends loaded again (the load window opens)
+    restore(d, loadMaxJs().api.serialize()); // data with no clip memory
+    expect(d.api.clipWaiting()).toBe(false);
+  });
+
   it('saved hashes fit a 32-bit float', () => {
     const live = new FakeLive();
     const d = device(live);

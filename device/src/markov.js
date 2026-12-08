@@ -1787,6 +1787,17 @@ function newestWrite(slots) {
   return at;
 }
 
+/**
+ * Saved memory with this session's Writes (entries that know their clip's id) kept over it:
+ * data restored while loading never undoes what was written since the device started.
+ */
+function withSessionWrites(saved, session) {
+  var out = {};
+  for (var k in saved) out[k] = saved[k];
+  for (var s in session) if (session[s].clipId) out[s] = session[s];
+  return out;
+}
+
 /** `from` with `key` set to `entry`, keeping the CLIP_MEMORY_SLOTS most recent. */
 function rememberSlot(from, key, entry) {
   var keys = [];
@@ -2422,8 +2433,8 @@ function list() {
   // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
   // running device keeps it. Only a Set (or a device) loading takes the saved memory.
   if (loading()) {
-    clipOut = withChanges(clipOut, { slots: res.clipMemory, targetOk: false });
     clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+    clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots), targetOk: false });
   }
   mapRestored();
   if (dev.ready) selectionChanged();
