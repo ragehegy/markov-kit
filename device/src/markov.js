@@ -575,12 +575,12 @@ function recomputeRolls() {
   clipChanged();
 }
 
-/** Params that affect the sequence changed: regenerate or flag as dirty. */
 /** Instant controls changed what Write would write: update the Write look (deferred to the UI thread). */
 function clipChanged() {
   if (dev.clipMode && dev.ready) outlet(OUT_DISPLAY, "refresh");
 }
 
+/** Params that affect the sequence changed: regenerate or flag as dirty. */
 function paramsChanged() {
   if (!dev.ready) return;
   if (dev.autoRegen) regenerateWith(dev.seeded ? dev.seed : randomSeed());
@@ -1229,7 +1229,7 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var kit = { rackId: 0, signature: "", watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+var kit = { rackId: 0, signature: "", mappedSinceLoad: false, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1285,9 +1285,13 @@ function automap(mode) {
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
+  // Until the first mapping since the Set (or saved data) loaded, a mapped device keeps its
+  // saved notes: the Rack, its pads or the data can arrive after load.
+  if (mode === "change" && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
   kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
+  kit.mappedSinceLoad = true;
   var states = mapNotesToPads(dev.states, pads, mode);
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
@@ -1358,6 +1362,7 @@ function startAutomap() {
     stopAutomap();
     kit.rackId = findDrumRack();
     kit.signature = "";
+    kit.mappedSinceLoad = false;
     kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
     watchRack();
     automap(dev.notesMapped ? "load" : "change"); // a fresh device maps by name
@@ -1460,26 +1465,32 @@ function selectSlot(path) {
   liveApi("live_set view").set("highlighted_clip_slot", "id", Number(liveApi(path).id));
 }
 
-/** Remembers which pitches the device wrote into a clip (see clipOut.owned). */
-function ownPitches(clipId, pitches) {
+/**
+ * Remembers what the device wrote into a clip (see clipOut.owned): the pitches, how long the
+ * pattern was, and whether the device made the clip.
+ */
+function own(clipId, out, created) {
   var owned = {};
   for (var k in clipOut.owned) owned[k] = clipOut.owned[k];
-  owned[clipId] = pitches.slice();
+  owned[clipId] = { pitches: out.pitches.slice(), length: out.length, created: created };
   return owned;
 }
 
-/** Pitches to clear before writing: the drums' notes now, and those the last Write put here. */
-function pitchesToClear(clipId, out) {
-  var before = clipOut.owned[clipId] || [];
-  var all = out.pitches.slice();
-  for (var i = 0; i < before.length; i++) if (all.indexOf(before[i]) < 0) all.push(before[i]);
-  return all;
+/**
+ * Should this clip note go before writing? Notes on the drums' pitches inside the new pattern,
+ * and notes the last Write put here (on its pitches, inside its length: a shorter pattern
+ * leaves no old tail). `t` is the note's time from the start marker.
+ */
+function clearsNote(pitch, t, out, before) {
+  if (out.pitches.indexOf(pitch) >= 0 && t < out.length) return true;
+  return !!before && before.pitches.indexOf(pitch) >= 0 && t < before.length;
 }
 
 /**
  * Writes `out` (from clipNotes) into the clip slot at `path`; returns {text, owned}. The
  * pattern goes from the clip's start marker; the clip is lengthened when the part after the
- * start marker, or its loop, is shorter than the pattern.
+ * start marker, or its loop, is shorter than the pattern. A clip the device made is also
+ * shortened to a shorter pattern.
  */
 function writeClip(path, out) {
   var slot = liveApi(path);
@@ -1490,23 +1501,31 @@ function writeClip(path, out) {
     fresh.set("name", "Runner " + dev.activeSeed);
     if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
     selectSlot(path);
-    return { text: "New clip created", owned: ownPitches(Number(fresh.id), out.pitches) };
+    return { text: "New clip created", owned: own(Number(fresh.id), out, true) };
   }
   var clip = liveApi(path + " clip");
   var clipId = Number(clip.id);
+  var before = clipOut.owned[clipId] || null;
   var start = Number(clip.get("start_marker"));
-  var shortEnd = Number(clip.get("end_marker")) - start < out.length;
   var loopStart = Number(clip.get("loop_start"));
-  var shortLoop = Number(clip.get("loop_end")) - loopStart < out.length;
-  if (shortEnd) clip.set("end_marker", start + out.length);
-  if (shortLoop) clip.set("loop_end", loopStart + out.length);
-  var clear = pitchesToClear(clipId, out);
-  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, out.length))).notes || [];
+  var endSpan = Number(clip.get("end_marker")) - start;
+  var loopSpan = Number(clip.get("loop_end")) - loopStart;
+  var lengthened = endSpan < out.length || loopSpan < out.length;
+  if (endSpan < out.length) clip.set("end_marker", start + out.length);
+  if (loopSpan < out.length) clip.set("loop_end", loopStart + out.length);
+  if (before && before.created && !lengthened && (loopSpan > out.length || endSpan > out.length)) {
+    clip.set("loop_end", loopStart + out.length); // loop first: the end may not pass it
+    clip.set("end_marker", start + out.length);
+  }
+  var span = Math.max(out.length, before ? before.length : 0);
+  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, span))).notes || [];
   var ids = [];
-  for (var i = 0; i < old.length; i++) if (clear.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
+  for (var i = 0; i < old.length; i++) {
+    if (clearsNote(old[i].pitch, old[i].start_time - start, out, before)) ids.push(old[i].note_id);
+  }
   if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
   if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
-  return { text: shortEnd || shortLoop ? "Clip lengthened" : "Written to clip", owned: ownPitches(clipId, out.pitches) };
+  return { text: lengthened ? "Clip lengthened" : "Written to clip", owned: own(clipId, out, before ? before.created : false) };
 }
 
 /**
@@ -1514,10 +1533,13 @@ function writeClip(path, out) {
  * a press from automation or Push arrives as a Live notification, and Live refuses changes
  * made from inside one.
  */
+var writeTask = null;
+
 function write(v) {
   if (toInt(v, 1) === 0 || !dev.clipMode || typeof LiveAPI === "undefined") return;
   if (typeof Task === "undefined") return writeNow();
-  new Task(writeNow, this).schedule(0);
+  if (!writeTask) writeTask = new Task(writeNow, this); // kept: Max may drop an unreferenced Task
+  writeTask.schedule(0);
 }
 
 function writeNow() {
@@ -2056,6 +2078,7 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  kit.mappedSinceLoad = false; // the next mapping keeps these saved notes where their pads are filled
   if (res.legacy) convertLegacyRolls();
   if (dev.ready) regenerate();
 }

@@ -175,6 +175,15 @@ change, not only JavaScript.
   a Live notification. Kept as designed: with Lock off in Clip mode the pattern still changes
   every cycle, and Write takes the one showing; a highlighted slot on another track shows the
   hint rather than writing elsewhere.
+- **Re-review (2026-12-08):** a shorter pattern (fewer steps, faster Rate) leaves no old tail:
+  notes the last Write put in a clip are cleared over that Write's length too, and a clip the
+  device made shrinks to the pattern (loop end first, then end marker; checked in the spike).
+  In someone else's clip only the device's old notes go; the clip keeps its length. Write's
+  Task is kept in a module variable (Max may drop an unreferenced Task). Known limits, kept
+  for now: "matches" is tracked for the device, not per clip (Write to clip A, select clip B,
+  and B looks up to date); with Lock off in Clip mode the pattern still changes every cycle
+  (pausing it is a design question for the owner); the device's memory of its notes is lost
+  when the Set reopens.
 
 ## Roll sliders in %: built (2026-12-07)
 
@@ -334,6 +343,10 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   `property` returns). Deleting the device stops every observer and wait. Still open: a
   v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
   can land on the lowest free filled pad, whatever its sample.
+- **Re-review (2026-12-08):** until the first mapping since the Set or its saved data loaded,
+  a mapped device maps in "load" mode (saved notes on filled pads stay), so a Rack, pads or
+  data that arrive after `loaded()` can't remap hand-set notes. Until the Follow Rack switch
+  (approved UI) lands, a real pad change (new sample, renamed pad) still maps every note.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.
