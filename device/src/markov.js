@@ -1228,7 +1228,7 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var kit = { rackId: 0, signature: "", watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+var kit = { rackId: 0, signature: "", mappedSinceLoad: false, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1284,9 +1284,13 @@ function automap(mode) {
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
+  // Until the first mapping since the Set (or saved data) loaded, a mapped device keeps its
+  // saved notes: the Rack, its pads or the data can arrive after load.
+  if (mode === "change" && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
   kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
+  kit.mappedSinceLoad = true;
   var states = mapNotesToPads(dev.states, pads, mode);
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
@@ -1357,6 +1361,7 @@ function startAutomap() {
     stopAutomap();
     kit.rackId = findDrumRack();
     kit.signature = "";
+    kit.mappedSinceLoad = false;
     kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
     watchRack();
     automap(dev.notesMapped ? "load" : "change"); // a fresh device maps by name
@@ -2049,6 +2054,7 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  kit.mappedSinceLoad = false; // the next mapping keeps these saved notes where their pads are filled
   if (dev.ready) regenerate();
 }
 
