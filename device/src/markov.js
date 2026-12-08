@@ -617,17 +617,18 @@ function serialize() {
 }
 
 /**
- * [count, per slot, newest first: key, hash, length, created, name hash, note count, pitch,
- * start, ...]. Only numbers: a clip name is saved as its hash, so no name can upset the list.
+ * [count, per slot, newest first: key, hash, length, start, device span, created, note count,
+ * pitch, time, ...]. Only numbers, all below 2^24 or plain times, so a float list keeps them.
+ * A Write with more than CLIP_MEMORY_NOTES notes is not saved.
  */
 function serializeClipMemory(slots) {
   var keys = [];
-  for (var k in slots) keys.push(k);
+  for (var k in slots) if (slots[k].notes.length <= CLIP_MEMORY_NOTES) keys.push(k);
   keys.sort(function (a, b) { return slots[b].at - slots[a].at; });
   var out = [keys.length];
   for (var j = 0; j < keys.length; j++) {
     var e = slots[keys[j]];
-    out.push(Number(keys[j]), e.hash, e.length, e.created ? 1 : 0, e.nameHash, e.notes.length);
+    out.push(Number(keys[j]), e.hash, e.length, e.start, e.deviceSpan, e.created ? 1 : 0, e.notes.length);
     for (var i = 0; i < e.notes.length; i++) out.push(e.notes[i][0], e.notes[i][1]);
   }
   return out;
@@ -643,10 +644,15 @@ function readClipMemory(next) {
     var count = clamp(toInt(next(), 0), 0, CLIP_MEMORY_SLOTS);
     for (var s = 0; s < count; s++) {
       var key = String(clamp(toInt(next(), 0), 0, 9999));
-      var entry = { hash: toNum(next(), 0) >>> 0, length: Math.max(0, toNum(next(), 0)), created: toInt(next(), 0) === 1, nameHash: toNum(next(), 0) >>> 0, clipId: 0, notes: [], at: count - s };
-      var n = clamp(toInt(next(), 0), 0, 65536);
-      for (var i = 0; i < n; i++) entry.notes.push([clamp(toInt(next(), 0), 0, 127), toNum(next(), 0)]);
-      slots[key] = entry;
+      var hash = toInt(next(), 0) & 0xffffff;
+      var length = Math.max(0, toNum(next(), 0));
+      var start = toNum(next(), 0);
+      var span = Math.max(0, toNum(next(), 0));
+      var created = toInt(next(), 0) === 1;
+      var n = clamp(toInt(next(), 0), 0, CLIP_MEMORY_NOTES);
+      var notes = [];
+      for (var i = 0; i < n; i++) notes.push([clamp(toInt(next(), 0), 0, 127), toNum(next(), 0)]);
+      slots[key] = { hash: hash, length: length, start: start, deviceSpan: span, created: created, clipId: 0, notes: notes, at: count - s };
     }
     return slots;
   } catch (e) {
@@ -1270,8 +1276,11 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var LOAD_WINDOW_MS = 2000; // how long after load a late Rack, pads or data keep saved notes
-var kit = { rackId: 0, signature: "", mappedSinceLoad: false, loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+// The load window: from load until the first mapping that finds filled pads, a mapped device
+// keeps its saved notes (the Rack, its pads or the data can arrive late in a heavy Set). It
+// closes on that mapping; the timeout is only a backstop.
+var LOAD_WINDOW_MS = 10000;
+var kit = { rackId: 0, signature: "", loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1327,13 +1336,12 @@ function automap(mode) {
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
-  // Shortly after load, until the first mapping, a mapped device keeps its saved notes: the
-  // Rack, its pads or the data can arrive late. After that window a kit change maps by name.
-  if (mode === "change" && kit.loadWindow && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
+  // In the load window a mapped device keeps its saved notes; after it, a kit change maps by name.
+  if (mode === "change" && kit.loadWindow && dev.notesMapped) mode = "load";
   kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
-  kit.mappedSinceLoad = true;
+  closeLoadWindow(); // pads found and mapped: loading is over
   var states = mapNotesToPads(dev.states, pads, mode);
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
@@ -1399,12 +1407,35 @@ function stopAutomap() {
   kit.loadWindow = false;
 }
 
-/** Opens the load window; it closes after LOAD_WINDOW_MS (stays open without Max's Task). */
+/** Opens the load window; the first mapping with filled pads closes it, or LOAD_WINDOW_MS. */
 function openLoadWindow() {
+  if (typeof Task === "undefined") return; // nothing could close it
   kit.loadWindow = true;
-  if (typeof Task === "undefined") return;
-  if (!kit.windowTask) kit.windowTask = new Task(function () { kit.loadWindow = false; }, this);
+  if (!kit.windowTask) kit.windowTask = new Task(closeLoadWindow, this);
   kit.windowTask.schedule(LOAD_WINDOW_MS);
+}
+
+function closeLoadWindow() {
+  kit.loadWindow = false;
+  if (kit.windowTask) kit.windowTask.cancel();
+}
+
+/** Is the device still loading (not ready yet, or in the load window)? */
+function loading() {
+  return !dev.ready || kit.loadWindow;
+}
+
+/**
+ * Saved data restored (a Set or preset loading, Hot-Swap, Undo): map its notes to the Rack
+ * once things settle. Mapped data keeps notes whose pads are filled; data never mapped (a
+ * preset meant for any kit) maps every note by name.
+ */
+function mapRestored() {
+  if (!dev.ready || !kit.rackId || typeof LiveAPI === "undefined") return;
+  afterKitSettles("restore", function () {
+    kit.signature = "";
+    automap(dev.notesMapped ? "load" : "change");
+  });
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
@@ -1414,7 +1445,6 @@ function startAutomap() {
     stopAutomap();
     kit.rackId = findDrumRack();
     kit.signature = "";
-    kit.mappedSinceLoad = false;
     openLoadWindow();
     kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
     watchRack();
@@ -1426,6 +1456,7 @@ function startAutomap() {
 
 /** Max calls this when the device is deleted. */
 function notifydeleted() {
+  if (writeTask) writeTask.cancel(); // a Write still waiting would act on a deleted device
   if (typeof LiveAPI === "undefined") return;
   stopAutomap();
   unwatchSelection();
@@ -1474,29 +1505,35 @@ function clipNotes(d) {
 
 
 // What the device wrote, per clip slot on its track (keyed by slot index), saved with the Set:
-// { hash of the pattern written, length, created (the device made the clip), nameHash (of the
-// clip's name then), clipId (this session only), notes [[pitch, start], ...], at }. A memory
-// counts only while the slot still holds that clip (see entryFor). `target`: the slot Write
-// would go to now ("" = none), `targetOk`: its memory still matches the clip there,
+// { hash of the pattern written, length (of the pattern), start (the clip's start marker
+// then), deviceSpan (the loop and end length the device left, 0 = not the device's), created
+// (the device made the clip), clipId (this session only), notes [[pitch, time in the clip],
+// ...], at }. A memory counts only while the slot holds that clip (see entryFor). `target`: the
+// slot Write would go to now ("" = none), `targetOk`: its memory still matches the clip there,
 // `targetError`: why there is no target. An outcome message shows until anything changes.
 var clipOut = { result: null, resultPrint: "", resultKey: "", slots: {}, target: "", targetOk: false, targetError: "" };
 var NOTE_TIME_EPSILON = 1e-3; // beats: note times saved with a Set may come back rounded
 var CLIP_MEMORY_SLOTS = 8; // slots remembered (the most recent Writes)
+var CLIP_MEMORY_NOTES = 1024; // a Write with more notes is remembered this session only
 
 /** The pattern showing, as a comparable string (what Write would write). */
 function clipPrint() {
   return JSON.stringify(clipNotes(dev));
 }
 
-/** A short number for a pattern print (djb2), to save with the Set instead of the print. */
+/**
+ * A short number for a pattern print (djb2), to save with the Set instead of the print. Below
+ * 2^24, so it survives being stored as a 32-bit float.
+ */
 function printHash(text) {
   var h = 5381;
   for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
-  return h;
+  return h & 0xffffff;
 }
 
 /** Does the clip Write would go to lag behind the pattern showing (or hold nothing of it)? */
 function clipWaiting() {
+  updateTarget(); // the clip there may have been replaced or edited since
   var entry = clipOut.targetOk ? clipOut.slots[clipOut.target] : null;
   return !entry || entry.hash !== printHash(clipPrint());
 }
@@ -1550,40 +1587,80 @@ function slotKey(path) {
 }
 
 /**
- * The memory `entry` if the slot at `path` still holds the clip it describes: a clip is there,
- * with the same name, and (this session) the same clip. Otherwise null: a scene inserted, a
- * clip replaced or deleted, or the device moved to another track leaves no memory to act on.
+ * Does `clip` still hold what the Write in `entry` put there? It reaches past the pattern, and
+ * at least half of the notes written are still in place.
+ */
+function holdsWrite(clip, entry) {
+  if (Number(clip.get("end_marker")) < entry.start + entry.length - NOTE_TIME_EPSILON) return false;
+  if (!entry.notes.length) return true;
+  var found = JSON.parse(String(clip.call("get_notes_extended", 0, 128, entry.start, entry.length + 1))).notes || [];
+  var hits = 0;
+  for (var i = 0; i < entry.notes.length; i++) {
+    for (var j = 0; j < found.length; j++) {
+      if (found[j].pitch === entry.notes[i][0] && Math.abs(found[j].start_time - entry.notes[i][1]) < NOTE_TIME_EPSILON) { hits++; break; }
+    }
+  }
+  return hits * 2 >= entry.notes.length;
+}
+
+/**
+ * The memory `entry` if the slot at `path` still holds the clip it describes, else null. This
+ * session the clip's id must match (a rename keeps it); after a Set or preset loads (no id
+ * yet) the clip must still hold the notes written. Either way the notes must mostly be there
+ * (an Undo takes them out). The entry returned carries the clip's id.
  */
 function entryFor(path, entry) {
   if (!entry) return null;
   if (Number(liveApi(path).get("has_clip")) === 0) return null;
   var clip = liveApi(path + " clip");
-  if (printHash(String(clip.get("name"))) !== entry.nameHash) return null;
-  if (entry.clipId && entry.clipId !== Number(clip.id)) return null;
-  return entry;
+  var id = Number(clip.id);
+  if (entry.clipId && entry.clipId !== id) return null;
+  if (!holdsWrite(clip, entry)) return null;
+  return entry.clipId === id ? entry : withChanges(entry, { clipId: id });
 }
 
-/** Where Write would go now: {key, ok (its memory matches), error}. */
+/** Where Write would go now: {key, path, entry (its memory, if it matches), empty, error}. */
 function currentTarget() {
-  if (typeof LiveAPI === "undefined") return { key: "", ok: false, error: "" };
+  if (typeof LiveAPI === "undefined") return { key: "", entry: null, error: "" };
   try {
     var t = clipTarget();
-    if (t.error) return { key: "", ok: false, error: t.error };
+    if (t.error) return { key: "", entry: null, error: t.error };
     var key = slotKey(t.path);
-    return { key: key, path: t.path, ok: !!entryFor(t.path, clipOut.slots[key] || null), error: "" };
+    var empty = Number(liveApi(t.path).get("has_clip")) === 0;
+    return { key: key, path: t.path, entry: entryFor(t.path, clipOut.slots[key] || null), empty: empty, error: "" };
   } catch (e) {
-    return { key: "", ok: false, error: "" };
+    return { key: "", entry: null, error: "" };
   }
+}
+
+/** Slots without `key` (the memory of a clip that is gone). */
+function withoutSlot(slots, key) {
+  var out = {};
+  for (var k in slots) if (k !== key) out[k] = slots[k];
+  return out;
+}
+
+/** Brings the target and its memory up to date with Live; true if the look changed. */
+function updateTarget() {
+  var t = currentTarget();
+  watchTargetSlot(t.path || "");
+  var ok = !!t.entry;
+  var slots = clipOut.slots;
+  if (t.entry && t.entry !== slots[t.key]) { // the clip's id, found
+    var withId = {};
+    withId[t.key] = t.entry;
+    slots = withChanges(slots, withId);
+  }
+  if (t.empty && slots[t.key]) slots = withoutSlot(slots, t.key); // its clip was deleted
+  var changed = t.key !== clipOut.target || ok !== clipOut.targetOk || t.error !== clipOut.targetError;
+  var lost = clipOut.targetOk && !ok && t.key === clipOut.target; // that clip is gone or replaced
+  clipOut = withChanges(clipOut, { slots: slots, target: t.key, targetOk: ok, targetError: t.error, result: lost ? null : clipOut.result });
+  return changed;
 }
 
 /** Live's selected slot (or the clip in it) changed: the Write look follows. */
 function selectionChanged() {
-  var t = currentTarget();
-  watchTargetSlot(t.path || "");
-  if (t.key === clipOut.target && t.ok === clipOut.targetOk && t.error === clipOut.targetError) return;
-  var lost = clipOut.targetOk && !t.ok && t.key === clipOut.target; // that clip is gone or replaced
-  clipOut = withChanges(clipOut, { target: t.key, targetOk: t.ok, targetError: t.error, result: lost ? null : clipOut.result });
-  if (dev.clipMode) outlet(OUT_DISPLAY, "refresh");
+  if (updateTarget() && dev.clipMode) outlet(OUT_DISPLAY, "refresh");
 }
 
 var clipWatchers = [];
@@ -1634,11 +1711,11 @@ function selectSlot(path) {
   liveApi("live_set view").set("highlighted_clip_slot", "id", Number(liveApi(path).id));
 }
 
-/** A memory entry for what was just written into a clip. */
-function memoryEntry(out, created, name, clipId) {
+/** A memory entry for what was just written into a clip from `start`. */
+function memoryEntry(out, start, info) {
   var notes = [];
-  for (var i = 0; i < out.notes.length; i++) notes.push([out.notes[i].pitch, out.notes[i].start_time]);
-  return { hash: printHash(JSON.stringify(out)), length: out.length, created: created, nameHash: printHash(name), clipId: clipId, notes: notes, at: ++clipWrites };
+  for (var i = 0; i < out.notes.length; i++) notes.push([out.notes[i].pitch, start + out.notes[i].start_time]);
+  return { hash: printHash(JSON.stringify(out)), length: out.length, start: start, deviceSpan: info.deviceSpan, created: info.created, clipId: info.clipId, notes: notes, at: ++clipWrites };
 }
 
 var clipWrites = 0; // counts Writes, to keep only the most recent slots
@@ -1660,7 +1737,7 @@ function rememberSlot(key, entry) {
   return slots;
 }
 
-/** Did the last Write here put this note in (same pitch, same time from the start marker)? */
+/** Did the last Write here put this note in (same pitch, same time in the clip)? */
 function wroteNote(before, pitch, t) {
   if (!before) return false;
   for (var i = 0; i < before.notes.length; i++) {
@@ -1673,12 +1750,15 @@ function wroteNote(before, pitch, t) {
  * Should this clip note go before writing? Notes on the drums' pitches inside the new pattern
  * (the design: the drums' notes are replaced), and the notes the last Write here put in,
  * wherever they are (a shorter pattern leaves no old tail; a drum whose note changed leaves no
- * old notes). Notes added by hand at an old pitch stay. `t` is the time from the start marker.
+ * old notes, nor does moving the start marker). Notes added by hand at an old pitch stay. `t`
+ * is the note's time in the clip, `start` where the new pattern begins.
  */
-function clearsNote(pitch, t, out, before) {
-  if (out.pitches.indexOf(pitch) >= 0 && t < out.length) return true;
+function clearsNote(pitch, t, out, start, before) {
+  if (out.pitches.indexOf(pitch) >= 0 && t > start - NOTE_TIME_EPSILON && t < start + out.length) return true;
   return wroteNote(before, pitch, t);
 }
+
+function near(a, b) { return Math.abs(a - b) < NOTE_TIME_EPSILON; }
 
 /**
  * Writes `out` (from clipNotes) into the clip slot at `path`; returns {text, entry} (the memory
@@ -1688,44 +1768,45 @@ function clearsNote(pitch, t, out, before) {
  * shortened to a shorter pattern only while its loop and end are as the device left them
  * (a clip lengthened by hand keeps its length).
  */
-function near(a, b) { return Math.abs(a - b) < NOTE_TIME_EPSILON; }
-
 function writeClip(path, out, before) {
   var slot = liveApi(path);
   if (Number(slot.get("has_clip")) === 0) {
     slot.call("create_clip", out.length);
     var fresh = liveApi(path + " clip");
     if (Number(fresh.id) === 0) throw new Error("Live made no clip");
-    var name = "Runner " + dev.activeSeed;
-    fresh.set("name", name);
+    fresh.set("name", "Runner " + dev.activeSeed);
     if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
     selectSlot(path);
-    return { text: "New clip created", entry: memoryEntry(out, true, name, Number(fresh.id)) };
+    return { text: "New clip created", entry: memoryEntry(out, 0, { created: true, clipId: Number(fresh.id), deviceSpan: out.length }) };
   }
   var clip = liveApi(path + " clip");
-  var clipName = String(clip.get("name"));
-  var ours = !!before && before.created;
   var start = Number(clip.get("start_marker"));
   var loopStart = Number(clip.get("loop_start"));
   var endSpan = Number(clip.get("end_marker")) - start;
   var loopSpan = Number(clip.get("loop_end")) - loopStart;
+  var asLeft = !!before && before.deviceSpan > 0 && near(loopSpan, before.deviceSpan) && near(endSpan, before.deviceSpan);
   var lengthened = endSpan < out.length || loopSpan < out.length;
+  var shrunk = asLeft && before.created && !lengthened && out.length < before.deviceSpan;
   if (endSpan < out.length) clip.set("end_marker", start + out.length);
   if (loopSpan < out.length) clip.set("loop_end", loopStart + out.length);
-  var asLeft = ours && near(loopSpan, before.length) && near(endSpan, before.length);
-  if (asLeft && !lengthened && out.length < before.length) {
+  if (shrunk) {
     clip.set("loop_end", loopStart + out.length); // loop first: the end may not pass it
     clip.set("end_marker", start + out.length);
   }
-  var span = Math.max(out.length, before ? before.length : 0) + 1;
-  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, span))).notes || [];
+  var from = before ? Math.min(start, before.start) : start;
+  var to = Math.max(start + out.length, before ? before.start + before.length : 0) + 1;
+  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, from, to - from))).notes || [];
   var ids = [];
   for (var i = 0; i < old.length; i++) {
-    if (clearsNote(old[i].pitch, old[i].start_time - start, out, before)) ids.push(old[i].note_id);
+    if (clearsNote(old[i].pitch, old[i].start_time, out, start, before)) ids.push(old[i].note_id);
   }
   if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
   if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
-  return { text: lengthened ? "Clip lengthened" : "Written to clip", entry: memoryEntry(out, ours, clipName, Number(clip.id)) };
+  var loopNow = Number(clip.get("loop_end")) - loopStart;
+  var endNow = Number(clip.get("end_marker")) - start;
+  var deviceSet = lengthened || shrunk || asLeft;
+  var info = { created: !!before && before.created, clipId: Number(clip.id), deviceSpan: deviceSet && near(loopNow, endNow) ? loopNow : 0 };
+  return { text: lengthened ? "Clip lengthened" : "Written to clip", entry: memoryEntry(out, start, info) };
 }
 
 /**
@@ -2278,11 +2359,13 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
-  // While the Set loads, the next mapping keeps these saved notes where their pads are filled.
-  // Later (undo, a preset recalled) the saved notes stand until the kit really changes.
-  if (!dev.ready || kit.loadWindow) kit.mappedSinceLoad = false;
-  clipOut = withChanges(clipOut, { slots: res.clipMemory, targetOk: false });
-  clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+  // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
+  // running device keeps it. Only a Set (or a device) loading takes the saved memory.
+  if (loading()) {
+    clipOut = withChanges(clipOut, { slots: res.clipMemory, targetOk: false });
+    clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+  }
+  mapRestored();
   if (dev.ready) selectionChanged();
   if (res.legacy) convertLegacyRolls();
   else cancelLegacyRolls(); // a newer preset wins over old values still on their way

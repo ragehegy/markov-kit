@@ -394,7 +394,7 @@ describe('Write memory only acts on the clip it wrote', () => {
     expect(r.api.clipMemory()).toEqual({});
   });
 
-  it('only numbers are saved for the clip memory (names are hashed)', () => {
+  it('only numbers are saved for the clip memory', () => {
     const live = new FakeLive().clip([], 4);
     live.slots[0][0]!.name = 'my, odd; name 808';
     const d = device(live);
@@ -403,5 +403,164 @@ describe('Write memory only acts on the clip it wrote', () => {
     expect(tail.every((x: unknown) => typeof x === 'number')).toBe(true);
     const r = reopen(live, d.api.serialize());
     expect(r.api.clipWaiting()).toBe(false);
+  });
+});
+
+describe('Write knows its clip by id this session, by its notes after a load', () => {
+  function restore(d: ReturnType<typeof loadMaxJs>, data: unknown[]) {
+    d.g.inlet = 1;
+    d.g.list(...data);
+    d.g.inlet = 0;
+  }
+  function reopen(live: FakeLive, saved: unknown[]) {
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI() } });
+    restore(d, saved);
+    d.g.loaded();
+    d.g.clipmode(1);
+    return d;
+  }
+
+  it('renaming the clip keeps the memory: the old notes still go', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    live.slots[0][0]!.name = 'Verse';
+    d.g.statenote(0, 61);
+    d.g.write(1);
+    expect(live.slots[0][0]!.notes.filter((n) => n.pitch === 36).length).toBe(0);
+  });
+
+  it('recalling a preset on a running device keeps what Write put in the clip', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const other = loadMaxJs().api.serialize(); // a preset with no clip memory
+    restore(d, other);
+    d.g.rate(32);
+    d.g.write(1);
+    const out = d.api.clipNotes(d.api.getDev());
+    expect(live.slots[0][0]!.notes.filter((n) => n.start_time >= out.length).length).toBe(0);
+  });
+
+  it('memory from another Set does not make a clip it never wrote look up to date', () => {
+    const a = new FakeLive();
+    const da = device(a);
+    da.g.steps(32);
+    da.g.regenerate();
+    da.g.write(1);
+    const preset = da.api.serialize();
+    const b = new FakeLive();
+    const db = device(b);
+    db.g.write(1); // 16 steps
+    restore(db, preset);
+    db.g.steps(32);
+    db.g.regenerate();
+    expect(db.api.clipWaiting()).toBe(true);
+    db.g.write(1);
+    expect(b.slots[0][0]!.length).toBe(8); // lengthened as for any clip; not shrunk later
+  });
+
+  it('after reopening, a clip moved to another slot is not taken for the one written there', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1); // slot 0: 16 steps
+    d.g.steps(32);
+    d.g.regenerate();
+    live.select(0, 1);
+    d.g.write(1); // slot 1: 32 steps
+    const saved = d.api.serialize();
+    d.g.notifydeleted();
+    for (const c of live.slots[0]) if (c) c.id += 1000;
+    const r = reopen(live, saved);
+    for (const t of live.slots) t.splice(0, 0, null); // scene inserted at the top
+    live.select(0, 1);
+    expect(r.api.clipWaiting()).toBe(true);
+  });
+
+  it('after reopening, the clip written is still known by its notes', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const saved = d.api.serialize();
+    d.g.notifydeleted();
+    live.slots[0][0]!.id += 1000;
+    const r = reopen(live, saved);
+    expect(r.api.clipWaiting()).toBe(false);
+    expect(r.api.clipMemory()['0'].clipId).toBe(live.slots[0][0]!.id);
+  });
+
+  it('an Undo that takes the notes out makes the clip look unwritten', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    live.slots[0][0]!.notes = [];
+    expect(d.api.clipWaiting()).toBe(true);
+  });
+
+  it('a clip lengthened by hand to a later pattern length is not shrunk', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1); // 4 beats
+    const c = live.slots[0][0]!;
+    c.loop_end = 8;
+    c.end_marker = 8;
+    d.g.steps(32);
+    d.g.regenerate();
+    d.g.write(1); // fits: nothing lengthened
+    d.g.steps(16);
+    d.g.regenerate();
+    d.g.write(1);
+    expect([c.loop_end, c.end_marker]).toEqual([8, 8]);
+  });
+
+  it('a clip the device made and left as it was shrinks to a shorter pattern', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.steps(32);
+    d.g.regenerate();
+    d.g.write(1);
+    const c = live.slots[0][0]!;
+    d.g.steps(16);
+    d.g.regenerate();
+    d.g.write(1);
+    expect([c.loop_end, c.end_marker]).toEqual([4, 4]);
+  });
+
+  it('start marker moved after a Write: the old notes go, hand notes on drum pitches outside the pattern stay', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const c = live.slots[0][0]!;
+    const kicks = c.notes.filter((n) => n.pitch === 36).map((n) => n.start_time);
+    c.start_marker = 1;
+    c.length = c.end_marker - 1;
+    c.notes.push({ note_id: 9999, pitch: 36, start_time: 1 + kicks[1], duration: 0.1, velocity: 50 });
+    d.g.statenote(0, 61);
+    d.g.write(1);
+    const left36 = c.notes.filter((n) => n.pitch === 36);
+    expect({ hand: left36.some((n) => n.note_id === 9999), oldDevice: left36.filter((n) => n.note_id !== 9999).length }).toEqual({ hand: true, oldDevice: 0 });
+  });
+
+  it('saved hashes fit a 32-bit float', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipMemory()['0'].hash).toBeLessThan(2 ** 24);
+  });
+});
+
+
+describe('Write and a deleted device', () => {
+  it('a Write still waiting is dropped when the device is deleted', () => {
+    const live = new FakeLive();
+    const tasks = fakeTasks();
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+    d.g.loaded();
+    tasks.flush();
+    d.g.clipmode(1);
+    d.g.write(1);
+    d.g.notifydeleted();
+    expect(tasks.pending()).toBe(0);
+    expect(live.slots[0][0]).toBeFalsy();
   });
 });
