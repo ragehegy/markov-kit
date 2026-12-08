@@ -720,10 +720,18 @@ function enforceOneRest(states) {
   });
 }
 
+var storing = false; // our own data on its way to [pattr] (it may come straight back)
+
 function store() {
   var data = serialize();
   lastStored = data.join(" ");
-  outlet(OUT_STORE, data);
+  dataLegacy = false;
+  storing = true;
+  try {
+    outlet(OUT_STORE, data);
+  } finally {
+    storing = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1457,6 +1465,7 @@ function startAutomap() {
 /** Max calls this when the device is deleted. */
 function notifydeleted() {
   if (writeTask) writeTask.cancel(); // a Write still waiting would act on a deleted device
+  cancelLegacyRolls(); // no slider is sent a value, nothing is stored
   if (typeof LiveAPI === "undefined") return;
   stopAutomap();
   unwatchSelection();
@@ -1892,6 +1901,7 @@ function init() {
   var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
+  rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
   regenerateWith(dev.seed);
   store();
   retimeClock();
@@ -2160,9 +2170,13 @@ function staterest(i, v) {
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  var percent = legacyRollValue(i, toNum(v, 0));
+  var raw = toNum(v, 0);
+  var percent = legacyRollValue(i, raw);
+  rollRaw = replaceAt(rollRaw, i, raw);
   setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
+  // Old data that converted nothing is still old: save it as new before a 1 % or less counts.
+  if (dataLegacy && !legacyRolls && raw > 0 && raw <= 1) store();
 }
 
 function rollcount(v) {
@@ -2351,7 +2365,8 @@ function list() {
     post("markov.js: lists belong in the right inlet (pattr)\n");
     return;
   }
-  if (args.join(" ") === lastStored) return; // our own value echoed back
+  // Our own value echoed back. The same data from a preset or Undo still ends a conversion.
+  if (storing || (args.join(" ") === lastStored && !legacyRolls)) return;
   var res = deserialize(args);
   if (!res.ok) {
     post("markov.js: could not restore saved data: " + res.error + "\n");
@@ -2367,18 +2382,26 @@ function list() {
   }
   mapRestored();
   if (dev.ready) selectionChanged();
+  dataLegacy = res.legacy;
   if (res.legacy) convertLegacyRolls();
-  else cancelLegacyRolls(); // a newer preset wins over old values still on their way
+  else if (legacyRolls) undoLegacyRolls(); // a newer preset wins over old values still on their way
   if (dev.ready) regenerate();
 }
 
 // ---- roll chances saved before v0.2.0 (0 to 1, now 0 to 100 %) -------------------------
 // Live restores the Roll sliders and the saved data in either order when a Set or preset
-// loads. Data saved before v0.2.0 has no "notes mapped" flag at its end: while such data is
-// loading, a roll value of 1 or less is an old 0-to-1 value and is shown and used as percent.
-// Automation recorded on the old range can't be converted.
+// loads. Data saved before v0.2.0 has no "notes mapped" flag at its end: a roll value of 1 or
+// less that came with it is an old 0-to-1 value and is shown and used as percent. Values that
+// came with it: every value while the Set loads; on a running device (preset, Hot-Swap, Undo)
+// values that arrived in the moment before the data, and those after it while the conversion
+// is open. A value the user set earlier stays as it is (Undo to old data doesn't multiply a
+// 1 % by 100). Automation recorded on the old range can't be converted.
 
-var legacyRolls = false;
+var rollRaw = filled(LIMITS.maxStates, 0); // each Roll slider's value as Live sent it (percent)
+var rollFresh = filled(LIMITS.maxStates, false); // arrived with a restore (may be old)
+var legacyRolls = false; // old data restored: converting
+var dataLegacy = false; // the data the device holds is old (nothing stored since)
+var rollsConverted = false; // a value was converted in this conversion
 
 function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
 
@@ -2389,10 +2412,13 @@ function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
 // again. Our own value coming back from a slider is taken as is (1 % stays 1 %).
 var SHOW_ROLLS_MS = 300; // after load (or after an old preset is recalled on a running device)
 var LEGACY_WINDOW_MS = 500; // after the values are shown
+var FRESH_ROLL_MS = 1500; // a slider value this recent may belong to data still on its way
+var ECHO_TOLERANCE = 1e-3; // a value comes back from a slider as a 32-bit float
 var rollsToShow = {}; // slider index -> percent
 var rollsShown = {}; // slider index -> percent we sent (its echo is not converted again)
 var showRollsTask = null; // tasks kept in variables: Max may drop an unreferenced Task
 var legacyTask = null;
+var freshTask = null;
 
 function later(task, fn, ms) {
   if (typeof Task === "undefined") { fn(); return task; }
@@ -2401,9 +2427,25 @@ function later(task, fn, ms) {
   return t;
 }
 
-/** Queues a converted roll value for its slider; shown once the device has loaded. */
+/** `obj` without `key`. */
+function withoutKey(obj, key) {
+  var out = {};
+  for (var k in obj) if (k !== String(key)) out[k] = obj[k];
+  return out;
+}
+
+/** Queues a converted roll value for its slider (none = take it off the queue). */
 function showRoll(i, percent) {
-  rollsToShow[i] = percent;
+  var next = withoutKey(rollsToShow, i);
+  if (percent !== null) {
+    next[i] = percent;
+    rollsConverted = true;
+  }
+  rollsToShow = next;
+}
+
+function scheduleShowRolls() {
+  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
 }
 
 function showRollsNow() {
@@ -2417,53 +2459,83 @@ function showRollsNow() {
   legacyTask = later(legacyTask, finishLegacyRolls, LEGACY_WINDOW_MS);
 }
 
-/** Old data restored: convert roll values the sliders already sent; later ones convert on arrival. */
+/** Old data restored: convert the slider values that came with it; later ones convert on arrival. */
 function convertLegacyRolls() {
   legacyRolls = true;
   var chances = dev.rollChance.slice();
   for (var i = 0; i < chances.length; i++) {
-    var sent = chances[i] * 100; // what the slider sent
-    var percent = legacyPercent(sent);
-    if (percent !== sent) {
+    var percent = legacyPercent(rollRaw[i]);
+    if (rollFresh[i] && percent !== rollRaw[i]) {
       chances[i] = percent / 100;
       showRoll(i, percent);
     }
   }
   setDev({ rollChance: chances });
-  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+  scheduleShowRolls();
 }
 
-/** From loaded(): show the converted values, then close the conversion. */
+/** From loaded(): show the converted values; values from now on are the user's. */
 function legacyRollsLoaded() {
-  if (legacyRolls) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+  if (legacyRolls) scheduleShowRolls();
+  else if (rollFresh.indexOf(true) >= 0) freshTask = later(freshTask, forgetFreshRolls, FRESH_ROLL_MS);
 }
 
-/** A converted roll value is still on its way, or a value we sent is echoing back? */
-function legacyRollValue(i, percent) {
-  if (!legacyRolls || rollsShown[i] === percent) return percent;
-  var converted = legacyPercent(percent);
-  if (converted === percent) return percent;
-  showRoll(i, converted);
-  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+function forgetFreshRolls() {
+  if (!dev.ready || legacyRolls) return; // still loading, or converting: they may be old
+  rollFresh = filled(LIMITS.maxStates, false);
+}
+
+function isEcho(i, raw) {
+  return rollsShown.hasOwnProperty(String(i)) && Math.abs(rollsShown[i] - raw) < ECHO_TOLERANCE;
+}
+
+/** The value to use for a slider value `raw` that just arrived (percent). */
+function legacyRollValue(i, raw) {
+  if (isEcho(i, raw)) {
+    rollFresh = replaceAt(rollFresh, i, false);
+    return raw;
+  }
+  rollFresh = replaceAt(rollFresh, i, true);
+  if (!legacyRolls) {
+    if (dev.ready) freshTask = later(freshTask, forgetFreshRolls, FRESH_ROLL_MS);
+    return raw;
+  }
+  var converted = legacyPercent(raw);
+  showRoll(i, converted === raw ? null : converted); // the newest value wins over a queued one
+  if (converted !== raw) scheduleShowRolls();
   return converted;
 }
 
-/** Stops any conversion under way (new data that isn't old, or Reset). */
+/** Stops any conversion under way (Reset, delete). */
 function cancelLegacyRolls() {
   legacyRolls = false;
+  rollsConverted = false;
   rollsToShow = {};
   rollsShown = {};
+  rollFresh = filled(LIMITS.maxStates, false);
   if (showRollsTask) showRollsTask.cancel();
   if (legacyTask) legacyTask.cancel();
+  if (freshTask) freshTask.cancel();
 }
 
-/** Save the data again (with the flag), so the values convert only once. */
+/** New data came while old data was converting: the sliders' values count as they are. */
+function undoLegacyRolls() {
+  cancelLegacyRolls();
+  var chances = rollRaw.map(function (raw) { return clamp(raw / 100, 0, 1); });
+  setDev({ rollChance: chances });
+  recomputeRolls();
+}
+
+/** Closes the conversion; saves the data again (with the flag) if a value was converted. */
 function finishLegacyRolls() {
   if (!legacyRolls) return;
+  var converted = rollsConverted;
   legacyRolls = false;
+  rollsConverted = false;
   rollsShown = {};
+  rollFresh = filled(LIMITS.maxStates, false);
   recomputeRolls();
-  store();
+  if (converted) store(); // so the values convert only once; nothing changed, nothing stored
 }
 
 // ---- debugging --------------------------------------------------------------
