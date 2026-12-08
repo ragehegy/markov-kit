@@ -143,10 +143,30 @@ function tick1() {
   attempt("highlighted_clip_slot", function () { return api("live_set view highlighted_clip_slot").unquotedpath; });
   attempt("create_clip 4 beats", function () { api(trackPath + " clip_slots 0").call("create_clip", 4); });
   clipPath = trackPath + " clip_slots 0 clip";
+  attempt("type of this_device canonical_parent", function () { return String(api("this_device canonical_parent").type); });
+  attempt("type of this_device", function () { return String(api("this_device").type); });
+  attempt("watch selected_scene and selected_track", function () {
+    var a1 = new LiveAPI(function () { log("event selected_scene", String(arrayfromargs(arguments)).slice(0, 60)); save(); }, "live_set view");
+    a1.property = "selected_scene";
+    var a2 = new LiveAPI(function () { log("event selected_track", String(arrayfromargs(arguments)).slice(0, 60)); save(); }, "live_set view");
+    a2.property = "selected_track";
+    watchers.push(a1, a2);
+    return "ok";
+  });
+  attempt("watch live_set view highlighted_clip_slot", function () {
+    var o = new LiveAPI(function (args) { log("event highlighted_clip_slot", String(arrayfromargs(arguments)).slice(0, 80)); save(); }, "live_set view");
+    o.property = "highlighted_clip_slot";
+    watchers.push(o);
+    return String(o.property);
+  });
   attempt("select slot 1 by id, then read highlighted", function () {
     var slot1 = api(trackPath + " clip_slots 1");
     api("live_set view").set("highlighted_clip_slot", "id", Number(slot1.id));
     return [Number(slot1.id), Number(api("live_set view highlighted_clip_slot").id), api("live_set view highlighted_clip_slot").unquotedpath];
+  });
+  attempt("select slot 2 (observer should fire)", function () {
+    api("live_set view").set("highlighted_clip_slot", "id", Number(api(trackPath + " clip_slots 2").id));
+    return Number(api("live_set view highlighted_clip_slot").id);
   });
   attempt("clip id after create", function () { return Number(api(clipPath).id); });
   attempt("clip id of empty slot 2", function () { return Number(api(trackPath + " clip_slots 2 clip").id); });

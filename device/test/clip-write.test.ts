@@ -231,3 +231,85 @@ describe('Write into a clip', () => {
     expect(live.slots[0][0]).toBeNull();
   });
 });
+
+describe('Write: per clip, across reopen, in a rack', () => {
+  it('"up to date" follows the clip Write would go to', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipWaiting()).toBe(false);
+    live.select(0, 1); // an empty slot: nothing of this pattern there
+    expect(d.api.clipWaiting()).toBe(true);
+    expect(d.api.clipStatus()).toEqual({ text: 'Nothing written yet', kind: 'dim' });
+    live.select(0, 0);
+    expect(d.api.clipWaiting()).toBe(false);
+  });
+
+  it('a selection change refreshes the Write look in Clip mode', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const before = d.outlets.length;
+    live.select(0, 2);
+    expect(d.outlets.slice(before).some((o) => o.n === 2 && o.args[0] === 'refresh')).toBe(true);
+  });
+
+  it('keeps notes added by hand at a drum\'s old pitch when its note changes', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const played = live.slots[0][0]!.notes.map((n) => n.pitch);
+    const drum = d.api.getDev().states.findIndex((s: { note: number }) => played.includes(s.note));
+    const old = d.api.getDev().states[drum].note;
+    const clip = live.slots[0][0]!;
+    clip.notes.push({ note_id: 9999, pitch: old, start_time: 0.123, duration: 0.1, velocity: 80 }); // by hand
+    d.g.statenote(drum, 61);
+    d.g.write(1);
+    const left = live.slots[0][0]!.notes.filter((n) => n.pitch === old);
+    expect(left.map((n) => n.note_id)).toEqual([9999]);
+  });
+
+  it('remembers what it wrote when the Set is reopened', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const saved = d.api.serialize();
+    const played = live.slots[0][0]!.notes.map((n) => n.pitch);
+    const reopened = loadMaxJs({ globals: { LiveAPI: live.LiveAPI() } });
+    reopened.g.inlet = 1;
+    reopened.g.list(...saved);
+    reopened.g.inlet = 0;
+    reopened.g.loaded();
+    reopened.g.clipmode(1);
+    expect(reopened.api.clipWaiting()).toBe(false); // same seed, same pattern: still up to date
+    const drum = reopened.api.getDev().states.findIndex((s: { note: number }) => played.includes(s.note));
+    const old = reopened.api.getDev().states[drum].note;
+    reopened.g.statenote(drum, 61);
+    reopened.g.write(1);
+    expect(live.slots[0][0]!.notes.some((n) => n.pitch === old)).toBe(false);
+  });
+
+  it('writes from inside a rack (the device in a chain on this track)', () => {
+    const live = new FakeLive();
+    live.inRack = true;
+    const d = device(live);
+    d.g.write(1);
+    expect(live.slots[0][0]).not.toBeNull();
+    expect(d.api.clipStatus().text).toBe('New clip created');
+  });
+
+  it('with Lock off, the pattern stays put in Clip mode and changes again in Play mode', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.seeded(0);
+    d.g.steps(4);
+    d.g.regenerate();
+    const first = d.api.getDev().activeSeed;
+    for (let s = 0; s < 9; s += 1) d.g.pos(1, 1, s * 120, 480, 120, 4, 4);
+    expect(d.api.getDev().activeSeed).toBe(first);
+    d.g.clipmode(0);
+    for (let s = 9; s < 18; s += 1) d.g.pos(1, 1, s * 120, 480, 120, 4, 4);
+    expect(d.api.getDev().activeSeed).not.toBe(first);
+  });
+});
+

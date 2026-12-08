@@ -313,7 +313,7 @@ describe('roll values saved before v0.2.0 (0 to 1)', () => {
   /** Saved data as v0.1 wrote it: no "notes mapped" flag at the end. */
   function oldData() {
     const data = loadMaxJs().api.serialize();
-    return data.slice(0, -1);
+    return data.slice(0, -2); // no flag, no clip memory
   }
   function restore(g: Record<string, (...a: unknown[]) => unknown> & { inlet: number }, data: unknown[]) {
     g.inlet = 1;
@@ -369,7 +369,7 @@ describe('an old preset recalled on a running device', () => {
     const tasks = fakeTasks();
     const { g, api } = loadMaxJs({ globals: { Task: tasks.Task } });
     g.loaded();
-    const old = loadMaxJs().api.serialize().slice(0, -1);
+    const old = loadMaxJs().api.serialize().slice(0, -2);
     g.inlet = 1;
     g.list(...old);
     g.inlet = 0;
@@ -390,7 +390,7 @@ describe('converted roll values reach the sliders after the load', () => {
     g.rollchance(1, 0.4);
     g.rollchance(2, 0.2);
     g.inlet = 1;
-    g.list(...loadMaxJs().api.serialize().slice(0, -1));
+    g.list(...loadMaxJs().api.serialize().slice(0, -2));
     g.inlet = 0;
     g.loaded();
     expect(long('Roll 2').attrs.float).toBeUndefined(); // not while loading

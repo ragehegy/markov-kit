@@ -184,6 +184,19 @@ change, not only JavaScript.
   and B looks up to date); with Lock off in Clip mode the pattern still changes every cycle
   (pausing it is a design question for the owner); the device's memory of its notes is lost
   when the Set reopens.
+- **Owner's Clip/Write fixes (2026-12-08):** these limits are fixed. The device remembers,
+  per clip slot on its track, the notes the last Write put there (pitch and time), the
+  pattern's length and a hash of it, and whether it made the clip; this is saved with the Set
+  (after the "notes mapped" flag; the 8 most recent slots). Write's "up to date" look follows
+  the clip Write would go to now: Live can't observe `highlighted_clip_slot`, so the device
+  watches `selected_scene` and `selected_track` (choosing a slot changes them; spike). Before
+  writing, it removes the drums' notes inside the new pattern (as designed) and exactly the
+  notes its last Write put there, so notes added by hand at an old pitch stay. It shortens
+  only a clip it made that still has the name it gave. It finds its track through any racks
+  (`canonical_parent` until the type is `Track`), so Write works inside a rack. With Lock off,
+  the pattern no longer changes every cycle while Clip is on (the device is silent there):
+  Write takes the pattern showing, and New makes another. The Clip hover text could say so;
+  that wording goes to the design session.
 
 ## Roll sliders in %: built (2026-12-07)
 
