@@ -150,7 +150,7 @@ describe('auto-map: fresh device, timing, edits', () => {
     const d = withTasks(live);
     d.g.loaded();
     d.g.statenote(0, 60);
-    expect(d.tasks.pending()).toBe(0);
+    expect(d.tasks.pending()).toBe(1); // only the load window closing
     d.tasks.flush();
     expect(d.notes()[0]).toBe(60);
   });
@@ -328,3 +328,43 @@ describe('auto-map: a saved Set keeps its notes when things arrive after load', 
   });
 });
 
+
+describe('auto-map: the saved-notes guard only covers loading', () => {
+  const SAVED_SNARE = 37;
+
+  it('a Set opened with no Rack maps by name when a kit is dropped in later', () => {
+    const live = new FakeLive();
+    const d = withTasks(live);
+    d.g.statenote(1, SAVED_SNARE);
+    asSavedSet(d);
+    d.g.loaded();
+    d.tasks.flush(); // the load window closes
+    live.swapKit(KIT_808, 2);
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(38); // Snare follows "Snare 808"
+  });
+
+  it('saved data restored later (undo, a preset) does not turn the guard back on', () => {
+    const live = new FakeLive().withRack(KIT_808, 2);
+    const d = withTasks(live);
+    d.g.loaded();
+    d.tasks.flush();
+    d.g.statenote(1, SAVED_SNARE);
+    asSavedSet(d); // like undo restoring the data mid-session
+    expect(d.notes()[1]).toBe(SAVED_SNARE); // the restored notes stand...
+    live.swapKit(KIT_505, 3);
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(50); // ...until the kit really changes: Snare -> "Snaredrum"
+  });
+
+  it('the Rack is there at load and the data arrives late: the saved notes stay', () => {
+    const live = new FakeLive().withRack(KIT_808, 2);
+    const d = withTasks(live);
+    d.g.loaded(); // a fresh device maps by name first
+    d.g.statenote(1, SAVED_SNARE);
+    asSavedSet(d); // data arrives inside the load window
+    live.fire('chains'); // Live calls back late
+    d.tasks.flushBelow(2000);
+    expect(d.notes()[1]).toBe(SAVED_SNARE);
+  });
+});
