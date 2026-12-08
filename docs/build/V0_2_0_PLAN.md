@@ -231,6 +231,9 @@ into 100 %). A newer value replaces a queued conversion, our own value comes bac
 1e-3 (a 32-bit float), and new data during a conversion takes the sliders as they are. The
 data is stored again only if a value converted; old data that converted nothing is stored as
 new before a roll of 1 % or less counts. Deleting the device stops the conversion.
+Checked in Live 11.0.12 the same day: DnB groove loads with Roll 2 = 40, Roll 3 = 20, 32
+steps and Velocity 110; Reset then puts every Live parameter back (Rolls 0, Seed 1234, 16
+steps, Velocity 100), so `pushLiveDefaults` reaches Live's parameters.
 
 **Re-review, checked in Live 11.0.12 (2026-12-08):** a copy of the owner's DnB groove preset
 pointed at the new device first loaded with Roll 2 = 0.4 and Roll 3 = 0.2 on Live's side,
