@@ -28,17 +28,29 @@ with the Set but can't be automated. Neither can Pattern, Edit and the editor ta
 
 ## Push and MIDI controllers
 
-- **Push:** select the track; the device's parameters appear on Push's encoders in two banks.
-  **Main:** New, Lock, Busy, Repeats, Length, Velocity, Apply, Write. **Rolls:** Roll 1 to 5,
-  Hits, Where, Volume. Write works only while **Clip** is on (turn it on on the device).
+- **Push:** select the track; the device's parameters appear on Push's encoders in three
+  banks. **Main:** New, Lock, Busy, Repeats, Length, Velocity, Apply, Write. **Rolls:** Roll 1
+  to 5, Hits, Where, Volume. **Clip:** Clip, Write, Steps, Rate. Write works only while
+  **Clip** is on.
 - **MIDI map:** press **Cmd-M** (MIDI Map Mode), click a control on the device, move a knob
   or press a pad on your controller, then press Cmd-M again. Mapping **New** to a pad
   gives you a "new pattern" button.
 - **Key map:** **Cmd-K** works the same way with your computer keyboard.
 
-## Record the pattern as a clip
+## Write the pattern into a clip
 
-The device writes MIDI in real time; to keep it as a clip:
+1. Turn on **Clip**. The device goes silent; the pattern stays as it is.
+2. In Session View, select an empty slot on Seed Runner's track (or a clip there).
+3. Press **Write**. An empty slot gets a new clip named "Runner" and the seed; a clip keeps
+   its other notes and only the drums' notes are replaced. **Undo** takes it back.
+4. Change the pattern (**New**, the knobs, the editor) and press **Write** again to update
+   the clip. Write has an orange outline while the selected clip doesn't hold the pattern yet.
+
+Turn **Clip** off to hear the device play again (stop the clip first, or you hear both).
+
+## Record the device as it plays
+
+To keep what the device plays live (with Lock off, a new pattern each loop):
 
 1. Create a second MIDI track.
 2. Set its **MIDI From** to the Seed Runner track, and the second chooser to **Post FX**.

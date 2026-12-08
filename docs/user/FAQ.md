@@ -37,15 +37,18 @@ Its note may be `-1`, or there's no sound on that note in your Drum Rack. In the
 tab, check the **Note** column against your Drum Rack's pads.
 
 **It plays the wrong drums.**
-In the **Drums** tab, change each drum's **Note** to match your kit. Hover a pad in the Drum Rack to see its note.
+With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick
+to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, or you
+use another instrument, change each drum's **Note** in the **Drums** tab. Hover a pad in the
+Drum Rack to see its note.
 
 ## The pattern
 
 **The timing feels slightly loose.**
 Max for Live devices hand their notes to Live once per audio buffer, so a note can be a few
 milliseconds late, occasionally more. A smaller buffer size in Live's Preferences > Audio
-tightens it (at some CPU cost). Recording the pattern into a clip (planned for v0.2.0) gives
-perfectly timed notes.
+tightens it (at some CPU cost). Writing the pattern into a clip (**Clip**, then **Write**)
+gives perfectly timed notes.
 
 **I changed something and nothing happened.**
 Most edits wait: **Apply** lights up orange and the pattern view dims. Click **Apply**, or

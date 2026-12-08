@@ -234,6 +234,10 @@ handoff names the eighth Rolls dial "Roll Vol"; Roll Velocity keeps its existing
 saved automation and mappings show). Clip isn't in a bank (as in the handoff), so on Push the
 Write dial does nothing until Clip is turned on on the device.
 
+**Owner, 2026-12-08:** a third bank, **Clip** (Clip, Write, Steps, Rate), so Write works from
+Push alone. Checked in Live 11.0.12 through the spike: 3 banks, Clip = Clip, Write, Steps,
+Rate.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)

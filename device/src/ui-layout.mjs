@@ -239,4 +239,6 @@ export const FIELD_STYLE = {
 export const PUSH_BANKS = [
   { name: 'Main', parameters: ['New Seed', 'Seeded', 'Density', 'Stickiness', 'Gate', 'Velocity', 'Regenerate', 'Write'] },
   { name: 'Rolls', parameters: ['Roll 1', 'Roll 2', 'Roll 3', 'Roll 4', 'Roll 5', 'Roll Count', 'Roll Offset', 'Roll Velocity'] },
+  // Owner, 2026-12-08: Clip on Push too, so Write works from Push alone (the handoff had no Clip).
+  { name: 'Clip', parameters: ['Clip', 'Write', 'Steps', 'Rate'] },
 ];

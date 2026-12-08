@@ -23,8 +23,10 @@ same groove, every time.
   editor folding out when you want them.
 - **Repeatable:** a seed number brings any pattern back. Or unlock it for a new groove every
   bar.
-- **Plays with Live:** follows tempo and song position, every control can be automated or
-  mapped to Push.
+- **Plays with Live:** follows tempo and song position; its controls can be automated and
+  MIDI-mapped, and the main ones sit in three Push banks.
+- **Writes clips:** turn on Clip and press Write to put the pattern into a Live clip.
+- **Follows your Drum Rack:** each drum's note goes to the pad whose name matches.
 
 **Status:** v0.1.1, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**.
 Live 12 and Windows aren't tested yet.

@@ -22,6 +22,11 @@ Live shows in automation lanes, MIDI mapping and on Push.
 | **Auto** | on/off (off) | On: every edit applies straight away. Off: edits wait for **Apply**. |
 | **Steps** | 1 to 512 (16) | Length of the pattern. 16 steps at 1/16 = one bar of 4/4. |
 | **Rate** | 1/4, 1/8, 1/16, 1/32 (1/16) | Length of one step. Follows Live's tempo. |
+| **Clip** | on/off (off) | Off: the device plays the pattern. On: the device is silent and **Write** puts the pattern into a clip. With **Lock** off, the pattern holds still while Clip is on; press **New** for another. |
+| **Write** | button | Only while **Clip** is on. Writes the pattern showing into the clip selected on this track, or into a new clip (named "Runner" and the seed) on an empty slot. Only the drums' notes are replaced; notes you added by hand at other pitches stay. A shorter clip is lengthened. Live's **Undo** takes a Write back. Write has an orange outline while the selected clip doesn't hold this pattern yet. |
+
+The line above **Write** says what happened: "New clip created", "Written to clip", "Clip
+lengthened", "Select a clip on this track" or "Nothing written yet".
 
 ## Feel
 
@@ -93,10 +98,17 @@ one. Everything is explained in [Rules](RULES.md).
 |---|---|
 | Colour chip | The drum's colour, used in the pattern view and on its roll slider. Rest is grey. |
 | **Name** | The drum's name. Rules use it. Names must be different. |
-| **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. |
+| **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. With a Drum Rack after the device, each note follows the pad whose name matches (see below). |
 | **Rest** | Marks the drum that plays nothing (silence). Only one can be the rest. **Busy** works on it. |
 | **Start** | Which drum plays on step 1. Pick one. |
 | **Drums**, 2 to 8 (5) | How many drums. Added drums are Tom, Ride and Clap, each with an equal share of every bar. |
 | **Reset** | Back to the factory state: default drums, chances and knobs, no rules. |
+
+**Notes follow your Drum Rack.** Put Seed Runner before a Drum Rack on the same track and each
+drum's note goes to the pad whose name matches: Kick finds "Kick 808", "BD" or "Bassdrum",
+Hats prefers a closed hat. A new device does this when it loads; a saved Set keeps its notes.
+Swapping the kit, adding or removing a pad, or dropping a new sample on a pad maps the notes
+again, and so does **Reset**. Notes you set by hand change when the kit changes. The pattern
+itself never changes.
 
 The device's version shows in the bottom-right corner of the Drums tab.
