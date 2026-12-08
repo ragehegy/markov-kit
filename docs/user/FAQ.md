@@ -27,14 +27,17 @@ No. They can't run Max for Live devices.
 
 **I press play and hear nothing.**
 - Is Seed Runner on the same track as the instrument, to its **left** (in front)?
+- Is **Clip** off? With Clip on, the device is silent and the clip you wrote plays instead.
 - Is Live's transport running? The device only plays while Live plays.
 - Does the instrument have sounds on notes 36, 38, 42 and 37? Those are the default notes.
   A Drum Rack does. For other instruments, change the **Note** column in **Edit** > **Drums**.
 - Is the device switched on (the orange button in its title bar)?
 
 **One drum is silent.**
-Its note may be `-1`, or there's no sound on that note in your Drum Rack. In the **Drums**
-tab, check the **Note** column against your Drum Rack's pads.
+Its note may be `-1`, or there's no sound on that note in your Drum Rack. With a Drum Rack
+after Seed Runner, the notes follow its pads by name: if no pad's name matches that drum, it
+may land on an empty pad. In the **Drums** tab, check the **Note** column against your Drum
+Rack's pads, or press **Reset** to map the factory drums again.
 
 **It plays the wrong drums.**
 With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick

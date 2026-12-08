@@ -15,13 +15,16 @@ versions: [Semantic Versioning](https://semver.org).
 
 - **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
   **Write** to put the pattern showing into the clip selected on this track, or into a new
-  clip named "Runner <seed>" on an empty slot. Only the drums' notes are replaced (notes you
-  added by hand stay), a shorter clip is lengthened, and Live's Undo takes a Write back. Write
+  clip named "Runner <seed>" on an empty slot. Only the drums' notes are replaced (notes at
+  other pitches stay), a shorter clip is lengthened, a clip Write made shrinks to a shorter
+  pattern, and Live's Undo takes a Write back. Write
   shows whether the selected clip holds the pattern yet, remembers what it wrote when the Set
   reopens, and works inside a rack. With Lock off, the pattern holds still while Clip is on.
 - **Push banks.** On Push the device shows three banks: Main (New, Lock, Busy, Repeats,
   Length, Velocity, Apply, Write), Rolls (Roll 1 to 5, Hits, Where, Volume) and Clip (Clip,
   Write, Steps, Rate).
+- **DnB groove preset.** A Seed Runner preset in your User Library, next to the device. Drag it
+  onto a track, or use the Hot-Swap button on a Seed Runner to load its settings.
 
 ### Changed
 
@@ -33,7 +36,6 @@ versions: [Semantic Versioning](https://semver.org).
   Automation recorded on the old Roll sliders isn't converted: redraw it (0.4 is now 40 %).
 - Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
   with a synth too.
-
 
 ## [0.1.3] - 2026-12-06
 
