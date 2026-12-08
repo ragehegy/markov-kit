@@ -1798,7 +1798,7 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
-  finishLegacyRolls();
+  legacyRollsLoaded();
   startAutomap();
   watchSelection();
 }
@@ -1810,6 +1810,7 @@ function loaded() {
 function init() {
   var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
+  cancelLegacyRolls();
   regenerateWith(dev.seed);
   store();
   retimeClock();
@@ -2078,11 +2079,7 @@ function staterest(i, v) {
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  var percent = toNum(v, 0);
-  if (legacyRolls && legacyPercent(percent) !== percent) {
-    percent = legacyPercent(percent);
-    showRoll(i, percent);
-  }
+  var percent = legacyRollValue(i, toNum(v, 0));
   setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
 }
@@ -2288,6 +2285,7 @@ function list() {
   clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
   if (dev.ready) selectionChanged();
   if (res.legacy) convertLegacyRolls();
+  else cancelLegacyRolls(); // a newer preset wins over old values still on their way
   if (dev.ready) regenerate();
 }
 
@@ -2301,28 +2299,39 @@ var legacyRolls = false;
 
 function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
 
-// Converted values go to the sliders a moment after the load: Live puts back the values it
-// saved over anything a slider is set to while the device loads (seen in Live 11.0.12), and a
-// "set" (no output) doesn't reach Live's parameter at all.
-var SHOW_ROLLS_MS = 1000;
-var rollsToShow = [];
-var showRollsTask = null;
+// Converted values go to the sliders once the device has loaded, a moment after Live has put
+// back the values it saved (it does so over anything a slider is set to while the device
+// loads, seen in Live 11.0.12; a "set", with no output, doesn't reach Live's parameter at
+// all). The conversion then stays open a moment: an old value Live puts back late converts
+// again. Our own value coming back from a slider is taken as is (1 % stays 1 %).
+var SHOW_ROLLS_MS = 300; // after load (or after an old preset is recalled on a running device)
+var LEGACY_WINDOW_MS = 500; // after the values are shown
+var rollsToShow = {}; // slider index -> percent
+var rollsShown = {}; // slider index -> percent we sent (its echo is not converted again)
+var showRollsTask = null; // tasks kept in variables: Max may drop an unreferenced Task
+var legacyTask = null;
 
-/** Puts a converted roll value on its slider (Live saves the new value). */
+function later(task, fn, ms) {
+  if (typeof Task === "undefined") { fn(); return task; }
+  var t = task || new Task(fn, this);
+  t.schedule(ms);
+  return t;
+}
+
+/** Queues a converted roll value for its slider; shown once the device has loaded. */
 function showRoll(i, percent) {
-  rollsToShow.push([i, percent]);
-  if (typeof Task === "undefined") return showRollsNow();
-  if (!showRollsTask) showRollsTask = new Task(showRollsNow, this);
-  showRollsTask.schedule(SHOW_ROLLS_MS);
+  rollsToShow[i] = percent;
 }
 
 function showRollsNow() {
   var list = rollsToShow;
-  rollsToShow = [];
-  for (var k = 0; k < list.length; k++) {
-    var slider = findLive("Roll " + (list[k][0] + 1));
-    if (slider) slider.message("float", list[k][1]); // sends it back: rollchance takes it as is
+  rollsToShow = {};
+  for (var i in list) {
+    rollsShown[i] = list[i];
+    var slider = findLive("Roll " + (Number(i) + 1));
+    if (slider) slider.message("float", list[i]); // sends it back: rollchance takes it as is
   }
+  legacyTask = later(legacyTask, finishLegacyRolls, LEGACY_WINDOW_MS);
 }
 
 /** Old data restored: convert roll values the sliders already sent; later ones convert on arrival. */
@@ -2338,24 +2347,38 @@ function convertLegacyRolls() {
     }
   }
   setDev({ rollChance: chances });
-  if (dev.ready) finishLegacyRollsSoon();
+  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
 }
 
-// A preset recalled on a running device: its sliders may still be on their way, so the
-// conversion stays open a moment (kept in a variable: Max may drop an unreferenced Task).
-var LEGACY_WINDOW_MS = 500;
-var legacyTask = null;
-
-function finishLegacyRollsSoon() {
-  if (typeof Task === "undefined") return finishLegacyRolls();
-  if (!legacyTask) legacyTask = new Task(finishLegacyRolls, this);
-  legacyTask.schedule(LEGACY_WINDOW_MS);
+/** From loaded(): show the converted values, then close the conversion. */
+function legacyRollsLoaded() {
+  if (legacyRolls) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
 }
 
-/** After load: save the data again (with the flag), so the values convert only once. */
+/** A converted roll value is still on its way, or a value we sent is echoing back? */
+function legacyRollValue(i, percent) {
+  if (!legacyRolls || rollsShown[i] === percent) return percent;
+  var converted = legacyPercent(percent);
+  if (converted === percent) return percent;
+  showRoll(i, converted);
+  if (dev.ready) showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+  return converted;
+}
+
+/** Stops any conversion under way (new data that isn't old, or Reset). */
+function cancelLegacyRolls() {
+  legacyRolls = false;
+  rollsToShow = {};
+  rollsShown = {};
+  if (showRollsTask) showRollsTask.cancel();
+  if (legacyTask) legacyTask.cancel();
+}
+
+/** Save the data again (with the flag), so the values convert only once. */
 function finishLegacyRolls() {
   if (!legacyRolls) return;
   legacyRolls = false;
+  rollsShown = {};
   recomputeRolls();
   store();
 }
