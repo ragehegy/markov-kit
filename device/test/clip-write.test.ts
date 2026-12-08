@@ -541,6 +541,19 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect({ hand: left36.some((n) => n.note_id === 9999), oldDevice: left36.filter((n) => n.note_id !== 9999).length }).toEqual({ hand: true, oldDevice: 0 });
   });
 
+  it('a clip moved down by a new scene keeps its memory', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    for (const t of live.slots) t.splice(0, 0, null); // scene inserted above
+    live.select(0, 1);
+    expect(d.api.clipWaiting()).toBe(false);
+    d.g.statenote(0, 61);
+    d.g.write(1);
+    expect(live.slots[0][1]!.notes.filter((n) => n.pitch === 36).length).toBe(0);
+    expect(Object.keys(d.api.clipMemory())).toEqual(['1']);
+  });
+
   it('saved hashes fit a 32-bit float', () => {
     const live = new FakeLive();
     const d = device(live);
