@@ -145,6 +145,15 @@ function tick1() {
   });
   attempt("clip id after create", function () { return Number(api(clipPath).id); });
   attempt("clip id of empty slot 2", function () { return Number(api(trackPath + " clip_slots 2 clip").id); });
+  attempt("shrink a 4-beat clip to 2 (loop_end, then end_marker)", function () {
+    api(trackPath + " clip_slots 3").call("create_clip", 4);
+    var c = api(trackPath + " clip_slots 3 clip");
+    c.set("loop_end", 2);
+    c.set("end_marker", 2);
+    var r = { loop_end: Number(c.get("loop_end")), end_marker: Number(c.get("end_marker")), length: Number(c.get("length")) };
+    api(trackPath + " clip_slots 3").call("delete_clip");
+    return r;
+  });
   attempt("add_new_notes (JS object)", function () {
     api(clipPath).call("add_new_notes", { notes: [
       { pitch: 36, start_time: 0, duration: 0.25, velocity: 100 },
