@@ -1663,26 +1663,45 @@ function selectionChanged() {
 }
 
 var clipWatchers = [];
-var slotWatcher = { path: "", api: null };
+var slotWatcher = { key: "", apis: [] };
 
-/** Watches the target slot gaining or losing a clip (a deleted clip no longer looks written). */
+/**
+ * Watches the target slot gaining or losing a clip, and the clip there being edited or
+ * renamed (an Undo of a Write, a clip dropped over it): the Write look follows.
+ */
 function watchTargetSlot(path) {
-  if (path === slotWatcher.path || typeof LiveAPI === "undefined") return;
-  if (slotWatcher.api) slotWatcher.api.property = "";
-  slotWatcher = { path: path, api: null };
+  if (typeof LiveAPI === "undefined") return;
+  var clipId = path && Number(liveApi(path).get("has_clip")) !== 0 ? Number(liveApi(path + " clip").id) : 0;
+  var key = path ? path + "|" + clipId : "";
+  if (key === slotWatcher.key) return;
+  stopSlotWatcher();
+  slotWatcher = { key: key, apis: [] };
   if (!path) return;
   var settingUp = true;
-  var o = new LiveAPI(function () { if (!settingUp) selectionChanged(); }, path);
-  o.property = "has_clip";
+  var apis = [];
+  var watch = function (target, prop) {
+    var o = new LiveAPI(function () { if (!settingUp) selectionChanged(); }, target);
+    o.property = prop;
+    apis.push(o);
+  };
+  watch(path, "has_clip");
+  if (clipId) {
+    watch("id " + clipId, "notes");
+    watch("id " + clipId, "name");
+  }
   settingUp = false;
-  slotWatcher = { path: path, api: o };
+  slotWatcher = { key: key, apis: apis };
+}
+
+function stopSlotWatcher() {
+  for (var i = 0; i < slotWatcher.apis.length; i++) slotWatcher.apis[i].property = "";
+  slotWatcher = { key: "", apis: [] };
 }
 
 function unwatchSelection() {
   for (var i = 0; i < clipWatchers.length; i++) clipWatchers[i].property = "";
   clipWatchers = [];
-  if (slotWatcher.api) slotWatcher.api.property = "";
-  slotWatcher = { path: "", api: null };
+  stopSlotWatcher();
 }
 
 /**
