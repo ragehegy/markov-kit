@@ -24,7 +24,7 @@ function device(live: FakeLive) {
 /** Acts as a saved Set that was mapped before: restores the device's data with the flag set. */
 function asSavedSet(d: ReturnType<typeof device>) {
   const data = d.api.serialize();
-  data[data.length - 1] = 1;
+  data[data.length - 2] = 1; // the flag, before the (empty) clip memory
   d.g.inlet = 1;
   d.g.list(...data);
   d.g.inlet = 0;
@@ -136,7 +136,7 @@ describe('auto-map: fresh device, timing, edits', () => {
 
   it('saved data from before this flag is treated as already mapped', () => {
     const d0 = device(new FakeLive());
-    const saved = d0.api.serialize().slice(0, -1); // the old format had no flag
+    const saved = d0.api.serialize().slice(0, -2); // the old format had no flag (nor clip memory)
     const d = device(new FakeLive().withRack(FULL_KIT));
     d.g.inlet = 1;
     d.g.list(...saved);
@@ -275,3 +275,56 @@ describe('auto-map and the Rack moving on the track', () => {
     expect(d.notes()[0]).toBe(36);
   });
 });
+
+describe('auto-map: a saved Set keeps its notes when things arrive after load', () => {
+  const SAVED_SNARE = 37; // Snare saved on the Rim pad (filled in KIT_808)
+
+  function savedDevice(live: FakeLive) {
+    const d = withTasks(live);
+    d.g.statenote(1, SAVED_SNARE);
+    asSavedSet(d);
+    return d;
+  }
+
+  it('the Drum Rack shows up after load', () => {
+    const live = new FakeLive();
+    const d = savedDevice(live);
+    d.g.loaded();
+    live.swapKit(KIT_808, 2);
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(SAVED_SNARE);
+  });
+
+  it("the Rack's pads are filled after load", () => {
+    const live = new FakeLive().withRack([]);
+    const d = savedDevice(live);
+    d.g.loaded();
+    live.withRack(KIT_808, 2); // same Rack, pads filled now
+    live.fire('chains');
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(SAVED_SNARE);
+  });
+
+  it('the saved data arrives after load, then the Rack', () => {
+    const live = new FakeLive();
+    const d = withTasks(live);
+    d.g.loaded();
+    d.g.statenote(1, SAVED_SNARE);
+    asSavedSet(d);
+    live.swapKit(KIT_808, 2);
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(SAVED_SNARE);
+  });
+
+  it('after that first mapping, a real pad change maps every note again', () => {
+    const live = new FakeLive();
+    const d = savedDevice(live);
+    d.g.loaded();
+    live.swapKit(KIT_808, 2);
+    d.tasks.flush();
+    live.renamePad(37, 'Clap 808');
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(38); // mapped by name now: Snare finds "Snare 808"
+  });
+});
+

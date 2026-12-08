@@ -14,11 +14,14 @@ versions: [Semantic Versioning](https://semver.org).
   Notes never change the pattern.
 
 - **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
-  **Write** to put the pattern showing into the clip selected on this track (a new clip on an
-  empty slot). Only the drums' notes are replaced, a shorter clip is lengthened, and Live's
-  Undo takes a Write back.
-- **Push banks.** On Push the device shows two banks of 8 dials: Main (New, Lock, Busy,
-  Repeats, Length, Velocity, Apply, Write) and Rolls (Roll 1 to 5, Hits, Where, Volume).
+  **Write** to put the pattern showing into the clip selected on this track, or into a new
+  clip named "Runner <seed>" on an empty slot. Only the drums' notes are replaced (notes you
+  added by hand stay), a shorter clip is lengthened, and Live's Undo takes a Write back. Write
+  shows whether the selected clip holds the pattern yet, remembers what it wrote when the Set
+  reopens, and works inside a rack. With Lock off, the pattern holds still while Clip is on.
+- **Push banks.** On Push the device shows three banks: Main (New, Lock, Busy, Repeats,
+  Length, Velocity, Apply, Write), Rolls (Roll 1 to 5, Hits, Where, Volume) and Clip (Clip,
+  Write, Steps, Rate).
 
 ### Changed
 
@@ -31,7 +34,6 @@ versions: [Semantic Versioning](https://semver.org).
 - Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
   with a synth too.
 
-Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 
 ## [0.1.3] - 2026-12-06
 

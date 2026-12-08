@@ -221,17 +221,18 @@ describe('device layout', () => {
   it('roll sliders read 0 to 100 as whole numbers', () => {
     for (let i = 1; i <= 8; i += 1) {
       const v = byLong(`Roll ${i}`)!.saved_attribute_attributes.valueof;
-      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d']); // float: old 0-to-1 values survive the load
+      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d %%']); // float: old 0-to-1 values survive the load
     }
   });
 
-  it('saves two Push banks, Main and Rolls, of 8 existing parameters each', () => {
+  it('saves three Push banks, Main and Rolls (8 each) and Clip, of existing parameters', () => {
     const banks = doc.patcher.parameters.parameterbanks;
-    expect(Object.keys(banks)).toEqual(['0', '1']);
+    expect(Object.keys(banks)).toEqual(['0', '1', '2']);
     expect(banks['0'].name).toBe('Main');
     expect(banks['1'].name).toBe('Rolls');
+    expect(banks['2']).toMatchObject({ name: 'Clip', parameters: ['Clip', 'Write', 'Steps', 'Rate'] });
     for (const bank of Object.values(banks) as { parameters: string[] }[]) {
-      expect(bank.parameters).toHaveLength(8);
+      expect(bank.parameters.length).toBeLessThanOrEqual(8);
       for (const name of bank.parameters) {
         expect(byLong(name), name).toBeTruthy();
         expect(byLong(name)!.saved_attribute_attributes.valueof.parameter_invisible ?? 0, `${name} automatable`).toBe(0);

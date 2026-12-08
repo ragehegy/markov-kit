@@ -3,6 +3,8 @@ import { mulberry32 } from '../../simulator/src/engine/prng';
 import { effectiveMatrix, addState, removeState } from '../../simulator/src/engine/matrix';
 import { generate } from '../../simulator/src/engine/sampler';
 import { DEFAULT_MATRIX } from '../../simulator/src/defaults';
+import { fakeTasks } from './fakeLive';
+import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
 import { loadMaxJs } from './loadMaxJs';
 
 const SEEDS = [0, 1, 1234, 42, 0xdeadbeef, 16777215];
@@ -311,7 +313,7 @@ describe('roll values saved before v0.2.0 (0 to 1)', () => {
   /** Saved data as v0.1 wrote it: no "notes mapped" flag at the end. */
   function oldData() {
     const data = loadMaxJs().api.serialize();
-    return data.slice(0, -1);
+    return data.slice(0, -2); // no flag, no clip memory
   }
   function restore(g: Record<string, (...a: unknown[]) => unknown> & { inlet: number }, data: unknown[]) {
     g.inlet = 1;
@@ -361,3 +363,40 @@ describe('roll values saved before v0.2.0 (0 to 1)', () => {
     expect(api.getDev().rollChance[1]).toBeCloseTo(0.01);
   });
 });
+
+describe('an old preset recalled on a running device', () => {
+  it('converts sliders that arrive after the saved data, then stops converting', () => {
+    const tasks = fakeTasks();
+    const { g, api } = loadMaxJs({ globals: { Task: tasks.Task } });
+    g.loaded();
+    const old = loadMaxJs().api.serialize().slice(0, -2);
+    g.inlet = 1;
+    g.list(...old);
+    g.inlet = 0;
+    g.rollchance(1, 0.4);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.4);
+    tasks.flush();
+    g.rollchance(1, 1);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+});
+
+describe('converted roll values reach the sliders after the load', () => {
+  it('sends 40 and 20 to Roll 2 and Roll 3 once the load settles (Live overwrites earlier values)', () => {
+    const tasks = fakeTasks();
+    const objects = deviceObjects();
+    const { g } = loadMaxJs({ patcher: fakePatcher(objects), globals: { Task: tasks.Task } });
+    const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 0.2);
+    g.inlet = 1;
+    g.list(...loadMaxJs().api.serialize().slice(0, -2));
+    g.inlet = 0;
+    g.loaded();
+    expect(long('Roll 2').attrs.float).toBeUndefined(); // not while loading
+    tasks.flush();
+    expect(Number(long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    expect(Number(long('Roll 3').attrs.float?.[0])).toBeCloseTo(20);
+  });
+});
+
