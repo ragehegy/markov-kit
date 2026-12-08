@@ -295,6 +295,8 @@ describe('builder script', () => {
     ]);
   });
 
+});
+
 describe('roll sliders in percent', () => {
   it('rollchance takes 0 to 100 and stores a share of 1', () => {
     const { g, api } = loadMaxJs();
@@ -304,4 +306,58 @@ describe('roll sliders in percent', () => {
     expect(api.getDev().rollChance[2]).toBe(1);
   });
 });
+
+describe('roll values saved before v0.2.0 (0 to 1)', () => {
+  /** Saved data as v0.1 wrote it: no "notes mapped" flag at the end. */
+  function oldData() {
+    const data = loadMaxJs().api.serialize();
+    return data.slice(0, -1);
+  }
+  function restore(g: Record<string, (...a: unknown[]) => unknown> & { inlet: number }, data: unknown[]) {
+    g.inlet = 1;
+    g.list(...data);
+    g.inlet = 0;
+  }
+  const chances = (api: { getDev: () => { rollChance: number[] } }) => api.getDev().rollChance.slice(0, 3);
+
+  it('converts them when the sliders load before the saved data (DnB groove: Snare 0.4, Hats 0.2)', () => {
+    const { g, api } = loadMaxJs();
+    g.rollchance(0, 0);
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 0.2);
+    restore(g, oldData());
+    g.loaded();
+    expect(chances(api).map((c) => +c.toFixed(3))).toEqual([0, 0.4, 0.2]);
+  });
+
+  it('converts them when the saved data loads first', () => {
+    const { g, api } = loadMaxJs();
+    restore(g, oldData());
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 1);
+    g.loaded();
+    expect(chances(api).map((c) => +c.toFixed(3))).toEqual([0, 0.4, 1]);
+  });
+
+  it('converts only once: data saved since has the flag, and 1 % stays 1 %', () => {
+    const { g, api, outlets } = loadMaxJs();
+    restore(g, oldData());
+    g.rollchance(1, 0.4);
+    g.loaded();
+    const stored = outlets.filter((o) => o.n === 4).pop()!.args; // store() wrote the data again
+    expect(stored).toEqual(api.serialize());
+    const next = loadMaxJs();
+    next.g.rollchance(1, 1);
+    restore(next.g, stored);
+    next.g.loaded();
+    expect(next.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('after loading, a slider move of 1 % is not converted', () => {
+    const { g, api } = loadMaxJs();
+    restore(g, oldData());
+    g.loaded();
+    g.rollchance(1, 1);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
 });

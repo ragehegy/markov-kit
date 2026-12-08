@@ -657,8 +657,9 @@ function deserialize(list) {
     }
     // Notes mapped from a Drum Rack yet? Data saved before v0.2.0 has no flag: treat it as
     // mapped, so a saved Set keeps its notes.
-    var mapped = p < list.length ? toInt(next(), 0) === 1 : true;
-    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped };
+    var legacy = p >= list.length;
+    var mapped = legacy ? true : toInt(next(), 0) === 1;
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped, legacy: legacy };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -1573,6 +1574,7 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
+  finishLegacyRolls();
   startAutomap();
 }
 
@@ -1847,12 +1849,16 @@ function staterest(i, v) {
 
 // ---- roll layer -------------------------------------------------------------
 
-/** rollchance <slot 0-based> <0..1> */
 /** rollchance <i> <0..100>: from the Roll sliders (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0) / 100, 0, 1)) });
+  var percent = toNum(v, 0);
+  if (legacyRolls && !dev.ready && legacyPercent(percent) !== percent) {
+    percent = legacyPercent(percent);
+    showRoll(i, percent);
+  }
+  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
 }
 
@@ -2050,7 +2056,48 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  if (res.legacy) convertLegacyRolls();
   if (dev.ready) regenerate();
+}
+
+// ---- roll chances saved before v0.2.0 (0 to 1, now 0 to 100 %) -------------------------
+// Live restores the Roll sliders and the saved data in either order when a Set or preset
+// loads. Data saved before v0.2.0 has no "notes mapped" flag at its end: while such data is
+// loading, a roll value of 1 or less is an old 0-to-1 value and is shown and used as percent.
+// Automation recorded on the old range can't be converted.
+
+var legacyRolls = false;
+
+function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
+
+/** Shows a converted roll value on its slider without output (Live saves the new value). */
+function showRoll(i, percent) {
+  var slider = findLive("Roll " + (i + 1));
+  if (slider) slider.message("set", percent);
+}
+
+/** Old data restored: convert roll values the sliders already sent; later ones convert on arrival. */
+function convertLegacyRolls() {
+  legacyRolls = true;
+  var chances = dev.rollChance.slice();
+  for (var i = 0; i < chances.length; i++) {
+    var sent = chances[i] * 100; // what the slider sent
+    var percent = legacyPercent(sent);
+    if (percent !== sent) {
+      chances[i] = percent / 100;
+      showRoll(i, percent);
+    }
+  }
+  setDev({ rollChance: chances });
+  if (dev.ready) finishLegacyRolls();
+}
+
+/** After load: save the data again (with the flag), so the values convert only once. */
+function finishLegacyRolls() {
+  if (!legacyRolls) return;
+  legacyRolls = false;
+  recomputeRolls();
+  store();
 }
 
 // ---- debugging --------------------------------------------------------------

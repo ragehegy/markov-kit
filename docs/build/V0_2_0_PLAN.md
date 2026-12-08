@@ -178,10 +178,18 @@ change, not only JavaScript.
 
 ## Roll sliders in %: built (2026-12-07)
 
-Roll 1 to 8 are live.sliders from 0 to 100 (whole numbers, unit "%d"); `rollchance` takes
-percent and stores a share of 1, so the engine and saved state are unchanged. A "Roll chance %"
-label sits above the sliders. Old Sets aren't converted (decided 2026-12-06). The golden test
-in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12 with this build.
+Roll 1 to 8 are live.sliders from 0 to 100 (unit "%d"); `rollchance` takes percent and stores
+a share of 1, so the engine and saved state are unchanged. A "Roll chance %" label sits above
+the sliders. The golden test in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12.
+
+**After review (2026-12-08):** old Sets and presets are converted after all (this replaces the
+2026-12-06 decision), because the owner's "DnB groove" preset (Snare 0.4, Hats 0.2) would load
+with no rolls. The sliders stay float so a 0-to-1 value survives the load. Saved data without
+the "notes mapped" flag is from before v0.2.0: while it loads, a roll value of 1 or less is
+multiplied by 100 (whichever of the sliders and the data Live restores first), the slider
+shows the new value, and the data is stored again so it converts once. Automation recorded on
+the old range isn't converted (CHANGELOG says so). To check in Live: load DnB groove and see
+40 % and 20 %.
 
 ## Design handoff: adaptations (2026-12-06)
 
