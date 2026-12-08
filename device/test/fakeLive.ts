@@ -30,6 +30,15 @@ export class FakeLive {
     return this;
   }
 
+  /** The device sits in a rack's chain on track 0 (this_device canonical_parent is a chain). */
+  inRack = false;
+
+  /** Selects a clip slot in Live (null = none) and tells the observers, as Live does. */
+  select(track: number | null, slot = 0) {
+    this.highlighted = track === null ? null : [track, slot];
+    this.fire('selected_scene'); // Live can't observe highlighted_clip_slot; the scene changes
+  }
+
   /** Observers' set-up callbacks arrive later, when flushSetup() runs (Live's timing isn't known). */
   setupLater = false;
   private setupQueue: (() => void)[] = [];
@@ -79,6 +88,15 @@ export class FakeLive {
 
   private resolve(path: string): { kind: string; device?: number; pad?: number; track?: number; slot?: number } {
     if (path === 'live_set view') return { kind: 'view' };
+    if (this.inRack) {
+      const up = /^this_device((?: canonical_parent)+)(.*)$/.exec(path);
+      if (up) {
+        const depth = up[1].trim().split(' ').length;
+        if (depth === 1 && !up[2]) return { kind: 'chain' };
+        if (depth === 2 && !up[2]) return { kind: 'rackdevice' };
+        if (depth === 3) path = `live_set tracks 0${up[2]}`;
+      }
+    }
     if (path === 'live_set view highlighted_clip_slot') {
       return this.highlighted ? { kind: 'slot', track: this.highlighted[0], slot: this.highlighted[1] } : { kind: 'none' };
     }
@@ -122,10 +140,23 @@ export class FakeLive {
       this.unquotedpath =
         where.kind === 'slot' && path === 'live_set view highlighted_clip_slot'
           ? `live_set tracks ${where.track} clip_slots ${where.slot}`
-          : path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
+          : where.kind === 'track' ? 'live_set tracks 0'
+            : where.kind === 'chain' ? 'live_set tracks 0 devices 1 chains 0'
+              : where.kind === 'rackdevice' ? 'live_set tracks 0 devices 1'
+            : path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
       const trackId = (t: number) => 100 + t;
+      this.type =
+        where.kind === 'track' || where.kind === 'trackof' || where.kind === 'othertrack' ? 'Track'
+          : where.kind === 'chain' ? 'Chain'
+            : where.kind === 'rackdevice' ? 'RackDevice'
+              : where.kind === 'clip' ? 'Clip'
+                : where.kind === 'slot' ? 'ClipSlot'
+                  : where.kind === 'device' || where.kind === 'self' ? 'Device'
+                    : 'none';
       this.id =
         where.kind === 'self' ? 1
+          : where.kind === 'chain' ? 50
+            : where.kind === 'rackdevice' ? 60
           : where.kind === 'device' && device ? device.id
             : where.kind === 'track' ? trackId(0)
               : where.kind === 'trackof' ? trackId(where.track!)
@@ -164,7 +195,7 @@ export class FakeLive {
         const value = values[values.length - 1];
         if (where.kind === 'view' && prop === 'highlighted_clip_slot') {
           const id = Number(value) - 200;
-          live.highlighted = [Math.floor(id / 10), id % 10];
+          live.select(Math.floor(id / 10), id % 10);
           return;
         }
         const clip = slotClip();
