@@ -1798,13 +1798,18 @@ function newestWrite(slots) {
 }
 
 /**
- * Saved memory with this session's Writes (entries that know their clip's id) kept over it:
- * data restored while loading never undoes what was written since the device started.
+ * Saved memory with this session's kept over it: its Writes (entries that know their clip's
+ * id), and with `all` every entry. The CLIP_MEMORY_SLOTS most recent are kept.
  */
-function withSessionWrites(saved, session) {
+function withSessionWrites(saved, session, all) {
+  var merged = {};
+  for (var k in saved) merged[k] = saved[k];
+  for (var s in session) if (all || session[s].clipId) merged[s] = session[s];
+  var keys = [];
+  for (var m in merged) keys.push(m);
+  keys.sort(function (a, b) { return merged[b].at - merged[a].at; });
   var out = {};
-  for (var k in saved) out[k] = saved[k];
-  for (var s in session) if (session[s].clipId) out[s] = session[s];
+  for (var j = 0; j < keys.length && j < CLIP_MEMORY_SLOTS; j++) out[keys[j]] = merged[keys[j]];
   return out;
 }
 
@@ -2450,11 +2455,10 @@ function list() {
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
   // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
-  // running device keeps it. Only a Set (or a device) loading takes the saved memory.
-  if (loading()) {
-    clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
-    clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots), targetOk: false });
-  }
+  // running device keeps it, and saved memory only fills slots the session knows nothing of
+  // (data that comes late in a Set load; a memory that doesn't fit its clip is never used).
+  clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+  clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots, !loading()), targetOk: false });
   mapRestored();
   if (dev.ready) selectionChanged();
   dataLegacy = res.legacy;
