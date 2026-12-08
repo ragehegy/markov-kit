@@ -300,6 +300,15 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   again (to confirm in Live). Reset maps the factory notes from the Rack. Not covered: a Drum
   Rack nested inside another rack, and reading pads is still one call per pad (about 70 ms,
   only on load and changes).
+- **Second review (2026-12-08):** the Rack and its pads are reached by id (`id N`, pad ids
+  from the Rack's `drum_pads`), so a device inserted before the Rack doesn't matter. A pad
+  change maps only when the Rack or a filled pad's note or name really changed (a signature),
+  so mapping no longer depends on when Live calls an observer back. The spike confirmed in
+  Live 11.0.12 that `id N` paths read and observe, that `drum_pads` lists all 128 pad ids,
+  and that Live calls back while an observer is set up (both events arrive before
+  `property` returns). Deleting the device stops every observer and wait. Still open: a
+  v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
+  can land on the lowest free filled pad, whatever its sample.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.

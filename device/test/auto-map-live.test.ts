@@ -30,6 +30,13 @@ function asSavedSet(d: ReturnType<typeof device>) {
   d.g.inlet = 0;
 }
 
+function withTasks(live: FakeLive) {
+  const tasks = fakeTasks();
+  const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+  const notes = () => d.api.getDev().states.map((s: { note: number }) => s.note);
+  return { ...d, tasks, notes };
+}
+
 describe('auto-map in the device', () => {
   it('maps notes from the Drum Rack after the device when it loads', () => {
     const live = new FakeLive().withRack(KIT_505);
@@ -105,13 +112,6 @@ describe('auto-map: fresh device, timing, edits', () => {
     { note: 36, name: 'Kick' }, { note: 37, name: 'Snare' }, { note: 38, name: 'Clap' },
     { note: 39, name: 'Hihat Closed' }, { note: 40, name: 'Rim' },
   ];
-
-  function withTasks(live: FakeLive) {
-    const tasks = fakeTasks();
-    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
-    const notes = () => d.api.getDev().states.map((s: { note: number }) => s.note);
-    return { ...d, tasks, notes };
-  }
 
   it('a fresh device maps by name even when its default notes all land on filled pads', () => {
     const live = new FakeLive().withRack(FULL_KIT);
@@ -193,5 +193,85 @@ describe('auto-map: fresh device, timing, edits', () => {
     d.g.statenote(0, 60);
     d.g.init();
     expect(d.notes()).toEqual([48, 50, 51, 49, -1]);
+  });
+});
+
+describe('auto-map when Live calls back late', () => {
+  function lateLive(pads = KIT_808) {
+    const live = new FakeLive().withRack(pads);
+    live.setupLater = true;
+    return live;
+  }
+
+  it('set-up callbacks arriving after load do not overwrite a note set by hand', () => {
+    const live = lateLive();
+    const d = withTasks(live);
+    d.g.loaded();
+    d.g.statenote(0, 60);
+    live.flushSetup();
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(60);
+  });
+
+  it('a saved Set keeps its notes when set-up callbacks arrive late', () => {
+    const live = lateLive();
+    const d = withTasks(live);
+    d.g.statenote(1, 37); // Snare saved on the Rim pad (filled)
+    asSavedSet(d);
+    d.g.loaded();
+    live.flushSetup();
+    d.tasks.flush();
+    expect(d.notes()[1]).toBe(37);
+  });
+
+  it('does not keep remapping: once callbacks settle nothing more is scheduled', () => {
+    const live = lateLive();
+    const d = withTasks(live);
+    d.g.loaded();
+    for (let i = 0; i < 3; i++) {
+      live.flushSetup();
+      d.tasks.flush();
+    }
+    expect(d.tasks.pending()).toBe(0);
+  });
+
+  it('still maps when a pad really changes', () => {
+    const live = lateLive();
+    const d = withTasks(live);
+    d.g.loaded();
+    live.flushSetup();
+    d.tasks.flush();
+    live.renamePad(36, 'Clap 808');
+    live.renamePad(38, 'Kick Big');
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(38);
+  });
+});
+
+describe('auto-map and the Rack moving on the track', () => {
+  it('a device inserted before the Rack does not change the mapping', () => {
+    const live = new FakeLive().withRack(KIT_808);
+    const d = withTasks(live);
+    d.g.loaded();
+    d.g.statenote(0, 60);
+    live.devices = [live.devices[0], { id: 7, kind: 'synth' }, ...live.devices.slice(1)];
+    live.fire('devices');
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(60); // same Rack: nothing to map
+    live.renamePad(36, 'Clap 808');
+    live.renamePad(38, 'Kick Big');
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(38); // its pads are still read through the Rack's id
+  });
+
+  it('deleting the device stops every observer and wait', () => {
+    const live = new FakeLive().withRack(KIT_808);
+    const d = withTasks(live);
+    d.g.loaded();
+    live.swapKit(KIT_505, 3);
+    d.g.notifydeleted();
+    expect(live.observers).toHaveLength(0);
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(36);
   });
 });
