@@ -165,22 +165,42 @@ change, not only JavaScript.
 - **Tests:** `clip-notes.test.ts`, `clip-write.test.ts` (fake Live with clip slots),
   `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
   button press, and the layout of the new controls.
+- **After review (2026-12-08):** a new clip is selected in Live (`live_set view`
+  `highlighted_clip_slot` set by id; checked in the spike). Changing Rate puts the clip behind.
+  The device remembers, per clip, the pitches its last Write put there and clears those too,
+  so a drum whose note changed (by hand or by auto-map) leaves no old notes; this memory is
+  not saved with the Set. The clip is lengthened when the part after its start marker or its
+  loop is shorter than the pattern. If Live makes no clip, the line says "Write failed". Write
+  runs a moment after the press (a Task), because a press from automation or Push arrives as
+  a Live notification. Kept as designed: with Lock off in Clip mode the pattern still changes
+  every cycle, and Write takes the one showing; a highlighted slot on another track shows the
+  hint rather than writing elsewhere.
 
 ## Roll sliders in %: built (2026-12-07)
 
-Roll 1 to 8 are live.sliders from 0 to 100 (whole numbers, unit "%d"); `rollchance` takes
-percent and stores a share of 1, so the engine and saved state are unchanged. A "Roll chance %"
-label sits above the sliders. Old Sets aren't converted (decided 2026-12-06). The golden test
-in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12 with this build.
+Roll 1 to 8 are live.sliders from 0 to 100 (unit "%d"); `rollchance` takes percent and stores
+a share of 1, so the engine and saved state are unchanged. A "Roll chance %" label sits above
+the sliders. The golden test in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12.
+
+**After review (2026-12-08):** old Sets and presets are converted after all (this replaces the
+2026-12-06 decision), because the owner's "DnB groove" preset (Snare 0.4, Hats 0.2) would load
+with no rolls. The sliders stay float so a 0-to-1 value survives the load. Saved data without
+the "notes mapped" flag is from before v0.2.0: while it loads, a roll value of 1 or less is
+multiplied by 100 (whichever of the sliders and the data Live restores first), the slider
+shows the new value, and the data is stored again so it converts once. Automation recorded on
+the old range isn't converted (CHANGELOG says so). To check in Live: load DnB groove and see
+40 % and 20 %.
 
 ## Push banks: built (2026-12-07)
 
 Two banks saved in the patch's parameter list (`parameterbanks`, the way Max stores a
 live.banks setup): **Main** (New, Lock, Busy, Repeats, Length, Velocity, Apply, Write) and
 **Rolls** (Roll 1 to 5, Hits, Where, Volume). Checked in Live 11.0.12 from the device's own
-JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. Roll Velocity keeps
-the short name "Volume" (it fits Push's 8 characters, and the dial shows its short name, which
-the handoff keeps as "Volume").
+JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. **Adaptation:** the
+handoff names the eighth Rolls dial "Roll Vol"; Roll Velocity keeps its existing short name
+"Volume" instead (it fits Push's 8 characters, and renaming it would change a short name that
+saved automation and mappings show). Clip isn't in a bank (as in the handoff), so on Push the
+Write dial does nothing until Clip is turned on on the device.
 
 ## Design handoff: adaptations (2026-12-06)
 
@@ -316,6 +336,15 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   again (to confirm in Live). Reset maps the factory notes from the Rack. Not covered: a Drum
   Rack nested inside another rack, and reading pads is still one call per pad (about 70 ms,
   only on load and changes).
+- **Second review (2026-12-08):** the Rack and its pads are reached by id (`id N`, pad ids
+  from the Rack's `drum_pads`), so a device inserted before the Rack doesn't matter. A pad
+  change maps only when the Rack or a filled pad's note or name really changed (a signature),
+  so mapping no longer depends on when Live calls an observer back. The spike confirmed in
+  Live 11.0.12 that `id N` paths read and observe, that `drum_pads` lists all 128 pad ids,
+  and that Live calls back while an observer is set up (both events arrive before
+  `property` returns). Deleting the device stops every observer and wait. Still open: a
+  v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
+  can land on the lowest free filled pad, whatever its sample.
 - **Tests:** the matching is a pure function in `markov.js` with unit tests (factory kit
   names, aliases, no match, one pad per drum, Rest skipped); the Live harness checks load and
   kit-swap on a real Drum Rack.

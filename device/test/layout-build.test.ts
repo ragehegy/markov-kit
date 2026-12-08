@@ -221,7 +221,7 @@ describe('device layout', () => {
   it('roll sliders read 0 to 100 as whole numbers', () => {
     for (let i = 1; i <= 8; i += 1) {
       const v = byLong(`Roll ${i}`)!.saved_attribute_attributes.valueof;
-      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 1, 9, '%d']);
+      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d']); // float: old 0-to-1 values survive the load
     }
   });
 
@@ -232,7 +232,10 @@ describe('device layout', () => {
     expect(banks['1'].name).toBe('Rolls');
     for (const bank of Object.values(banks) as { parameters: string[] }[]) {
       expect(bank.parameters).toHaveLength(8);
-      for (const name of bank.parameters) expect(byLong(name), name).toBeTruthy();
+      for (const name of bank.parameters) {
+        expect(byLong(name), name).toBeTruthy();
+        expect(byLong(name)!.saved_attribute_attributes.valueof.parameter_invisible ?? 0, `${name} automatable`).toBe(0);
+      }
     }
   });
 });

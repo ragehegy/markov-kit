@@ -13,14 +13,23 @@ versions: [Semantic Versioning](https://semver.org).
   remove a pad, or drop a new sample on a pad, the notes are mapped again. Reset maps them too.
   Notes never change the pattern.
 
-### Changed
+- **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
+  **Write** to put the pattern showing into the clip selected on this track (a new clip on an
+  empty slot). Only the drums' notes are replaced, a shorter clip is lengthened, and Live's
+  Undo takes a Write back.
+- **Push banks.** On Push the device shows two banks of 8 dials: Main (New, Lock, Busy,
+  Repeats, Length, Velocity, Apply, Write) and Rolls (Roll 1 to 5, Hits, Where, Volume).
 
-- Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
-  with a synth too.
+### Changed
 
 - **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.
   Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in
   your User Library until you've put Seed Runner in those Sets and saved them again.
+- **Roll sliders show percent** (0 to 100 %, was 0 to 1). Sets and presets saved before
+  v0.2.0 are converted when they load (0.4 becomes 40 %), and saved again in the new form.
+  Automation recorded on the old Roll sliders isn't converted: redraw it (0.4 is now 40 %).
+- Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
+  with a synth too.
 
 Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 

@@ -657,8 +657,9 @@ function deserialize(list) {
     }
     // Notes mapped from a Drum Rack yet? Data saved before v0.2.0 has no flag: treat it as
     // mapped, so a saved Set keeps its notes.
-    var mapped = p < list.length ? toInt(next(), 0) === 1 : true;
-    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped };
+    var legacy = p >= list.length;
+    var mapped = legacy ? true : toInt(next(), 0) === 1;
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped, legacy: legacy };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -1233,42 +1234,63 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var kit = { rackId: 0, rackPath: "", watchers: [], padWatchers: [], settling: false, pending: {} };
+var kit = { rackId: 0, signature: "", watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
-/** Path of the first Drum Rack after this device on its track, or "". */
+/** Ids from a Live list reply such as ["id", 4, "id", 7]. */
+function idsOf(reply) {
+  var ids = [];
+  for (var i = 0; i + 1 < reply.length; i += 2) if (reply[i] === "id" && Number(reply[i + 1]) > 0) ids.push(Number(reply[i + 1]));
+  return ids;
+}
+
+/** Id of the first Drum Rack after this device on its track, or 0. */
 function findDrumRack() {
   var self = liveApi("this_device");
   var n = liveApi(THIS_TRACK).getcount("devices");
   var seenSelf = false;
   for (var d = 0; d < n; d++) {
-    var path = THIS_TRACK + " devices " + d;
-    var device = liveApi(path);
+    var device = liveApi(THIS_TRACK + " devices " + d);
     if (Number(device.id) === Number(self.id)) { seenSelf = true; continue; }
-    if (seenSelf && Number(device.get("can_have_drum_pads")) === 1) return path;
+    if (seenSelf && Number(device.get("can_have_drum_pads")) === 1) return Number(device.id);
   }
-  return "";
+  return 0;
 }
 
-/** The filled pads of a Drum Rack: [{note, name}] (pad index = its note). About 70 ms. */
-function readPads(rackPath) {
+/**
+ * The filled pads of a Drum Rack, read by the Rack's id (devices moving on the track don't
+ * matter): [{note, name, id}] (pad index = its note). About 70 ms.
+ */
+function readPads(rackId) {
   var pads = [];
-  for (var p = 0; p < 128; p++) {
-    var pad = liveApi(rackPath + " drum_pads " + p);
-    if (pad.getcount("chains") > 0) pads.push({ note: Number(pad.get("note")), name: String(pad.get("name")) });
+  var ids = idsOf(liveApi("id " + rackId).get("drum_pads"));
+  for (var p = 0; p < ids.length; p++) {
+    var pad = liveApi("id " + ids[p]);
+    if (pad.getcount("chains") > 0) pads.push({ note: Number(pad.get("note")), name: String(pad.get("name")), id: ids[p] });
   }
   return pads;
 }
 
+/** What the mapping depends on: the Rack and each filled pad's note and name. */
+function padSignature(rackId, pads) {
+  var parts = [rackId];
+  for (var i = 0; i < pads.length; i++) parts.push(pads[i].note + ":" + pads[i].name);
+  return parts.join("|");
+}
+
 /**
  * Maps the notes from the Rack's pads (mode "load" or "change"); no Rack or no filled pad,
- * no change. Afterwards the notes count as mapped, and each filled pad's name is watched (a
- * new sample on a pad renames it).
+ * no change. A change that leaves the pads as they were (Live calling back while observers
+ * are set up, whenever it does so) maps nothing. Afterwards the notes count as mapped, and
+ * each filled pad's name is watched (a new sample on a pad renames it).
  */
 function automap(mode) {
-  if (!kit.rackPath) return;
-  var pads = readPads(kit.rackPath);
+  if (!kit.rackId) return;
+  var pads = readPads(kit.rackId);
+  var signature = padSignature(kit.rackId, pads);
+  if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
+  kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
   var states = mapNotesToPads(dev.states, pads, mode);
@@ -1289,7 +1311,7 @@ function afterKitSettles(kind, fn) {
 }
 
 function watch(path, property, kind, onChange) {
-  kit.settling = true; // Live calls back once while an observer is set up: not a change
+  kit.settling = true; // Live may call back while an observer is set up: not a change
   var o = new LiveAPI(function () { if (!kit.settling) afterKitSettles(kind, onChange); }, path);
   o.property = property;
   kit.settling = false;
@@ -1305,36 +1327,53 @@ function padsChanged() { automap("change"); }
 
 function watchPadNames(pads) {
   kit.padWatchers = unwatch(kit.padWatchers);
-  for (var i = 0; i < pads.length; i++) kit.padWatchers.push(watch(kit.rackPath + " drum_pads " + pads[i].note, "name", "pads", padsChanged));
+  for (var i = 0; i < pads.length; i++) kit.padWatchers.push(watch("id " + pads[i].id, "name", "pads", padsChanged));
 }
 
-/** Finds the Rack and watches the track's devices and the Rack's pads. */
-function watchKit() {
-  kit.watchers = unwatch(kit.watchers);
+/** Watches the Rack's pads being filled or emptied (nothing without a Rack). */
+function watchRack() {
+  kit.rackWatchers = unwatch(kit.rackWatchers);
   kit.padWatchers = unwatch(kit.padWatchers);
-  kit.rackPath = findDrumRack();
-  kit.rackId = kit.rackPath ? Number(liveApi(kit.rackPath).id) : 0;
-  kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
-  if (kit.rackPath) kit.watchers.push(watch(kit.rackPath, "chains", "pads", padsChanged));
+  if (kit.rackId) kit.rackWatchers = [watch("id " + kit.rackId, "chains", "pads", padsChanged)];
 }
 
 /** Devices on the track changed: map again only if the Drum Rack itself changed. */
 function devicesChanged() {
-  var before = kit.rackId;
-  watchKit();
-  if (kit.rackId && kit.rackId !== before) automap("change");
-  else if (kit.rackPath) watchPadNames(readPads(kit.rackPath));
+  var rackId = findDrumRack();
+  if (rackId === kit.rackId) return;
+  kit.rackId = rackId;
+  kit.signature = "";
+  watchRack();
+  automap("change");
+}
+
+/** Stops every observer and wait (the device was deleted). */
+function stopAutomap() {
+  kit.watchers = unwatch(kit.watchers);
+  kit.rackWatchers = unwatch(kit.rackWatchers);
+  kit.padWatchers = unwatch(kit.padWatchers);
+  for (var kind in kit.pending) if (kit.pending[kind]) kit.pending[kind].cancel();
+  kit.pending = {};
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
 function startAutomap() {
   if (typeof LiveAPI === "undefined") return; // not in Live (tests without a fake Live)
   try {
-    watchKit();
+    stopAutomap();
+    kit.rackId = findDrumRack();
+    kit.signature = "";
+    kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
+    watchRack();
     automap(dev.notesMapped ? "load" : "change"); // a fresh device maps by name
   } catch (e) {
     post("Seed Runner: auto-map off: " + e.message + "\n");
   }
+}
+
+/** Max calls this when the device is deleted. */
+function notifydeleted() {
+  if (typeof LiveAPI !== "undefined") stopAutomap();
 }
 
 
@@ -1379,7 +1418,9 @@ function clipNotes(d) {
 }
 
 
-var clipOut = { result: null, resultPrint: "", written: "" }; // not stored with the Set
+// Not stored with the Set. `owned`: per clip id, the pitches the last Write put there, so a
+// drum whose note changed since doesn't leave its old notes behind.
+var clipOut = { result: null, resultPrint: "", written: "", owned: {} };
 
 /** The pattern showing, as a comparable string (what Write would write). */
 function clipPrint() {
@@ -1419,42 +1460,81 @@ function shifted(notes, by) {
   return notes.map(function (n) { return { pitch: n.pitch, start_time: n.start_time + by, duration: n.duration, velocity: n.velocity }; });
 }
 
-/** Writes `out` (from clipNotes) into the clip slot at `path`; returns the outcome text. */
+/** Shows the slot at `path` as selected in Live (a new clip is selected, as after a click). */
+function selectSlot(path) {
+  liveApi("live_set view").set("highlighted_clip_slot", "id", Number(liveApi(path).id));
+}
+
+/** Remembers which pitches the device wrote into a clip (see clipOut.owned). */
+function ownPitches(clipId, pitches) {
+  var owned = {};
+  for (var k in clipOut.owned) owned[k] = clipOut.owned[k];
+  owned[clipId] = pitches.slice();
+  return owned;
+}
+
+/** Pitches to clear before writing: the drums' notes now, and those the last Write put here. */
+function pitchesToClear(clipId, out) {
+  var before = clipOut.owned[clipId] || [];
+  var all = out.pitches.slice();
+  for (var i = 0; i < before.length; i++) if (all.indexOf(before[i]) < 0) all.push(before[i]);
+  return all;
+}
+
+/**
+ * Writes `out` (from clipNotes) into the clip slot at `path`; returns {text, owned}. The
+ * pattern goes from the clip's start marker; the clip is lengthened when the part after the
+ * start marker, or its loop, is shorter than the pattern.
+ */
 function writeClip(path, out) {
   var slot = liveApi(path);
   if (Number(slot.get("has_clip")) === 0) {
     slot.call("create_clip", out.length);
     var fresh = liveApi(path + " clip");
+    if (Number(fresh.id) === 0) throw new Error("Live made no clip");
     fresh.set("name", "Runner " + dev.activeSeed);
     if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
-    return "New clip created";
+    selectSlot(path);
+    return { text: "New clip created", owned: ownPitches(Number(fresh.id), out.pitches) };
   }
   var clip = liveApi(path + " clip");
+  var clipId = Number(clip.id);
   var start = Number(clip.get("start_marker"));
-  var lengthened = Number(clip.get("length")) < out.length;
-  if (lengthened) {
-    clip.set("end_marker", start + out.length);
-    clip.set("loop_end", Number(clip.get("loop_start")) + out.length);
-  }
+  var shortEnd = Number(clip.get("end_marker")) - start < out.length;
+  var loopStart = Number(clip.get("loop_start"));
+  var shortLoop = Number(clip.get("loop_end")) - loopStart < out.length;
+  if (shortEnd) clip.set("end_marker", start + out.length);
+  if (shortLoop) clip.set("loop_end", loopStart + out.length);
+  var clear = pitchesToClear(clipId, out);
   var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, start, out.length))).notes || [];
   var ids = [];
-  for (var i = 0; i < old.length; i++) if (out.pitches.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
+  for (var i = 0; i < old.length; i++) if (clear.indexOf(old[i].pitch) >= 0) ids.push(old[i].note_id);
   if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
   if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
-  return lengthened ? "Clip lengthened" : "Written to clip";
+  return { text: shortEnd || shortLoop ? "Clip lengthened" : "Written to clip", owned: ownPitches(clipId, out.pitches) };
 }
 
-/** write <1>: from the Write button (0 = release). Only in Clip mode. */
+/**
+ * write <1>: from the Write button (0 = release). Only in Clip mode. Deferred a moment in Max:
+ * a press from automation or Push arrives as a Live notification, and Live refuses changes
+ * made from inside one.
+ */
 function write(v) {
   if (toInt(v, 1) === 0 || !dev.clipMode || typeof LiveAPI === "undefined") return;
+  if (typeof Task === "undefined") return writeNow();
+  new Task(writeNow, this).schedule(0);
+}
+
+function writeNow() {
+  if (!dev.clipMode) return;
   var print = clipPrint();
   try {
     var target = clipTarget();
     if (target.error) {
       clipOut = withChanges(clipOut, { result: { text: target.error, kind: "accent" }, resultPrint: print });
     } else {
-      var text = writeClip(target.path, clipNotes(dev));
-      clipOut = { result: { text: text, kind: "normal" }, resultPrint: print, written: print };
+      var done = writeClip(target.path, clipNotes(dev));
+      clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, written: print, owned: done.owned };
     }
   } catch (e) {
     post("Seed Runner: Write failed: " + e.message + "\n");
@@ -1499,6 +1579,7 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
+  finishLegacyRolls();
   startAutomap();
 }
 
@@ -1516,7 +1597,7 @@ function init() {
   var entry = self.patcher ? self.patcher.getnamed("rule_entry") : null;
   if (entry) entry.message("clear");
   refreshUI();
-  if (kit.rackPath) automap("change"); // Reset: the factory notes, mapped from the Rack
+  if (kit.rackId) automap("change"); // Reset: the factory notes, mapped from the Rack
 }
 
 /** Show the defaults on the live.* controls without making them send (set = no output). */
@@ -1632,6 +1713,7 @@ function rate(v) {
   }
   setDev({ division: d, lastAbsStep: -1 });
   retimeClock();
+  clipChanged(); // the notes' timing changed: the clip is behind
 }
 
 /** Keep [metro] interval and grid quantize equal to the step division. */
@@ -1772,12 +1854,16 @@ function staterest(i, v) {
 
 // ---- roll layer -------------------------------------------------------------
 
-/** rollchance <slot 0-based> <0..1> */
 /** rollchance <i> <0..100>: from the Roll sliders (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0) / 100, 0, 1)) });
+  var percent = toNum(v, 0);
+  if (legacyRolls && !dev.ready && legacyPercent(percent) !== percent) {
+    percent = legacyPercent(percent);
+    showRoll(i, percent);
+  }
+  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
 }
 
@@ -1975,7 +2061,48 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  if (res.legacy) convertLegacyRolls();
   if (dev.ready) regenerate();
+}
+
+// ---- roll chances saved before v0.2.0 (0 to 1, now 0 to 100 %) -------------------------
+// Live restores the Roll sliders and the saved data in either order when a Set or preset
+// loads. Data saved before v0.2.0 has no "notes mapped" flag at its end: while such data is
+// loading, a roll value of 1 or less is an old 0-to-1 value and is shown and used as percent.
+// Automation recorded on the old range can't be converted.
+
+var legacyRolls = false;
+
+function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
+
+/** Shows a converted roll value on its slider without output (Live saves the new value). */
+function showRoll(i, percent) {
+  var slider = findLive("Roll " + (i + 1));
+  if (slider) slider.message("set", percent);
+}
+
+/** Old data restored: convert roll values the sliders already sent; later ones convert on arrival. */
+function convertLegacyRolls() {
+  legacyRolls = true;
+  var chances = dev.rollChance.slice();
+  for (var i = 0; i < chances.length; i++) {
+    var sent = chances[i] * 100; // what the slider sent
+    var percent = legacyPercent(sent);
+    if (percent !== sent) {
+      chances[i] = percent / 100;
+      showRoll(i, percent);
+    }
+  }
+  setDev({ rollChance: chances });
+  if (dev.ready) finishLegacyRolls();
+}
+
+/** After load: save the data again (with the flag), so the values convert only once. */
+function finishLegacyRolls() {
+  if (!legacyRolls) return;
+  legacyRolls = false;
+  recomputeRolls();
+  store();
 }
 
 // ---- debugging --------------------------------------------------------------

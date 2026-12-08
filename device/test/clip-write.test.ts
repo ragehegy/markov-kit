@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FakeLive } from './fakeLive';
+import { FakeLive, fakeTasks } from './fakeLive';
 import { loadMaxJs } from './loadMaxJs';
 
 function device(live: FakeLive) {
@@ -37,7 +37,7 @@ describe('Write into a clip', () => {
     const out = d.api.clipNotes(d.api.getDev());
     const clip = live.slots[0][0]!;
     expect(clip.notes.filter((n) => n.pitch === 60)).toHaveLength(1);
-    expect(clip.notes.filter((n) => n.pitch === 36 && n.start_time === 0.5)).toHaveLength(out.notes.some((n: { pitch: number; start_time: number }) => n.pitch === 36 && n.start_time === 0.5) ? 1 : 0);
+    expect(clip.notes.some((n) => n.note_id === 1)).toBe(false); // the old kick note itself is gone
     expect(clip.notes).toHaveLength(out.notes.length + 1);
     expect(clip.name).toBe('mine');
     expect(d.api.clipStatus().text).toBe('Written to clip');
@@ -75,6 +75,77 @@ describe('Write into a clip', () => {
     d.g.write(1);
     expect(live.slots[0][1]).not.toBeNull();
     expect(live.slots[0][0]!.notes).toHaveLength(0);
+    expect(live.highlighted).toEqual([0, 1]); // the new clip is selected
+  });
+
+  it('selects the new clip it makes in the selected empty slot', () => {
+    const live = new FakeLive();
+    live.highlighted = [0, 2];
+    const d = device(live);
+    d.g.write(1);
+    expect(live.slots[0][2]).not.toBeNull();
+    expect(live.highlighted).toEqual([0, 2]);
+  });
+
+  it('reports Write failed when Live makes no clip', () => {
+    const live = new FakeLive();
+    live.failCreate = true;
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipStatus()).toEqual({ text: 'Write failed', kind: 'accent' });
+    expect(d.api.clipWaiting()).toBe(true);
+  });
+
+  it('writes from the start marker of a clip that starts later, lengthening by its markers', () => {
+    const live = new FakeLive().clip([{ pitch: 60, start_time: 2.5, duration: 0.5, velocity: 90 }], 4);
+    Object.assign(live.slots[0][0]!, { start_marker: 2, loop_start: 2, loop_end: 6, end_marker: 6, length: 4 });
+    const d = device(live);
+    d.g.write(1);
+    const out = d.api.clipNotes(d.api.getDev());
+    const clip = live.slots[0][0]!;
+    const drums = clip.notes.filter((n) => n.pitch !== 60);
+    expect(drums).toHaveLength(out.notes.length);
+    expect(Math.min(...drums.map((n) => n.start_time))).toBeGreaterThanOrEqual(2);
+    expect(clip.end_marker).toBe(2 + out.length);
+    expect(clip.loop_end).toBe(2 + out.length);
+    expect(clip.notes.some((n) => n.pitch === 60)).toBe(true);
+  });
+
+  it("removes a drum's old notes after its note changed between Writes", () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const kick = d.api.getDev().states[0].note;
+    const hadKick = live.slots[0][0]!.notes.some((n) => n.pitch === kick);
+    d.g.statenote(0, 61);
+    d.g.write(1);
+    const clip = live.slots[0][0]!;
+    expect(clip.notes.some((n) => n.pitch === kick)).toBe(false);
+    expect(clip.notes.some((n) => n.pitch === 61)).toBe(hadKick);
+    expect(clip.notes).toHaveLength(d.api.clipNotes(d.api.getDev()).notes.length);
+  });
+
+  it('changing Rate puts the clip behind', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    expect(d.api.clipWaiting()).toBe(false);
+    const before = d.outlets.length;
+    d.g.rate(8);
+    expect(d.api.clipWaiting()).toBe(true);
+    expect(d.outlets.slice(before).some((o) => o.n === 2 && o.args[0] === 'refresh')).toBe(true); // Write's look updates
+  });
+
+  it('defers a Write in Max (a press from automation or Push is a Live notification)', () => {
+    const live = new FakeLive();
+    const tasks = fakeTasks();
+    const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
+    d.g.loaded();
+    d.g.clipmode(1);
+    d.g.write(1);
+    expect(live.slots[0][0]).toBeNull();
+    tasks.flush();
+    expect(live.slots[0][0]).not.toBeNull();
   });
 
   it('does nothing while Clip is off, and the device plays again', () => {
