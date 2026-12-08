@@ -232,7 +232,10 @@ describe('device layout', () => {
     expect(banks['1'].name).toBe('Rolls');
     for (const bank of Object.values(banks) as { parameters: string[] }[]) {
       expect(bank.parameters).toHaveLength(8);
-      for (const name of bank.parameters) expect(byLong(name), name).toBeTruthy();
+      for (const name of bank.parameters) {
+        expect(byLong(name), name).toBeTruthy();
+        expect(byLong(name)!.saved_attribute_attributes.valueof.parameter_invisible ?? 0, `${name} automatable`).toBe(0);
+      }
     }
   });
 });

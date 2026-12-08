@@ -28,8 +28,9 @@ with the Set but can't be automated. Neither can Pattern, Edit and the editor ta
 
 ## Push and MIDI controllers
 
-- **Push:** select the track; the device's parameters appear on Push's encoders in banks,
-  with short names (New, Apply, Busy, Repeats, Roll 1...).
+- **Push:** select the track; the device's parameters appear on Push's encoders in two banks.
+  **Main:** New, Lock, Busy, Repeats, Length, Velocity, Apply, Write. **Rolls:** Roll 1 to 5,
+  Hits, Where, Volume. Write works only while **Clip** is on (turn it on on the device).
 - **MIDI map:** press **Cmd-M** (MIDI Map Mode), click a control on the device, move a knob
   or press a pad on your controller, then press Cmd-M again. Mapping **New** to a pad
   gives you a "new pattern" button.

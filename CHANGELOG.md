@@ -13,6 +13,13 @@ versions: [Semantic Versioning](https://semver.org).
   remove a pad, or drop a new sample on a pad, the notes are mapped again. Reset maps them too.
   Notes never change the pattern.
 
+- **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
+  **Write** to put the pattern showing into the clip selected on this track (a new clip on an
+  empty slot). Only the drums' notes are replaced, a shorter clip is lengthened, and Live's
+  Undo takes a Write back.
+- **Push banks.** On Push the device shows two banks of 8 dials: Main (New, Lock, Busy,
+  Repeats, Length, Velocity, Apply, Write) and Rolls (Roll 1 to 5, Hits, Where, Volume).
+
 ### Changed
 
 - **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.

@@ -196,9 +196,11 @@ the old range isn't converted (CHANGELOG says so). To check in Live: load DnB gr
 Two banks saved in the patch's parameter list (`parameterbanks`, the way Max stores a
 live.banks setup): **Main** (New, Lock, Busy, Repeats, Length, Velocity, Apply, Write) and
 **Rolls** (Roll 1 to 5, Hits, Where, Volume). Checked in Live 11.0.12 from the device's own
-JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. Roll Velocity keeps
-the short name "Volume" (it fits Push's 8 characters, and the dial shows its short name, which
-the handoff keeps as "Volume").
+JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. **Adaptation:** the
+handoff names the eighth Rolls dial "Roll Vol"; Roll Velocity keeps its existing short name
+"Volume" instead (it fits Push's 8 characters, and renaming it would change a short name that
+saved automation and mappings show). Clip isn't in a bank (as in the handoff), so on Push the
+Write dial does nothing until Clip is turned on on the device.
 
 ## Design handoff: adaptations (2026-12-06)
 
