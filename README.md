@@ -67,7 +67,7 @@ All docs: [docs/](docs/README.md). Plan: [Roadmap](docs/ROADMAP.md).
 npm install
 npm test                           # device + simulator tests
 npm run sim                        # open the web simulator
-npm run build:device -- --install  # rebuild the device from source and install it in Live
+npm run build:device  # rebuild the device from source and install it in Live
 ```
 
 See [Contributing](docs/dev/CONTRIBUTING.md).
