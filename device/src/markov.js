@@ -1219,8 +1219,11 @@ function mapNotesToPads(states, pads, mode) {
 
 var THIS_TRACK = "this_device canonical_parent";
 var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
-var LOAD_WINDOW_MS = 2000; // how long after load a late Rack, pads or data keep saved notes
-var kit = { rackId: 0, signature: "", mappedSinceLoad: false, loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+// The load window: from load until the first mapping that finds filled pads, a mapped device
+// keeps its saved notes (the Rack, its pads or the data can arrive late in a heavy Set). It
+// closes on that mapping; the timeout is only a backstop.
+var LOAD_WINDOW_MS = 10000;
+var kit = { rackId: 0, signature: "", loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1276,13 +1279,12 @@ function automap(mode) {
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
-  // Shortly after load, until the first mapping, a mapped device keeps its saved notes: the
-  // Rack, its pads or the data can arrive late. After that window a kit change maps by name.
-  if (mode === "change" && kit.loadWindow && !kit.mappedSinceLoad && dev.notesMapped) mode = "load";
+  // In the load window a mapped device keeps its saved notes; after it, a kit change maps by name.
+  if (mode === "change" && kit.loadWindow && dev.notesMapped) mode = "load";
   kit.signature = signature;
   watchPadNames(pads);
   if (!pads.length) return;
-  kit.mappedSinceLoad = true;
+  closeLoadWindow(); // pads found and mapped: loading is over
   var states = mapNotesToPads(dev.states, pads, mode);
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
@@ -1348,12 +1350,35 @@ function stopAutomap() {
   kit.loadWindow = false;
 }
 
-/** Opens the load window; it closes after LOAD_WINDOW_MS (stays open without Max's Task). */
+/** Opens the load window; the first mapping with filled pads closes it, or LOAD_WINDOW_MS. */
 function openLoadWindow() {
   kit.loadWindow = true;
   if (typeof Task === "undefined") return;
-  if (!kit.windowTask) kit.windowTask = new Task(function () { kit.loadWindow = false; }, this);
+  if (!kit.windowTask) kit.windowTask = new Task(closeLoadWindow, this);
   kit.windowTask.schedule(LOAD_WINDOW_MS);
+}
+
+function closeLoadWindow() {
+  kit.loadWindow = false;
+  if (kit.windowTask) kit.windowTask.cancel();
+}
+
+/** Is the device still loading (not ready yet, or in the load window)? */
+function loading() {
+  return !dev.ready || kit.loadWindow;
+}
+
+/**
+ * Saved data restored (a Set or preset loading, Hot-Swap, Undo): map its notes to the Rack
+ * once things settle. Mapped data keeps notes whose pads are filled; data never mapped (a
+ * preset meant for any kit) maps every note by name.
+ */
+function mapRestored() {
+  if (!dev.ready || !kit.rackId || typeof LiveAPI === "undefined") return;
+  afterKitSettles("restore", function () {
+    kit.signature = "";
+    automap(dev.notesMapped ? "load" : "change");
+  });
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
@@ -1363,7 +1388,6 @@ function startAutomap() {
     stopAutomap();
     kit.rackId = findDrumRack();
     kit.signature = "";
-    kit.mappedSinceLoad = false;
     openLoadWindow();
     kit.watchers = [watch(THIS_TRACK, "devices", "devices", devicesChanged)];
     watchRack();
@@ -1862,9 +1886,7 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
-  // While the Set loads, the next mapping keeps these saved notes where their pads are filled.
-  // Later (undo, a preset recalled) the saved notes stand until the kit really changes.
-  if (!dev.ready || kit.loadWindow) kit.mappedSinceLoad = false;
+  mapRestored();
   if (dev.ready) regenerate();
 }
 

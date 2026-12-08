@@ -30,6 +30,14 @@ function asSavedSet(d: ReturnType<typeof device>) {
   d.g.inlet = 0;
 }
 
+/** Saved data with the "notes mapped" flag set to v (the last item, until clip memory follows it). */
+const FLAG_FROM_END = 1;
+function withFlag(data: unknown[], v: number) {
+  const copy = [...data];
+  copy[copy.length - FLAG_FROM_END] = v;
+  return copy;
+}
+
 function withTasks(live: FakeLive) {
   const tasks = fakeTasks();
   const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI(), Task: tasks.Task } });
@@ -150,7 +158,7 @@ describe('auto-map: fresh device, timing, edits', () => {
     const d = withTasks(live);
     d.g.loaded();
     d.g.statenote(0, 60);
-    expect(d.tasks.pending()).toBe(1); // only the load window closing
+    expect(d.tasks.pending()).toBe(0); // the first mapping closed the load window
     d.tasks.flush();
     expect(d.notes()[0]).toBe(60);
   });
@@ -366,5 +374,79 @@ describe('auto-map: the saved-notes guard only covers loading', () => {
     live.fire('chains'); // Live calls back late
     d.tasks.flushBelow(2000);
     expect(d.notes()[1]).toBe(SAVED_SNARE);
+  });
+});
+
+describe('auto-map: load window ends on an event; restores on a running device map', () => {
+  const KIT_TOMS = [
+    { note: 36, name: 'Kick 808' },
+    { note: 38, name: 'Tom Low' },
+    { note: 42, name: 'Crash' },
+    { note: 45, name: 'Snare 808' },
+    { note: 46, name: 'Closed Hat' },
+  ];
+
+  it('a heavy Set: pads filled long after load still keep the saved notes', () => {
+    const live = new FakeLive().withRack([]);
+    const d = withTasks(live);
+    d.g.statenote(1, 37);
+    asSavedSet(d);
+    d.g.loaded();
+    d.tasks.flushBelow(5000); // 5 s pass, the pads are still empty
+    live.withRack(KIT_808, 2);
+    live.fire('chains');
+    d.tasks.flushBelow(5000);
+    expect(d.notes()[1]).toBe(37);
+  });
+
+  it('after the first mapping, a kit swap maps by name at once', () => {
+    const live = new FakeLive().withRack(KIT_808, 2);
+    const d = withTasks(live);
+    d.g.statenote(1, 37);
+    asSavedSet(d);
+    d.g.loaded(); // maps (keeps 37), and loading is over
+    live.swapKit(KIT_505, 3);
+    d.tasks.flushBelow(1000);
+    expect(d.notes()[1]).toBe(50);
+  });
+
+  it('data never mapped, restored on a running device next to a kit, maps by name', () => {
+    const live = new FakeLive().withRack(KIT_TOMS, 2);
+    const d = withTasks(live);
+    d.g.loaded();
+    d.tasks.flush();
+    const preset = withFlag(loadMaxJs().api.serialize(), 0); // a preset never mapped (DnB groove)
+    d.g.inlet = 1;
+    d.g.list(...preset);
+    d.g.inlet = 0;
+    d.tasks.flush();
+    expect(d.notes()[0]).toBe(36);
+    expect(d.notes()[1]).toBe(45); // Snare follows "Snare 808", not the Tom on 38
+  });
+
+  it('mapped data restored on a running device (Undo) keeps notes on filled pads, and stores nothing new', () => {
+    const live = new FakeLive().withRack(KIT_808, 2);
+    const d = withTasks(live);
+    d.g.loaded();
+    d.tasks.flush();
+    d.g.statenote(3, -1); // Perc off, so Snare alone is on the Rim pad
+    d.g.statenote(1, 37);
+    const data = withFlag(d.api.serialize(), 1); // saved as mapped
+    d.g.statenote(1, 38);
+    const undo = () => {
+      d.g.inlet = 1;
+      d.g.list(...data);
+      d.g.inlet = 0;
+      d.tasks.flush();
+    };
+    undo();
+    expect(d.notes()[1]).toBe(37);
+    const settled = withFlag(d.api.serialize(), 1);
+    const stores = d.outlets.filter((o) => o.n === 4).length;
+    d.g.inlet = 1;
+    d.g.list(...settled); // the same data again: nothing to map, nothing stored
+    d.g.inlet = 0;
+    d.tasks.flush();
+    expect(d.outlets.filter((o) => o.n === 4).length).toBe(stores);
   });
 });
