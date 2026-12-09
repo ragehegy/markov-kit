@@ -143,6 +143,124 @@ the first factory kit, here the 505 Core Kit, after the device and empties pad C
 **Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
 change, not only JavaScript.
 
+## Clip output: built (2026-12-07)
+
+- **Controls:** `Clip` (live.text toggle, automatable, default off) and `Write` (live.text
+  button, automatable so Push can press it) at the bottom of the Generate column, wired
+  `prepend clipmode` / `prepend write` into `markov.js`. The Generate column follows the
+  handoff's rects, except the Seed box stays 52 px wide (44 px doesn't fit 8 digits; its label
+  shrinks to 20 px instead).
+- **Engine:** `clipNotes(dev)` turns the pattern showing into clip notes (rolls as extra notes
+  inside their step, each note ending where the step's next hit starts). In Clip mode the device
+  sends no notes.
+- **Write:** to the selected slot if it's on this track, else the first empty slot here; a slot
+  on another track shows "Select a clip on this track". An empty slot gets a new clip named
+  "Runner <seed>"; an existing clip loses only its notes on the pitches the device plays,
+  inside the pattern length from the clip start, and is lengthened if shorter.
+- **Look:** Write is dim while Clip is off, accent text and outline while the clip lags the
+  pattern showing, plain when it matches; the pattern view gets a 1 px accent frame while it
+  lags. The message line (68 x 20, above Write) shows "Nothing written yet" (dim), the last
+  Write's outcome until anything changes, or the accent hint; hidden while Clip is off; not
+  stored with the Set.
+- **Tests:** `clip-notes.test.ts`, `clip-write.test.ts` (fake Live with clip slots),
+  `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
+  button press, and the layout of the new controls.
+- **After review (2026-12-08):** a new clip is selected in Live (`live_set view`
+  `highlighted_clip_slot` set by id; checked in the spike). Changing Rate puts the clip behind.
+  The device remembers, per clip, the pitches its last Write put there and clears those too,
+  so a drum whose note changed (by hand or by auto-map) leaves no old notes; this memory is
+  not saved with the Set. The clip is lengthened when the part after its start marker or its
+  loop is shorter than the pattern. If Live makes no clip, the line says "Write failed". Write
+  runs a moment after the press (a Task), because a press from automation or Push arrives as
+  a Live notification. Kept as designed: with Lock off in Clip mode the pattern still changes
+  every cycle, and Write takes the one showing; a highlighted slot on another track shows the
+  hint rather than writing elsewhere.
+- **Re-review (2026-12-08):** a shorter pattern (fewer steps, faster Rate) leaves no old tail:
+  notes the last Write put in a clip are cleared over that Write's length too, and a clip the
+  device made shrinks to the pattern (loop end first, then end marker; checked in the spike).
+  In someone else's clip only the device's old notes go; the clip keeps its length. Write's
+  Task is kept in a module variable (Max may drop an unreferenced Task). Known limits, kept
+  for now: "matches" is tracked for the device, not per clip (Write to clip A, select clip B,
+  and B looks up to date); with Lock off in Clip mode the pattern still changes every cycle
+  (pausing it is a design question for the owner); the device's memory of its notes is lost
+  when the Set reopens.
+- **Owner's Clip/Write fixes (2026-12-08):** these limits are fixed. The device remembers,
+  per clip slot on its track, the notes the last Write put there (pitch and time), the
+  pattern's length and a hash of it, and whether it made the clip; this is saved with the Set
+  (after the "notes mapped" flag; the 8 most recent slots). Write's "up to date" look follows
+  the clip Write would go to now: Live can't observe `highlighted_clip_slot`, so the device
+  watches `selected_scene` and `selected_track` (choosing a slot changes them; spike). Before
+  writing, it removes the drums' notes inside the new pattern (as designed) and exactly the
+  notes its last Write put there, so notes added by hand at an old pitch stay. It shortens
+  only a clip it made that still has the name it gave. It finds its track through any racks
+  (`canonical_parent` until the type is `Track`), so Write works inside a rack. With Lock off,
+  the pattern no longer changes every cycle while Clip is on (the device is silent there):
+  Write takes the pattern showing, and New makes another. The Clip hover text could say so;
+  that wording goes to the design session.
+- **Fourth review (2026-12-08):** a memory now knows its clip by the clip's id this session
+  and, after a Set or preset loads (ids change), by its content: the clip still reaches past
+  the pattern and at least half of the notes written are where they were. A rename keeps the
+  memory; an Undo of the Write, another clip in the slot or memory from another Set doesn't
+  match. A clip moved by a new scene keeps its memory. Notes are kept at their time in the
+  clip with the start marker used, so moving the start marker after a Write still clears the
+  old notes. Only a clip the device made, with its loop and end as the device left them,
+  shrinks. A preset, Hot-Swap or Undo on a running device keeps the session's memory; saved
+  memory only fills slots the session knows nothing of. Hashes stay below 2^24 (pattr floats)
+  and a Write with more than 1024 notes is remembered for the session only. The Write look
+  follows edits, renames and Undo in the target clip (its `notes` and `name` are watched).
+
+## Roll sliders in %: built (2026-12-07)
+
+Roll 1 to 8 are live.sliders from 0 to 100 (unit "%d"); `rollchance` takes percent and stores
+a share of 1, so the engine and saved state are unchanged. A "Roll chance %" label sits above
+the sliders. The golden test in Live (rolls scenario, Roll 2 = 60) passes on Live 11.0.12.
+
+**After review (2026-12-08):** old Sets and presets are converted after all (this replaces the
+2026-12-06 decision), because the owner's "DnB groove" preset (Snare 0.4, Hats 0.2) would load
+with no rolls. The sliders stay float so a 0-to-1 value survives the load. Saved data without
+the "notes mapped" flag is from before v0.2.0: while it loads, a roll value of 1 or less is
+multiplied by 100 (whichever of the sliders and the data Live restores first), the slider
+shows the new value, and the data is stored again so it converts once. Automation recorded on
+the old range isn't converted (CHANGELOG says so).
+
+**Fourth review (2026-12-08):** the device keeps each slider's value as Live sent it. Values
+that came with old data convert: all of them while a Set loads; on a running device (preset,
+Hot-Swap, Undo) those from the 1.5 s before the data and those that arrive while the
+conversion is open. A value the user set earlier stays (Undo to old data doesn't make 1 %
+into 100 %). A newer value replaces a queued conversion, our own value comes back within
+1e-3 (a 32-bit float), and new data during a conversion takes the sliders as they are. The
+data is stored again only if a value converted; old data that converted nothing is stored as
+new before a roll of 1 % or less counts. Deleting the device stops the conversion.
+Checked in Live 11.0.12 the same day: DnB groove loads with Roll 2 = 40, Roll 3 = 20, 32
+steps and Velocity 110; Reset then puts every Live parameter back (Rolls 0, Seed 1234, 16
+steps, Velocity 100), so `pushLiveDefaults` reaches Live's parameters.
+
+**Re-review, checked in Live 11.0.12 (2026-12-08):** a copy of the owner's DnB groove preset
+pointed at the new device first loaded with Roll 2 = 0.4 and Roll 3 = 0.2 on Live's side,
+although the device had converted them inside: Live puts its saved values back over anything a
+slider is set to while the device loads, and `set` never reaches Live. The device now sends
+the converted values to the sliders 1 s after the load (`float`, which Live keeps): Live then
+reads Roll 2 = 40 and Roll 3 = 20, and the stored data ends with the flag, so it converts once.
+A preset recalled on a running device keeps converting for 0.5 s, so sliders arriving after
+its data convert too. The sliders show "%d %%" (e.g. "40 %"). Dev builds saved between the
+flag (594572d) and this change hold 0-to-1 rolls with the flag and don't convert; only matters
+for presets saved while testing v0.2.
+
+## Push banks: built (2026-12-07)
+
+Two banks saved in the patch's parameter list (`parameterbanks`, the way Max stores a
+live.banks setup): **Main** (New, Lock, Busy, Repeats, Length, Velocity, Apply, Write) and
+**Rolls** (Roll 1 to 5, Hits, Where, Volume). Checked in Live 11.0.12 from the device's own
+JavaScript: `get_bank_count` = 2, names Main and Rolls, 8 parameters each. **Adaptation:** the
+handoff names the eighth Rolls dial "Roll Vol"; Roll Velocity keeps its existing short name
+"Volume" instead (it fits Push's 8 characters, and renaming it would change a short name that
+saved automation and mappings show). (Superseded 2026-12-08: the owner asked for Clip on Push, now a third bank.) Clip isn't in a bank (as in the handoff), so on Push the
+Write dial does nothing until Clip is turned on on the device.
+
+**Owner, 2026-12-08:** a third bank, **Clip** (Clip, Write, Steps, Rate), so Write works from
+Push alone. Checked in Live 11.0.12 through the spike: 3 banks, Clip = Clip, Write, Steps,
+Rate.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)
@@ -286,6 +404,11 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
   `property` returns). Deleting the device stops every observer and wait. Still open: a
   v0.1 Set whose notes move marks the Set changed when it opens; a drum with no matching pad
   can land on the lowest free filled pad, whatever its sample.
+- **Fourth review (2026-12-08):** the load window ends on the first mapping that finds filled
+  pads (10 s at most), not after a fixed 2 s. Data restored on a running device (preset,
+  Hot-Swap, Undo) maps to the Rack once it settles: saved notes on filled pads stay when the
+  data says they were mapped, the others map by name. The DnB groove preset is saved as not
+  mapped, so it follows the kit it lands on.
 - **Re-review (2026-12-08):** until the first mapping since the Set or its saved data loaded,
   a mapped device maps in "load" mode (saved notes on filled pads stay), so a Rack, pads or
   data that arrive after `loaded()` can't remap hand-set notes. Until the Follow Rack switch

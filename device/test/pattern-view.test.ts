@@ -128,3 +128,20 @@ describe('pattern view: rule rings and clicks (Rules page)', () => {
     expect(sent).toEqual([['patternclick', view().rows[0].name, 3]]);
   });
 });
+
+describe('pattern view: clip behind', () => {
+  const frame = (behind: boolean) => {
+    const { g, ops } = recorder();
+    api.draw(g, { ...FOUR, behind }, -1, W, H);
+    return ops.filter((o: any) => o.op === 'stroke' && o.args[0] === 0.5 && o.args[2] === W - 1);
+  };
+
+  it('draws a 1 px accent frame round the view when the clip lags the pattern', () => {
+    expect(frame(true)).toHaveLength(1);
+    expect(frame(true)[0].color.slice(0, 3)).toEqual([1, 0.612, 0.227]);
+  });
+
+  it('draws no frame otherwise', () => {
+    expect(frame(false)).toHaveLength(0);
+  });
+});

@@ -505,6 +505,7 @@ function defaultDev() {
     velocity: 100,
     gate: 0.5,
     division: 16,
+    clipMode: false,
     notesMapped: false,
     autoRegen: false,
     rollChance: filled(LIMITS.maxStates, 0),
@@ -571,6 +572,12 @@ function randomSeed() {
 /** Roll params changed: recompute ONLY the roll layer. Sequence untouched. */
 function recomputeRolls() {
   setDev({ rolls: computeRolls(dev.sequence, dev.states, dev.rollChance, dev.roll, dev.activeSeed) });
+  clipChanged();
+}
+
+/** Instant controls changed what Write would write: update the Write look (deferred to the UI thread). */
+function clipChanged() {
+  if (dev.clipMode && dev.ready) outlet(OUT_DISPLAY, "refresh");
 }
 
 /** Params that affect the sequence changed: regenerate or flag as dirty. */
@@ -606,7 +613,51 @@ function serialize() {
     else out = out.concat([r.state, 1, r.multiplier, r.steps.length], r.steps);
   }
   out.push(dev.notesMapped ? 1 : 0); // added in v0.2.0; older data ends before it
+  return out.concat(serializeClipMemory(clipOut.slots)); // v0.2.0: what Write put in each slot
+}
+
+/**
+ * [count, per slot, newest first: key, hash, length, start, device span, created, note count,
+ * pitch, time, ...]. Only numbers, all below 2^24 or plain times, so a float list keeps them.
+ * A Write with more than CLIP_MEMORY_NOTES notes is not saved.
+ */
+function serializeClipMemory(slots) {
+  var keys = [];
+  for (var k in slots) if (slots[k].notes.length <= CLIP_MEMORY_NOTES) keys.push(k);
+  keys.sort(function (a, b) { return slots[b].at - slots[a].at; });
+  var out = [keys.length];
+  for (var j = 0; j < keys.length; j++) {
+    var e = slots[keys[j]];
+    out.push(Number(keys[j]), e.hash, e.length, e.start, e.deviceSpan, e.created ? 1 : 0, e.notes.length);
+    for (var i = 0; i < e.notes.length; i++) out.push(e.notes[i][0], e.notes[i][1]);
+  }
   return out;
+}
+
+/**
+ * Reads what serializeClipMemory wrote, with `next` giving each item. Saved newest first, so
+ * the first entry gets the highest `at`. Bad data gives no memory (the rest of the data stands).
+ */
+function readClipMemory(next) {
+  try {
+    var slots = {};
+    var count = clamp(toInt(next(), 0), 0, CLIP_MEMORY_SLOTS);
+    for (var s = 0; s < count; s++) {
+      var key = String(clamp(toInt(next(), 0), 0, 9999));
+      var hash = toInt(next(), 0) & 0xffffff;
+      var length = Math.max(0, toNum(next(), 0));
+      var start = toNum(next(), 0);
+      var span = Math.max(0, toNum(next(), 0));
+      var created = toInt(next(), 0) === 1;
+      var n = clamp(toInt(next(), 0), 0, CLIP_MEMORY_NOTES);
+      var notes = [];
+      for (var i = 0; i < n; i++) notes.push([clamp(toInt(next(), 0), 0, 127), toNum(next(), 0)]);
+      slots[key] = { hash: hash, length: length, start: start, deviceSpan: span, created: created, clipId: 0, notes: notes, at: count - s };
+    }
+    return slots;
+  } catch (e) {
+    return {};
+  }
 }
 
 /** Parse untrusted list. Returns { ok, states, matrix, rules } or { ok:false, error }. */
@@ -650,8 +701,10 @@ function deserialize(list) {
     }
     // Notes mapped from a Drum Rack yet? Data saved before v0.2.0 has no flag: treat it as
     // mapped, so a saved Set keeps its notes.
-    var mapped = p < list.length ? toInt(next(), 0) === 1 : true;
-    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped };
+    var legacy = p >= list.length;
+    var mapped = legacy ? true : toInt(next(), 0) === 1;
+    var memory = p < list.length ? readClipMemory(next) : {};
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped, legacy: legacy, clipMemory: memory };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -667,9 +720,13 @@ function enforceOneRest(states) {
   });
 }
 
+var echoPending = false; // our own data sent to [pattr]; it comes back once (now or a bit later)
+
 function store() {
   var data = serialize();
   lastStored = data.join(" ");
+  dataLegacy = false;
+  echoPending = true;
   outlet(OUT_STORE, data);
 }
 
@@ -687,7 +744,9 @@ function playAbsStep(abs) {
   setDev({ lastAbsStep: abs });
   if (dev.sequence.length === 0) return;
   var idx = abs % dev.sequence.length;
-  if (idx === 0 && !dev.seeded && dev.playedSinceRegen) {
+  // Unlocked: a fresh pattern every cycle, but not in Clip mode, where the device is silent
+  // and Write takes the pattern showing: it stays put until New.
+  if (idx === 0 && !dev.seeded && dev.playedSinceRegen && !dev.clipMode) {
     regenerateWith(randomSeed()); // unseeded: fresh pattern every cycle
     outlet(OUT_DISPLAY, "refresh"); // UI update deferred to low priority
   }
@@ -697,6 +756,7 @@ function playAbsStep(abs) {
 }
 
 function emitStep(idx) {
+  if (dev.clipMode) return; // Clip mode: the clip plays the notes
   var st = dev.states[dev.sequence[idx]];
   if (!st || st.isRest || st.note < 0) return;
   var len = stepMs();
@@ -973,7 +1033,7 @@ function patternModel() {
     }
     rows.push({ name: dev.states[s].name, color: rows.length, cells: cells });
   }
-  var model = { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, rows: rows };
+  var model = { steps: dev.sequence.length, dirty: dev.dirty && !dev.autoRegen, behind: dev.clipMode && clipWaiting(), rows: rows };
   var overlay = ruleOverlay(rows);
   if (overlay) model.rule = overlay;
   return model;
@@ -1095,6 +1155,7 @@ function refreshUI() {
   if (drumsBox) drumsBox.message("set", n); // follow the drum list; "set" doesn't output
   applyVisibility();
   applyStates();
+  applyClipUI();
   applyDrumColors();
   sendPatternView();
   sendChanceView();
@@ -1352,8 +1413,8 @@ function stopAutomap() {
 
 /** Opens the load window; the first mapping with filled pads closes it, or LOAD_WINDOW_MS. */
 function openLoadWindow() {
+  if (typeof Task === "undefined") return; // nothing could close it
   kit.loadWindow = true;
-  if (typeof Task === "undefined") return;
   if (!kit.windowTask) kit.windowTask = new Task(closeLoadWindow, this);
   kit.windowTask.schedule(LOAD_WINDOW_MS);
 }
@@ -1399,9 +1460,500 @@ function startAutomap() {
 
 /** Max calls this when the device is deleted. */
 function notifydeleted() {
-  if (typeof LiveAPI !== "undefined") stopAutomap();
+  if (writeTask) writeTask.cancel(); // a Write still waiting would act on a deleted device
+  cancelLegacyRolls(); // no slider is sent a value, nothing is stored
+  if (rollValueTask) rollValueTask.cancel();
+  if (typeof LiveAPI === "undefined") return;
+  stopAutomap();
+  unwatchSelection();
 }
 
+
+// ---------------------------------------------------------------------------
+// CLIP OUTPUT: the pattern as clip notes, and Write into the selected clip slot
+// ---------------------------------------------------------------------------
+
+/**
+ * Pure: the pattern of `d` as Live clip notes, in beats from the clip start.
+ * { length, pitches (the notes it owns: not Rest, not off), notes: [{pitch, start_time,
+ * duration, velocity}] }. Rolls become extra notes inside their step; each note ends where
+ * the next hit of the step starts.
+ */
+function clipNotes(d) {
+  var stepBeats = 4 / d.division;
+  var notes = [];
+  var pitches = [];
+  for (var s = 0; s < d.states.length; s++) {
+    var st = d.states[s];
+    if (!st.isRest && st.note >= 0 && pitches.indexOf(st.note) < 0) pitches.push(st.note);
+  }
+  for (var i = 0; i < d.sequence.length; i++) {
+    var state = d.states[d.sequence[i]];
+    if (!state || state.isRest || state.note < 0) continue;
+    var hits = [{ frac: 0, velocity: d.velocity }];
+    var graces = d.rolls[i] || [];
+    for (var g = 0; g < graces.length; g++) {
+      var frac = graces[g].delayFrac;
+      if (frac > hits[hits.length - 1].frac && frac < 1) hits.push({ frac: frac, velocity: clamp(Math.round(d.velocity * graces[g].velScale), 1, 127) });
+    }
+    for (var h = 0; h < hits.length; h++) {
+      var end = h + 1 < hits.length ? hits[h + 1].frac : 1;
+      notes.push({
+        pitch: state.note,
+        start_time: (i + hits[h].frac) * stepBeats,
+        duration: Math.min(d.gate, end - hits[h].frac) * stepBeats,
+        velocity: hits[h].velocity
+      });
+    }
+  }
+  return { length: d.sequence.length * stepBeats, pitches: pitches, notes: notes };
+}
+
+
+// What the device wrote, per clip slot on its track (keyed by slot index), saved with the Set:
+// { hash of the pattern written, length (of the pattern), start (the clip's start marker
+// then), deviceSpan (the loop and end length the device left, 0 = not the device's), created
+// (the device made the clip), clipId (this session only), notes [[pitch, time in the clip],
+// ...], at }. A memory counts only while the slot holds that clip (see entryFor). `target`: the
+// slot Write would go to now ("" = none), `targetOk`: its memory still matches the clip there,
+// `targetError`: why there is no target. An outcome message shows until anything changes.
+var clipOut = { result: null, resultPrint: "", resultKey: "", slots: {}, target: "", targetOk: false, targetError: "" };
+var NOTE_TIME_EPSILON = 1e-3; // beats: note times saved with a Set may come back rounded
+var CLIP_MEMORY_SLOTS = 8; // slots remembered (the most recent Writes)
+var CLIP_MEMORY_NOTES = 1024; // a Write with more notes is remembered this session only
+
+/** The pattern showing, as a comparable string (what Write would write). */
+function clipPrint() {
+  return JSON.stringify(clipNotes(dev));
+}
+
+/**
+ * A short number for a pattern print (djb2), to save with the Set instead of the print. Below
+ * 2^24, so it survives being stored as a 32-bit float.
+ */
+function printHash(text) {
+  var h = 5381;
+  for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h & 0xffffff;
+}
+
+/** Does the clip Write would go to lag behind the pattern showing (or hold nothing of it)? */
+function clipWaiting() {
+  updateTarget(); // the clip there may have been replaced or edited since
+  var entry = clipOut.targetOk ? clipOut.slots[clipOut.target] : null;
+  return !entry || entry.hash !== printHash(clipPrint());
+}
+
+/** The message line: {text, kind: dim | normal | accent}. */
+function clipStatus() {
+  if (clipOut.result && clipOut.resultPrint === clipPrint() && clipOut.resultKey === clipOut.target) return clipOut.result;
+  if (clipOut.targetError) return { text: clipOut.targetError, kind: "dim" };
+  if (!clipOut.targetOk) return { text: "Nothing written yet", kind: "dim" };
+  return { text: "", kind: "normal" };
+}
+
+/**
+ * Path of the track the device is on, also from inside a rack (a chain's parent is a rack,
+ * whose parent is a chain or the track). "" if none.
+ */
+function trackPath() {
+  var path = THIS_TRACK;
+  for (var depth = 0; depth < 12; depth++) {
+    var o = liveApi(path);
+    if (Number(o.id) === 0) return "";
+    if (String(o.type) === "Track") return String(o.unquotedpath);
+    path += " canonical_parent";
+  }
+  return "";
+}
+
+/** The slot Write goes to: the selected one if it's on this track, else the first empty slot here. */
+function clipTarget() {
+  var tp = trackPath();
+  if (!tp) return { error: "Select a clip on this track" };
+  var track = liveApi(tp);
+  var selected = liveApi("live_set view highlighted_clip_slot");
+  if (Number(selected.id) !== 0) {
+    var path = String(selected.unquotedpath);
+    if (Number(liveApi(path + " canonical_parent").id) !== Number(track.id)) return { error: "Select a clip on this track" };
+    return { path: path };
+  }
+  var n = track.getcount("clip_slots");
+  for (var i = 0; i < n; i++) {
+    var slot = tp + " clip_slots " + i;
+    if (Number(liveApi(slot).get("has_clip")) === 0) return { path: liveApi(slot).unquotedpath };
+  }
+  return { error: "No empty slot on this track" };
+}
+
+/** Slot index in a clip slot path ("live_set tracks 2 clip_slots 5" gives "5"). */
+function slotKey(path) {
+  var m = /clip_slots (\d+)/.exec(String(path));
+  return m ? m[1] : "";
+}
+
+function noteKey(pitch, t) { return pitch + "@" + Math.round(t / NOTE_TIME_EPSILON); }
+
+/**
+ * Does `clip` still hold what the Write in `entry` put there? It reaches past the pattern, and
+ * at least half of the notes written are still in place.
+ */
+function holdsWrite(clip, entry) {
+  if (Number(clip.get("end_marker")) < entry.start + entry.length - NOTE_TIME_EPSILON) return false;
+  if (!entry.notes.length) return true;
+  var found = JSON.parse(String(clip.call("get_notes_extended", 0, 128, entry.start, entry.length + 1))).notes || [];
+  var present = {}; // pitch and time, to the nearest 1/1000 beat (one pass, not notes x notes)
+  for (var j = 0; j < found.length; j++) present[noteKey(found[j].pitch, found[j].start_time)] = true;
+  var hits = 0;
+  for (var i = 0; i < entry.notes.length; i++) if (present[noteKey(entry.notes[i][0], entry.notes[i][1])]) hits++;
+  return hits * 2 >= entry.notes.length;
+}
+
+/**
+ * The memory `entry` if the slot at `path` still holds the clip it describes, else null. This
+ * session the clip's id must match (a rename keeps it); after a Set or preset loads (no id
+ * yet) the clip must still hold the notes written. Either way the notes must mostly be there
+ * (an Undo takes them out). The entry returned carries the clip's id.
+ */
+function entryFor(path, entry) {
+  if (!entry) return null;
+  if (Number(liveApi(path).get("has_clip")) === 0) return null;
+  var clip = liveApi(path + " clip");
+  var id = Number(clip.id);
+  if (entry.clipId && entry.clipId !== id) return null;
+  if (!holdsWrite(clip, entry)) return null;
+  return entry.clipId === id ? entry : withChanges(entry, { clipId: id });
+}
+
+/**
+ * The memory of the clip in the slot at `path` (slot `key`): {entry, from (the slot it was
+ * kept under)}. A clip moved to another slot this session (a scene inserted above it) is found
+ * by its id.
+ */
+function memoryAt(path, key, slots) {
+  var direct = entryFor(path, slots[key] || null);
+  if (direct) return { entry: direct, from: key };
+  if (Number(liveApi(path).get("has_clip")) === 0) return { entry: null, from: "" };
+  var id = Number(liveApi(path + " clip").id);
+  for (var k in slots) {
+    if (k === key || slots[k].clipId !== id) continue;
+    var moved = entryFor(path, slots[k]);
+    if (moved) return { entry: moved, from: k };
+  }
+  return { entry: null, from: "" };
+}
+
+/** `slots` with the memory found by memoryAt kept under `key` (where its clip is now). */
+function movedTo(slots, key, found) {
+  if (!found.entry) return slots;
+  var out = withoutSlot(slots, found.from);
+  out[key] = found.entry;
+  return out;
+}
+
+/**
+ * `slots` before a Write into slot `key`: a memory still kept there for a clip that has moved
+ * (a scene inserted above it) follows its clip to the slot it is in now.
+ */
+function displaced(slots, key) {
+  var e = slots[key];
+  if (!e || !e.clipId) return slots;
+  var out = withoutSlot(slots, key);
+  var tp = trackPath();
+  if (!tp) return out;
+  var n = liveApi(tp).getcount("clip_slots");
+  for (var i = 0; i < n; i++) {
+    var path = tp + " clip_slots " + i;
+    if (String(i) === key || out[String(i)] || Number(liveApi(path).get("has_clip")) === 0) continue;
+    if (Number(liveApi(path + " clip").id) === e.clipId) {
+      out[String(i)] = e;
+      break;
+    }
+  }
+  return out;
+}
+
+/** Where Write would go now: {key, path, entry (its memory, if it matches), from, error}. */
+function currentTarget() {
+  if (typeof LiveAPI === "undefined") return { key: "", entry: null, error: "" };
+  try {
+    var t = clipTarget();
+    if (t.error) return { key: "", entry: null, error: t.error };
+    var key = slotKey(t.path);
+    var found = memoryAt(t.path, key, clipOut.slots);
+    return { key: key, path: t.path, entry: found.entry, from: found.from, error: "" };
+  } catch (e) {
+    return { key: "", entry: null, error: "" };
+  }
+}
+
+/** Slots without `key` (the memory of a clip that is gone). */
+function withoutSlot(slots, key) {
+  var out = {};
+  for (var k in slots) if (k !== key) out[k] = slots[k];
+  return out;
+}
+
+/** Brings the target and its memory up to date with Live; true if the look changed. */
+function updateTarget() {
+  var t = currentTarget();
+  watchTargetSlot(t.path || "");
+  var ok = !!t.entry;
+  var slots = clipOut.slots;
+  if (t.entry && t.entry !== slots[t.key]) slots = movedTo(slots, t.key, t); // its id found, or it moved
+  var changed = t.key !== clipOut.target || ok !== clipOut.targetOk || t.error !== clipOut.targetError;
+  var lost = clipOut.targetOk && !ok && t.key === clipOut.target; // that clip is gone or replaced
+  clipOut = withChanges(clipOut, { slots: slots, target: t.key, targetOk: ok, targetError: t.error, result: lost ? null : clipOut.result });
+  return changed;
+}
+
+/** Live's selected slot (or the clip in it) changed: the Write look follows. */
+function selectionChanged() {
+  if (updateTarget() && dev.clipMode) outlet(OUT_DISPLAY, "refresh");
+}
+
+var clipWatchers = [];
+var slotWatcher = { key: "", apis: [] };
+
+/**
+ * Watches the target slot gaining or losing a clip, and the clip there being edited or
+ * renamed (an Undo of a Write, a clip dropped over it): the Write look follows.
+ */
+function watchTargetSlot(path) {
+  if (typeof LiveAPI === "undefined") return;
+  var clipId = path && Number(liveApi(path).get("has_clip")) !== 0 ? Number(liveApi(path + " clip").id) : 0;
+  var key = path ? path + "|" + clipId : "";
+  if (key === slotWatcher.key) return;
+  stopSlotWatcher();
+  slotWatcher = { key: key, apis: [] };
+  if (!path) return;
+  var settingUp = true;
+  var apis = [];
+  var watch = function (target, prop) {
+    var o = new LiveAPI(function () { if (!settingUp) selectionChanged(); }, target);
+    o.property = prop;
+    apis.push(o);
+  };
+  watch(path, "has_clip");
+  if (clipId) {
+    watch("id " + clipId, "notes");
+    watch("id " + clipId, "name");
+  }
+  settingUp = false;
+  slotWatcher = { key: key, apis: apis };
+}
+
+function stopSlotWatcher() {
+  for (var i = 0; i < slotWatcher.apis.length; i++) slotWatcher.apis[i].property = "";
+  slotWatcher = { key: "", apis: [] };
+}
+
+function unwatchSelection() {
+  for (var i = 0; i < clipWatchers.length; i++) clipWatchers[i].property = "";
+  clipWatchers = [];
+  stopSlotWatcher();
+}
+
+/**
+ * Watches Live's selected clip slot (Live only). Live can't observe highlighted_clip_slot
+ * itself; choosing a slot changes the selected scene or track, which it can (spike, 11.0.12).
+ */
+function watchSelection() {
+  if (typeof LiveAPI === "undefined") return;
+  unwatchSelection();
+  var props = ["selected_scene", "selected_track"];
+  for (var i = 0; i < props.length; i++) {
+    var o = new LiveAPI(function () { selectionChanged(); }, "live_set view");
+    o.property = props[i];
+    clipWatchers.push(o);
+  }
+  selectionChanged();
+}
+
+function shifted(notes, by) {
+  return notes.map(function (n) { return { pitch: n.pitch, start_time: n.start_time + by, duration: n.duration, velocity: n.velocity }; });
+}
+
+/** Shows the slot at `path` as selected in Live (a new clip is selected, as after a click). */
+function selectSlot(path) {
+  liveApi("live_set view").set("highlighted_clip_slot", "id", Number(liveApi(path).id));
+}
+
+/** A memory entry for what was just written into a clip from `start`. */
+function memoryEntry(out, start, info) {
+  var notes = [];
+  for (var i = 0; i < out.notes.length; i++) notes.push([out.notes[i].pitch, start + out.notes[i].start_time]);
+  return { hash: printHash(JSON.stringify(out)), length: out.length, start: start, deviceSpan: info.deviceSpan, created: info.created, clipId: info.clipId, notes: notes, at: ++clipWrites };
+}
+
+var clipWrites = 0; // counts Writes, to keep only the most recent slots
+
+function newestWrite(slots) {
+  var at = 0;
+  for (var k in slots) at = Math.max(at, slots[k].at);
+  return at;
+}
+
+/**
+ * Saved memory with this session's kept over it: its Writes (entries that know their clip's
+ * id), and with `all` every entry. The CLIP_MEMORY_SLOTS most recent are kept.
+ */
+function withSessionWrites(saved, session, all) {
+  var merged = {};
+  for (var k in saved) merged[k] = saved[k];
+  for (var s in session) if (all || session[s].clipId) merged[s] = session[s];
+  var keys = [];
+  for (var m in merged) keys.push(m);
+  keys.sort(function (a, b) { return merged[b].at - merged[a].at; });
+  var out = {};
+  for (var j = 0; j < keys.length && j < CLIP_MEMORY_SLOTS; j++) out[keys[j]] = merged[keys[j]];
+  return out;
+}
+
+/** `from` with `key` set to `entry`, keeping the CLIP_MEMORY_SLOTS most recent. */
+function rememberSlot(from, key, entry) {
+  var keys = [];
+  var slots = {};
+  for (var k in from) if (k !== key) keys.push(k);
+  keys.sort(function (a, b) { return from[b].at - from[a].at; });
+  for (var j = 0; j < keys.length && j < CLIP_MEMORY_SLOTS - 1; j++) slots[keys[j]] = from[keys[j]];
+  slots[key] = entry;
+  return slots;
+}
+
+/** Did the last Write here put this note in (same pitch, same time in the clip)? */
+function wroteNote(before, pitch, t) {
+  if (!before) return false;
+  for (var i = 0; i < before.notes.length; i++) {
+    if (before.notes[i][0] === pitch && Math.abs(before.notes[i][1] - t) < NOTE_TIME_EPSILON) return true;
+  }
+  return false;
+}
+
+/**
+ * Should this clip note go before writing? Notes on the drums' pitches inside the new pattern
+ * (the design: the drums' notes are replaced), and the notes the last Write here put in,
+ * wherever they are (a shorter pattern leaves no old tail; a drum whose note changed leaves no
+ * old notes, nor does moving the start marker). Notes added by hand at an old pitch stay. `t`
+ * is the note's time in the clip, `start` where the new pattern begins.
+ */
+function clearsNote(pitch, t, out, start, before) {
+  if (out.pitches.indexOf(pitch) >= 0 && t > start - NOTE_TIME_EPSILON && t < start + out.length) return true;
+  return wroteNote(before, pitch, t);
+}
+
+function near(a, b) { return Math.abs(a - b) < NOTE_TIME_EPSILON; }
+
+/**
+ * Writes `out` (from clipNotes) into the clip slot at `path`; returns {text, entry} (the memory
+ * entry for the slot). `before`: the slot's memory, only if it still matches the clip (entryFor).
+ * The pattern goes from the clip's start marker; the clip is lengthened when the part after
+ * the start marker, or its loop, is shorter than the pattern. A clip the device made is
+ * shortened to a shorter pattern only while its loop and end are as the device left them
+ * (a clip lengthened by hand keeps its length).
+ */
+function writeClip(path, out, before) {
+  var slot = liveApi(path);
+  if (Number(slot.get("has_clip")) === 0) {
+    slot.call("create_clip", out.length);
+    var fresh = liveApi(path + " clip");
+    if (Number(fresh.id) === 0) throw new Error("Live made no clip");
+    fresh.set("name", "Runner " + dev.activeSeed);
+    if (out.notes.length) fresh.call("add_new_notes", { notes: out.notes });
+    selectSlot(path);
+    return { text: "New clip created", entry: memoryEntry(out, 0, { created: true, clipId: Number(fresh.id), deviceSpan: out.length }) };
+  }
+  var clip = liveApi(path + " clip");
+  var start = Number(clip.get("start_marker"));
+  var loopStart = Number(clip.get("loop_start"));
+  var endSpan = Number(clip.get("end_marker")) - start;
+  var loopSpan = Number(clip.get("loop_end")) - loopStart;
+  var asLeft = !!before && before.deviceSpan > 0 && near(loopSpan, before.deviceSpan) && near(endSpan, before.deviceSpan);
+  var lengthened = endSpan < out.length || loopSpan < out.length;
+  var shrunk = asLeft && before.created && !lengthened && out.length < before.deviceSpan;
+  if (endSpan < out.length) clip.set("end_marker", start + out.length);
+  if (loopSpan < out.length) clip.set("loop_end", loopStart + out.length);
+  if (shrunk) {
+    clip.set("loop_end", loopStart + out.length); // loop first: the end may not pass it
+    clip.set("end_marker", start + out.length);
+  }
+  var from = before ? Math.min(start, before.start) : start;
+  var to = Math.max(start + out.length, before ? before.start + before.length : 0) + 1;
+  var old = JSON.parse(String(clip.call("get_notes_extended", 0, 128, from, to - from))).notes || [];
+  var ids = [];
+  for (var i = 0; i < old.length; i++) {
+    if (clearsNote(old[i].pitch, old[i].start_time, out, start, before)) ids.push(old[i].note_id);
+  }
+  if (ids.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(ids));
+  if (out.notes.length) clip.call("add_new_notes", { notes: shifted(out.notes, start) });
+  var loopNow = Number(clip.get("loop_end")) - loopStart;
+  var endNow = Number(clip.get("end_marker")) - start;
+  var deviceSet = lengthened || shrunk || asLeft;
+  var info = { created: !!before && before.created, clipId: Number(clip.id), deviceSpan: deviceSet && near(loopNow, endNow) ? loopNow : 0 };
+  return { text: lengthened ? "Clip lengthened" : "Written to clip", entry: memoryEntry(out, start, info) };
+}
+
+/**
+ * write <1>: from the Write button (0 = release). Only in Clip mode. Deferred a moment in Max:
+ * a press from automation or Push arrives as a Live notification, and Live refuses changes
+ * made from inside one.
+ */
+var writeTask = null;
+
+function write(v) {
+  if (toInt(v, 1) === 0 || !dev.clipMode || typeof LiveAPI === "undefined") return;
+  if (typeof Task === "undefined") return writeNow();
+  if (!writeTask) writeTask = new Task(writeNow, this); // kept: Max may drop an unreferenced Task
+  writeTask.schedule(0);
+}
+
+function writeNow() {
+  if (!dev.clipMode) return;
+  var print = clipPrint();
+  try {
+    var target = clipTarget();
+    if (target.error) {
+      clipOut = withChanges(clipOut, { result: { text: target.error, kind: "accent" }, resultPrint: print, resultKey: "", target: "", targetOk: false, targetError: target.error });
+    } else {
+      var key = slotKey(target.path);
+      var found = memoryAt(target.path, key, clipOut.slots);
+      var done = writeClip(target.path, clipNotes(dev), found.entry);
+      var slots = found.entry ? withoutSlot(clipOut.slots, found.from) : displaced(clipOut.slots, key);
+      clipOut = { result: { text: done.text, kind: "normal" }, resultPrint: print, resultKey: key, slots: rememberSlot(slots, key, done.entry), target: key, targetOk: true, targetError: "" };
+      store(); // the memory of what was written is saved with the Set
+    }
+  } catch (e) {
+    post("Seed Runner: Write failed: " + e.message + "\n");
+    clipOut = withChanges(clipOut, { result: { text: "Write failed", kind: "accent" }, resultPrint: print, resultKey: clipOut.target });
+  }
+  applyClipUI();
+  sendPatternView();
+}
+
+/** clipmode <0|1>: from the Clip toggle. On = the device is silent and Write is active. */
+function clipmode(v) {
+  setDev({ clipMode: toInt(v, 0) !== 0 });
+  applyClipUI();
+  sendPatternView();
+}
+
+/** Write button look and the message line (UI thread only). */
+function applyClipUI() {
+  if (!self.patcher) return;
+  var writeButton = findLive("Write");
+  var waiting = dev.clipMode && clipWaiting();
+  if (writeButton) {
+    setColor(writeButton, "textcolor", !dev.clipMode ? COLOR_DIM : waiting ? COLOR_ACCENT : COLOR_TEXT);
+    setColor(writeButton, "bordercolor", waiting ? COLOR_ACCENT : COLOR_NONE);
+  }
+  var line = self.patcher.getnamed("ui_lbl_clipmsg");
+  if (line) {
+    var st = clipStatus();
+    line.message("hidden", dev.clipMode ? 0 : 1);
+    line.message("set", st.text);
+    setColor(line, "textcolor", st.kind === "accent" ? COLOR_ACCENT : st.kind === "dim" ? COLOR_DIM : COLOR_TEXT);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // MESSAGE HANDLERS (Max calls the global function named like the message)
@@ -1413,7 +1965,9 @@ function loaded() {
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   refreshUI();
+  legacyRollsLoaded();
   startAutomap();
+  watchSelection();
 }
 
 /**
@@ -1421,8 +1975,10 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
+  cancelLegacyRolls();
+  rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
   regenerateWith(dev.seed);
   store();
   retimeClock();
@@ -1529,10 +2085,12 @@ function autoregen(v) {
 
 function velocity(v) {
   setDev({ velocity: clamp(toInt(v, 100), 1, 127) });
+  clipChanged();
 }
 
 function gate(v) {
   setDev({ gate: clamp(toNum(v, 0.5), 0.01, 1) });
+  clipChanged();
 }
 
 /** Step size as note division: 4, 8, 16 or 32. Also retimes the [metro]. */
@@ -1544,6 +2102,7 @@ function rate(v) {
   }
   setDev({ division: d, lastAbsStep: -1 });
   retimeClock();
+  clipChanged(); // the notes' timing changed: the clip is behind
 }
 
 /** Keep [metro] interval and grid quantize equal to the step division. */
@@ -1684,12 +2243,33 @@ function staterest(i, v) {
 
 // ---- roll layer -------------------------------------------------------------
 
-/** rollchance <slot 0-based> <0..1> */
+// The Roll sliders are too narrow for Live to show their value: while one moves, the name
+// under it shows the value instead, and the name comes back a moment after the last move.
+var ROLL_VALUE_MS = 1000;
+var rollValueTask = null; // kept: Max may drop an unreferenced Task
+
+function showRollValue(i, percent) {
+  if (!dev.ready || i >= dev.states.length || typeof Task === "undefined") return;
+  uiSet("roll_name_" + i, Math.round(clamp(percent, 0, 100)) + "%");
+  rollValueTask = later(rollValueTask, showRollNames, ROLL_VALUE_MS);
+}
+
+function showRollNames() {
+  for (var r = 0; r < dev.states.length && r < LIMITS.uiStates; r++) uiSet("roll_name_" + r, dev.states[r].name.slice(0, 4));
+}
+
+/** rollchance <i> <0..100>: from the Roll sliders (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
-  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(toNum(v, 0), 0, 1)) });
+  var raw = toNum(v, 0);
+  var percent = legacyRollValue(i, raw);
+  rollRaw = replaceAt(rollRaw, i, raw);
+  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
+  showRollValue(i, percent);
+  // Old data that converted nothing is still old: save it as new before a 1 % or less counts.
+  if (dataLegacy && !legacyRolls && raw > 0 && raw <= 1) store();
 }
 
 function rollcount(v) {
@@ -1878,7 +2458,12 @@ function list() {
     post("markov.js: lists belong in the right inlet (pattr)\n");
     return;
   }
-  if (args.join(" ") === lastStored) return; // our own value echoed back
+  // Our own value echoed back. The same data from a preset or Undo still ends a conversion.
+  if (args.join(" ") === lastStored && (echoPending || !legacyRolls)) {
+    echoPending = false;
+    return;
+  }
+  echoPending = false;
   var res = deserialize(args);
   if (!res.ok) {
     post("markov.js: could not restore saved data: " + res.error + "\n");
@@ -1886,8 +2471,169 @@ function list() {
   }
   lastStored = args.join(" ");
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
+  // running device keeps it, and saved memory only fills slots the session knows nothing of
+  // (data that comes late in a Set load; a memory that doesn't fit its clip is never used).
+  clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+  clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots, !loading()), targetOk: false });
   mapRestored();
+  if (dev.ready) selectionChanged();
+  dataLegacy = res.legacy;
+  if (res.legacy) convertLegacyRolls();
+  else if (legacyRolls) undoLegacyRolls(); // a newer preset wins over old values still on their way
   if (dev.ready) regenerate();
+}
+
+// ---- roll chances saved before v0.2.0 (0 to 1, now 0 to 100 %) -------------------------
+// Live restores the Roll sliders and the saved data in either order when a Set or preset
+// loads. Data saved before v0.2.0 has no "notes mapped" flag at its end: a roll value of 1 or
+// less that came with it is an old 0-to-1 value and is shown and used as percent. Values that
+// came with it: every value while the Set loads; on a running device (preset, Hot-Swap, Undo)
+// values that arrived in the moment before the data, and those after it while the conversion
+// is open. A value the user set earlier stays as it is (Undo to old data doesn't multiply a
+// 1 % by 100). Automation recorded on the old range can't be converted.
+
+var rollRaw = filled(LIMITS.maxStates, 0); // each Roll slider's value as Live sent it (percent)
+var rollFresh = filled(LIMITS.maxStates, false); // arrived with a restore (may be old)
+var legacyRolls = false; // old data restored: converting
+var dataLegacy = false; // the data the device holds is old (nothing stored since)
+var rollsConverted = false; // a value was converted in this conversion
+
+function legacyPercent(v) { return v > 0 && v <= 1 ? v * 100 : v; }
+
+// Converted values go to the sliders once the device has loaded, a moment after Live has put
+// back the values it saved (it does so over anything a slider is set to while the device
+// loads, seen in Live 11.0.12; a "set", with no output, doesn't reach Live's parameter at
+// all). The conversion then stays open a moment: an old value Live puts back late converts
+// again. Our own value coming back from a slider is taken as is (1 % stays 1 %).
+var SHOW_ROLLS_MS = 300; // after load (or after an old preset is recalled on a running device)
+var LEGACY_WINDOW_MS = 500; // after the values are shown
+var FRESH_ROLL_MS = 1500; // a slider value this recent may belong to data still on its way
+var ECHO_TOLERANCE = 1e-3; // a value comes back from a slider as a 32-bit float
+var rollsToShow = {}; // slider index -> percent
+var rollsShown = {}; // slider index -> percent we sent (its echo is not converted again)
+var showRollsTask = null; // tasks kept in variables: Max may drop an unreferenced Task
+var legacyTask = null;
+var freshTask = null;
+
+function later(task, fn, ms) {
+  if (typeof Task === "undefined") { fn(); return task; }
+  var t = task || new Task(fn, this);
+  t.schedule(ms);
+  return t;
+}
+
+/** `obj` without `key`. */
+function withoutKey(obj, key) {
+  var out = {};
+  for (var k in obj) if (k !== String(key)) out[k] = obj[k];
+  return out;
+}
+
+/** Queues a converted roll value for its slider (none = take it off the queue). */
+function showRoll(i, percent) {
+  var next = withoutKey(rollsToShow, i);
+  if (percent !== null) {
+    next[i] = percent;
+    rollsConverted = true;
+  }
+  rollsToShow = next;
+}
+
+/** Shows the queued values in a moment; the conversion stays open until they are shown. */
+function scheduleShowRolls() {
+  if (!dev.ready) return;
+  if (legacyTask) legacyTask.cancel();
+  showRollsTask = later(showRollsTask, showRollsNow, SHOW_ROLLS_MS);
+}
+
+function showRollsNow() {
+  var list = rollsToShow;
+  rollsToShow = {};
+  for (var i in list) {
+    rollsShown[i] = list[i];
+    var slider = findLive("Roll " + (Number(i) + 1));
+    if (slider) slider.message("float", list[i]); // sends it back: rollchance takes it as is
+  }
+  legacyTask = later(legacyTask, finishLegacyRolls, LEGACY_WINDOW_MS);
+}
+
+/** Old data restored: convert the slider values that came with it; later ones convert on arrival. */
+function convertLegacyRolls() {
+  legacyRolls = true;
+  var chances = dev.rollChance.slice();
+  for (var i = 0; i < chances.length; i++) {
+    var percent = legacyPercent(rollRaw[i]);
+    if (rollFresh[i] && percent !== rollRaw[i]) {
+      chances[i] = percent / 100;
+      showRoll(i, percent);
+    }
+  }
+  setDev({ rollChance: chances });
+  scheduleShowRolls();
+}
+
+/** From loaded(): show the converted values; values from now on are the user's. */
+function legacyRollsLoaded() {
+  if (legacyRolls) scheduleShowRolls();
+  else if (rollFresh.indexOf(true) >= 0) freshTask = later(freshTask, forgetFreshRolls, FRESH_ROLL_MS);
+}
+
+function forgetFreshRolls() {
+  if (!dev.ready || legacyRolls) return; // still loading, or converting: they may be old
+  rollFresh = filled(LIMITS.maxStates, false);
+}
+
+function isEcho(i, raw) {
+  return rollsShown.hasOwnProperty(String(i)) && Math.abs(rollsShown[i] - raw) < ECHO_TOLERANCE;
+}
+
+/** The value to use for a slider value `raw` that just arrived (percent). */
+function legacyRollValue(i, raw) {
+  if (isEcho(i, raw)) {
+    rollFresh = replaceAt(rollFresh, i, false);
+    return raw;
+  }
+  rollFresh = replaceAt(rollFresh, i, true);
+  if (!legacyRolls) {
+    if (dev.ready) freshTask = later(freshTask, forgetFreshRolls, FRESH_ROLL_MS);
+    return raw;
+  }
+  var converted = legacyPercent(raw);
+  showRoll(i, converted === raw ? null : converted); // the newest value wins over a queued one
+  if (converted !== raw) scheduleShowRolls();
+  return converted;
+}
+
+/** Stops any conversion under way (Reset, delete). */
+function cancelLegacyRolls() {
+  legacyRolls = false;
+  rollsConverted = false;
+  rollsToShow = {};
+  rollsShown = {};
+  rollFresh = filled(LIMITS.maxStates, false);
+  if (showRollsTask) showRollsTask.cancel();
+  if (legacyTask) legacyTask.cancel();
+  if (freshTask) freshTask.cancel();
+}
+
+/** New data came while old data was converting: the sliders' values count as they are. */
+function undoLegacyRolls() {
+  cancelLegacyRolls();
+  var chances = rollRaw.map(function (raw) { return clamp(raw / 100, 0, 1); });
+  setDev({ rollChance: chances }); // list() regenerates with them (the states may have changed)
+}
+
+/** Closes the conversion; saves the data again (with the flag) if a value was converted. */
+function finishLegacyRolls() {
+  if (!legacyRolls) return;
+  var converted = rollsConverted;
+  legacyRolls = false;
+  rollsConverted = false;
+  rollsShown = {};
+  rollFresh = filled(LIMITS.maxStates, false);
+  recomputeRolls();
+  if (converted) store(); // so the values convert only once; nothing changed, nothing stored
 }
 
 // ---- debugging --------------------------------------------------------------
@@ -1937,6 +2683,11 @@ if (typeof module !== "undefined" && module.exports) {
     rulesModel: rulesModel,
     PANEL_WIDTHS: PANEL_WIDTHS,
     slotOf: slotOf,
-    mapNotesToPads: mapNotesToPads
+    mapNotesToPads: mapNotesToPads,
+    clipNotes: clipNotes,
+    clipStatus: clipStatus,
+    clipWaiting: clipWaiting,
+    clipMemory: function () { return clipOut.slots; },
+    inLoadWindow: function () { return kit.loadWindow; }
   };
 }

@@ -37,14 +37,16 @@ const DR_START_X = X0 + 170;
 
 /** live.* controls by Long Name. */
 export const CONTROLS = {
-  // Generate column (0-84)
-  'New Seed': [8, 6, 68, 30],
-  Seed: [24, 41, 52, 16], // fits 8 digits (largest seed 16777215)
-  Seeded: [8, 62, 68, 16],
-  Regenerate: [8, 83, 40, 16],
-  'Auto Regen': [52, 83, 24, 16],
-  Steps: [8, 114, 28, 16],
-  Rate: [40, 114, 38, 16],
+  // Generate column (0-84), v0.2.0 handoff: docs/design/HANDOFF_V0_2_0.md section 2
+  'New Seed': [8, 6, 68, 22],
+  Seed: [24, 32, 52, 16], // 52 wide, not the handoff's 44: fits 8 digits (largest seed 16777215)
+  Seeded: [8, 52, 68, 16],
+  Regenerate: [8, 72, 40, 16],
+  'Auto Regen': [52, 72, 24, 16],
+  Steps: [8, 103, 32, 16],
+  Rate: [44, 103, 32, 16],
+  Write: [8, 149, 40, 14],
+  Clip: [52, 149, 24, 14],
   // Feel column (85-176)
   Density: [86, 6, 44, 48],
   Stickiness: [131, 6, 44, 48],
@@ -78,12 +80,22 @@ export const CONVERT = {
   Normalize: { maxclass: 'live.text', mode: 0, text: 'Even out' },
   Reset: { maxclass: 'live.text', mode: 0, text: 'Reset' },
 };
-for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider' };
+/** Roll sliders read 0 to 100 (whole numbers, "%d"); markov.js divides by 100. */
+// Float, not int: a Set or preset saved before v0.2.0 holds 0-to-1 values, which an int slider
+// would round to 0 before markov.js can convert them (see convertLegacyRolls).
+export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 9, parameter_units: '%d %%' };
+for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider', valueof: ROLL_PERCENT };
 
-/** New live.text toggles: the fold-out switches, wired through `prepend <message>` into markov.js. */
+/**
+ * New live.text controls, wired through `prepend <message>` into markov.js: the fold-out
+ * switches (stored, not automatable), the Clip toggle (automatable) and the Write button
+ * (mode 0: a momentary button; automatable so Push can press it).
+ */
 export const NEW_TOGGLES = [
   { longName: 'Pattern', text: 'Pattern', message: 'pattern', varname: 'panel_pattern' },
   { longName: 'Edit', text: 'Edit', message: 'edit', varname: 'panel_edit' },
+  { longName: 'Clip', text: 'Clip', message: 'clipmode', varname: 'clip_toggle', automatable: true },
+  { longName: 'Write', text: 'Write', message: 'write', varname: 'write_button', mode: 0, automatable: true },
 ];
 
 /** Roll sliders show the drum's name in a label below instead of "Roll 1". */
@@ -157,13 +169,16 @@ export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [2, 42, 22, 14] },
-  { id: 'steps', page: null, text: 'Steps', rect: [6, 99, 32, 14] },
-  { id: 'rate', page: null, text: 'Rate', rect: [38, 99, 38, 14] },
+  { id: 'seed', page: null, text: 'Seed', rect: [4, 33, 20, 14] },
+  { id: 'steps', page: null, text: 'Steps', rect: [6, 90, 34, 12], size: 8 },
+  { id: 'rate', page: null, text: 'Rate', rect: [42, 90, 34, 12], size: 8 },
+  // Clip output message line, filled and shown by markov.js in Clip mode
+  { id: 'clipmsg', page: null, text: '', rect: [8, 125, 68, 20], size: 8 },
   // Chance page
   { id: 'title', page: 'chance', text: 'Next drum after\u2026', rect: [X0, TOP + 1, 110, 12] },
   // Rolls page
   { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
+  { id: 'rollpct', page: 'rolls', text: 'Roll chance %', rect: [X0, TOP + 1, 100, 12], size: 8 },
   // Drums page
   { id: 'name', page: 'drums', text: 'Name', rect: [DR_NAME_X, TOP, 70, 11], size: 8 },
   { id: 'note', page: 'drums', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },
@@ -215,3 +230,15 @@ export const FIELD_STYLE = {
   activebgcolor: [0.18, 0.18, 0.18, 1],
   bordercolor: [0.18, 0.18, 0.18, 1],
 };
+
+/**
+ * Push banks (design handoff section 5), by Long Name in encoder order. Stored in the patch's
+ * parameter list as "parameterbanks", the way Max saves a live.banks setup. Short names stay
+ * as they are (Roll Velocity shows "Volume", which fits Push's 8 characters).
+ */
+export const PUSH_BANKS = [
+  { name: 'Main', parameters: ['New Seed', 'Seeded', 'Density', 'Stickiness', 'Gate', 'Velocity', 'Regenerate', 'Write'] },
+  { name: 'Rolls', parameters: ['Roll 1', 'Roll 2', 'Roll 3', 'Roll 4', 'Roll 5', 'Roll Count', 'Roll Offset', 'Roll Velocity'] },
+  // Owner, 2026-12-08: Clip on Push too, so Write works from Push alone (the handoff had no Clip).
+  { name: 'Clip', parameters: ['Clip', 'Write', 'Steps', 'Rate'] },
+];

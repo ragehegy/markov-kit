@@ -32,7 +32,7 @@ owner's Mac (Live 11.0.12, 2026-12-06) the average was 1 to 3 ms and the worst 1
 smaller audio buffer (Preferences > Audio) tightens it.
 
 Scenarios (in `scripts/live-test-lib.mjs`): **factory** (seed 1234, factory settings) and
-**rolls** (Roll 2 = 0.6, Hits 2, which adds grace notes after Snare hits).
+**rolls** (Roll 2 = 60 %, Hits 2, which adds grace notes after Snare hits).
 
 ## One-time setup
 
@@ -43,7 +43,7 @@ Scenarios (in `scripts/live-test-lib.mjs`): **factory** (seed 1234, factory sett
 3. In **Preferences > Link, Tempo & MIDI**, pick **SeedRunnerHarness** in a free **Control
    Surface** slot. Input and Output stay "None".
 4. Make sure the current `device/Seed Runner.amxd` is in your User Library
-   (`npm run build:device -- --install` on macOS; on Windows, copy it to
+   (`npm run build:device` on macOS; on Windows, copy it to
    `User Library\Presets\MIDI Effects\Max MIDI Effect`).
 
 `npm run test:live -- ping` should then answer with the harness and Live versions.

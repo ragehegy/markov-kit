@@ -98,7 +98,7 @@ Perc  ..x.............
 
 ## Snare drags
 
-In the **Rolls** tab: the **Snare** slider to `0.6`, **Hits** to `2`. Some snare hits get two
+In the **Rolls** tab: the **Snare** slider to `60 %`, **Hits** to `2`. Some snare hits get two
 quick extra hits after them (`r`). The drums themselves don't change.
 
 ```

@@ -24,6 +24,8 @@ export const CONTROLS = {
   'Roll Velocity': { shortName: 'Volume', title: 'Roll Volume', text: 'How loud the roll is, compared with the main hit.' },
   'Remove Rule': { shortName: 'Remove Rule', title: 'Remove Rule', text: 'Delete the selected rule.' },
   'Clear Rules': { shortName: 'Clear Rules', title: 'Clear all rules', text: 'Delete all rules.' },
+  Clip: { shortName: 'Clip', title: 'Clip', text: 'Off: the device plays the pattern. On: the device is silent; press Write to put the pattern into a clip.' },
+  Write: { shortName: 'Write', title: 'Write', text: 'Write the pattern into the clip selected on this track. Only its notes are replaced, and a shorter clip is lengthened. On an empty slot, a new clip is made. Live\'s Undo takes it back.' },
   Pattern: { shortName: 'Pattern', title: 'Pattern', text: 'Show or hide the pattern view next to the controls.' },
   Edit: { shortName: 'Edit', title: 'Edit', text: 'Show or hide the editor: the chance table, rolls, rules and the notes.' },
   'Chance Mode': { shortName: 'Mode', title: 'Size | Edge', text: 'Size: drag a segment, the row rebalances. Edge: drag the border between two neighbours; only those two change.' },
@@ -34,7 +36,7 @@ for (let i = 1; i <= 8; i += 1) {
   CONTROLS[`Roll ${i}`] = {
     shortName: `Roll ${i}`,
     title: `Roll ${i}`,
-    text: `Chance that note ${i} is followed by a quick roll, like a drag or flam. 0 = never, 1 = every time.`,
+    text: `Roll chance for note ${i}, in %: how often it is followed by a quick roll, like a drag or flam. 0 = never, 100 = every time.`,
   };
 }
 

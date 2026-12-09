@@ -135,9 +135,50 @@ function tick1() {
   trackPath = attempt("track path", function () { return api("this_device canonical_parent").unquotedpath; });
   attempt("live version", function () { var a = api("live_app"); return a.call("get_major_version") + "." + a.call("get_minor_version") + "." + a.call("get_bugfix_version"); });
   attempt("song has begin_undo_step", function () { return String(api("live_set").info).indexOf("begin_undo_step") >= 0; });
+  attempt("push banks", function () {
+    var d = api("this_device"), n = Number(d.call("get_bank_count")), out = [];
+    for (var b = 0; b < n; b++) out.push([String(d.call("get_bank_name", b)), String(d.call("get_bank_parameters", b))]);
+    return { count: n, banks: out };
+  });
   attempt("highlighted_clip_slot", function () { return api("live_set view highlighted_clip_slot").unquotedpath; });
   attempt("create_clip 4 beats", function () { api(trackPath + " clip_slots 0").call("create_clip", 4); });
   clipPath = trackPath + " clip_slots 0 clip";
+  attempt("type of this_device canonical_parent", function () { return String(api("this_device canonical_parent").type); });
+  attempt("type of this_device", function () { return String(api("this_device").type); });
+  attempt("watch selected_scene and selected_track", function () {
+    var a1 = new LiveAPI(function () { log("event selected_scene", String(arrayfromargs(arguments)).slice(0, 60)); save(); }, "live_set view");
+    a1.property = "selected_scene";
+    var a2 = new LiveAPI(function () { log("event selected_track", String(arrayfromargs(arguments)).slice(0, 60)); save(); }, "live_set view");
+    a2.property = "selected_track";
+    watchers.push(a1, a2);
+    return "ok";
+  });
+  attempt("watch live_set view highlighted_clip_slot", function () {
+    var o = new LiveAPI(function (args) { log("event highlighted_clip_slot", String(arrayfromargs(arguments)).slice(0, 80)); save(); }, "live_set view");
+    o.property = "highlighted_clip_slot";
+    watchers.push(o);
+    return String(o.property);
+  });
+  attempt("select slot 1 by id, then read highlighted", function () {
+    var slot1 = api(trackPath + " clip_slots 1");
+    api("live_set view").set("highlighted_clip_slot", "id", Number(slot1.id));
+    return [Number(slot1.id), Number(api("live_set view highlighted_clip_slot").id), api("live_set view highlighted_clip_slot").unquotedpath];
+  });
+  attempt("select slot 2 (observer should fire)", function () {
+    api("live_set view").set("highlighted_clip_slot", "id", Number(api(trackPath + " clip_slots 2").id));
+    return Number(api("live_set view highlighted_clip_slot").id);
+  });
+  attempt("clip id after create", function () { return Number(api(clipPath).id); });
+  attempt("clip id of empty slot 2", function () { return Number(api(trackPath + " clip_slots 2 clip").id); });
+  attempt("shrink a 4-beat clip to 2 (loop_end, then end_marker)", function () {
+    api(trackPath + " clip_slots 3").call("create_clip", 4);
+    var c = api(trackPath + " clip_slots 3 clip");
+    c.set("loop_end", 2);
+    c.set("end_marker", 2);
+    var r = { loop_end: Number(c.get("loop_end")), end_marker: Number(c.get("end_marker")), length: Number(c.get("length")) };
+    api(trackPath + " clip_slots 3").call("delete_clip");
+    return r;
+  });
   attempt("add_new_notes (JS object)", function () {
     api(clipPath).call("add_new_notes", { notes: [
       { pitch: 36, start_time: 0, duration: 0.25, velocity: 100 },

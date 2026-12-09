@@ -91,15 +91,15 @@ describe('device layout', () => {
     }
   });
 
-  it('adds the Pattern and Edit toggles, stored but not automatable, wired into markov.js', () => {
+  it('adds Pattern and Edit (stored, not automatable), Clip and Write (automatable), wired into markov.js', () => {
     const markov = byVar('markov')!;
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     for (const spec of NEW_TOGGLES) {
       const toggle = byVar(spec.varname)!;
       const pre = byVar(`${spec.varname}_prepend`)!;
       expect(toggle.maxclass).toBe('live.text');
-      expect(toggle.mode).toBe(1);
-      expect(toggle.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
+      expect(toggle.mode).toBe(spec.mode ?? 1);
+      expect(toggle.saved_attribute_attributes.valueof.parameter_invisible).toBe(spec.automatable ? 0 : 1);
       expect(pre.text).toBe(`prepend ${spec.message}`);
       expect(links).toContain(`${toggle.id}>${pre.id}`);
       expect(links).toContain(`${pre.id}>${markov.id}`);
@@ -216,5 +216,27 @@ describe('device layout', () => {
 
   it('is idempotent', () => {
     expect(applyLayout(doc).doc).toEqual(doc);
+  });
+
+  it('roll sliders read 0 to 100 as whole numbers', () => {
+    for (let i = 1; i <= 8; i += 1) {
+      const v = byLong(`Roll ${i}`)!.saved_attribute_attributes.valueof;
+      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d %%']); // float: old 0-to-1 values survive the load
+    }
+  });
+
+  it('saves three Push banks, Main and Rolls (8 each) and Clip, of existing parameters', () => {
+    const banks = doc.patcher.parameters.parameterbanks;
+    expect(Object.keys(banks)).toEqual(['0', '1', '2']);
+    expect(banks['0'].name).toBe('Main');
+    expect(banks['1'].name).toBe('Rolls');
+    expect(banks['2']).toMatchObject({ name: 'Clip', parameters: ['Clip', 'Write', 'Steps', 'Rate'] });
+    for (const bank of Object.values(banks) as { parameters: string[] }[]) {
+      expect(bank.parameters.length).toBeLessThanOrEqual(8);
+      for (const name of bank.parameters) {
+        expect(byLong(name), name).toBeTruthy();
+        expect(byLong(name)!.saved_attribute_attributes.valueof.parameter_invisible ?? 0, `${name} automatable`).toBe(0);
+      }
+    }
   });
 });

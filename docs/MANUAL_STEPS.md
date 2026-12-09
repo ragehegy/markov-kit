@@ -202,5 +202,5 @@ note lengths in automated tests. You:
 
 ## Every time the device changes
 
-- [ ] After Claude runs `npm run build:device -- --install`, reload the device in Live
+- [ ] After Claude runs `npm run build:device`, reload the device in Live
       (delete and re-add, or reopen the Set) to hear the new version.

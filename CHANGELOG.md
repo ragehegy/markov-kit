@@ -13,15 +13,30 @@ versions: [Semantic Versioning](https://semver.org).
   remove a pad, or drop a new sample on a pad, the notes are mapped again. Reset maps them too.
   Notes never change the pattern.
 
+- **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
+  **Write** to put the pattern showing into the clip selected on this track, or into a new
+  clip named "Runner <seed>" on an empty slot. Only the drums' notes are replaced (notes at
+  other pitches stay), a shorter clip is lengthened, a clip Write made shrinks to a shorter
+  pattern, and Live's Undo takes a Write back. Write
+  shows whether the selected clip holds the pattern yet, remembers what it wrote when the Set
+  reopens, and works inside a rack. With Lock off, the pattern holds still while Clip is on.
+- **Push banks.** On Push the device shows three banks: Main (New, Lock, Busy, Repeats,
+  Length, Velocity, Apply, Write), Rolls (Roll 1 to 5, Hits, Where, Volume) and Clip (Clip,
+  Write, Steps, Rate).
+- **DnB groove preset.** A Seed Runner preset in your User Library, next to the device. Drag it
+  onto a track, or use the Hot-Swap button on a Seed Runner to load its settings.
+
 ### Changed
 
 - **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.
   Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in
   your User Library until you've put Seed Runner in those Sets and saved them again.
+- **Roll sliders show percent** (0 to 100 %, was 0 to 1). Sets and presets saved before
+  v0.2.0 are converted when they load (0.4 becomes 40 %), and saved again in the new form.
+  Automation recorded on the old Roll sliders isn't converted: redraw it (0.4 is now 40 %).
+  While you move a Roll slider, the name under it shows its value ("40%").
 - Hover help (Live's Info View) says "note" where it said drum or state, so it reads right
   with a synth too.
-
-Planned: v0.2.0 with Clip output; see [docs/build/V0_2_0_PLAN.md](docs/build/V0_2_0_PLAN.md).
 
 ## [0.1.3] - 2026-12-06
 

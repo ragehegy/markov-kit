@@ -70,7 +70,7 @@ Run from the repo root:
 npm install
 npm run test:device               # device only
 npm test                          # device + simulator
-npm run build:device -- --install # rebuild the .amxd from src/ and install it in Live
+npm run build:device # rebuild the .amxd from src/ and install it in Live
 ```
 
 The tests load `markov.js` in a Node VM with Max's globals stubbed, and check:

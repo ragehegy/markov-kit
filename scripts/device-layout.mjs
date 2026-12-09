@@ -21,6 +21,7 @@ import {
   NEW_TOGGLES,
   OBJECTS,
   PAGE_TAB,
+  PUSH_BANKS,
   REMOVE,
   START_RADIOS,
   WIDTH_ROUTE,
@@ -35,6 +36,7 @@ export const GENERATED = [
   /^page_tab$/,
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
+  /^(clip_toggle|write_button)(_prepend)?$/,
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
   /^drum_chips$/,
@@ -104,7 +106,7 @@ function liveTab(id, spec, y) {
           parameter_enum: spec.items,
           parameter_initial: [0],
           parameter_initial_enable: 1,
-          parameter_invisible: 1,
+          parameter_invisible: spec.automatable ? 0 : 1,
           parameter_longname: spec.longName,
           parameter_mmax: spec.items.length - 1,
           parameter_shortname: spec.longName,
@@ -157,7 +159,7 @@ function liveTextToggle(id, spec, rect, y) {
     box: {
       id,
       maxclass: 'live.text',
-      mode: 1,
+      mode: spec.mode === undefined ? 1 : spec.mode,
       numinlets: 1,
       numoutlets: 2,
       outlettype: ['', ''],
@@ -170,7 +172,7 @@ function liveTextToggle(id, spec, rect, y) {
           parameter_enum: ['off', 'on'],
           parameter_initial: [0],
           parameter_initial_enable: 1,
-          parameter_invisible: 1,
+          parameter_invisible: spec.automatable ? 0 : 1,
           parameter_longname: spec.longName,
           parameter_mmax: 1,
           parameter_shortname: spec.longName,
@@ -205,7 +207,8 @@ function toggleBox(id, spec, y) {
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
   if (conv.maxclass === 'live.slider') {
-    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'] };
+    const valueof = { ...box.saved_attribute_attributes.valueof, ...(conv.valueof || {}) };
+    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'], saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof } };
   }
   if (conv.maxclass === 'live.dial') {
     const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof };
@@ -344,6 +347,9 @@ export function applyLayout(doc) {
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
   parameters[modeTab.box.id] = [CHANCE_MODE_TAB.longName, CHANCE_MODE_TAB.longName, 0];
   for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
+  parameters.parameterbanks = Object.fromEntries(
+    PUSH_BANKS.map((bank, index) => [String(index), { index, name: bank.name, parameters: bank.parameters }]),
+  );
 
   const missing = [
     ...Object.keys(CONTROLS).filter((n) => !found.has(`control:${n}`)),
