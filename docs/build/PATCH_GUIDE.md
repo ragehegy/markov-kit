@@ -153,7 +153,9 @@ js out3 ────────────────────────
    4 steps (the transport stopped), or a jump back or more than one beat ahead
    (Play again, a loop wrap, a jump). The pattern index is `step % steps`, so
    every Play starts at step 1 and the pattern stays in time with Live's bars.
-   A first tick that arrives late but inside the bar's first beat plays step 1.
+   The first tick after Stop can arrive late: if it still lands inside the bar's
+   first beat it plays step 1 (so a Play from 1.1.2 also plays step 1 first).
+   Changing Rate while playing keeps the song position.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`
 straight to `js in0`. A bang advances an internal counter. Send `reset` (for
