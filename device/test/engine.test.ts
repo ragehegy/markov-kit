@@ -544,7 +544,7 @@ describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
     t.tasks.flushBelow(400); // 20 shown; the conversion would close 500 ms later...
     t.restore(t.old()); // ...but another old preset comes
     t.g.rollchance(1, 0.3);
-    expect(t.tasks.pending()).toBe(1); // only the show is waiting; it closes the conversion after
+    expect(t.tasks.pending()).toBe(2); // the show (it closes the conversion after) and the value label; no close
     t.tasks.flushBelow(400);
     t.g.rollchance(0, 0.6);
     t.tasks.flush();

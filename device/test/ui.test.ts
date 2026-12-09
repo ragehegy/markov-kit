@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fakeTasks } from './fakeLive';
 import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
 import { loadMaxJs } from './loadMaxJs';
 
@@ -82,5 +83,20 @@ describe('name labels', () => {
     const text = find('lane_0').text as string;
     expect(text.length).toBeLessThanOrEqual(6 + 24 + 3);
     expect(text.endsWith('...')).toBe(true);
+  });
+});
+
+describe('Roll slider value', () => {
+  it('shows the value under the slider while it moves, then the name again', () => {
+    const tasks = fakeTasks();
+    const objects = deviceObjects();
+    const { g } = loadMaxJs({ patcher: fakePatcher(objects), globals: { Task: tasks.Task } });
+    const find = (v: string) => objects.find((o) => o.varname === v) as FakeObj;
+    g.loaded();
+    tasks.flush();
+    g.rollchance(1, 40);
+    expect(find('roll_name_1').text).toBe('40%');
+    tasks.flush();
+    expect(find('roll_name_1').text).toBe('Snar');
   });
 });

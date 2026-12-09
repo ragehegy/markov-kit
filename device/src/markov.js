@@ -1466,6 +1466,7 @@ function startAutomap() {
 function notifydeleted() {
   if (writeTask) writeTask.cancel(); // a Write still waiting would act on a deleted device
   cancelLegacyRolls(); // no slider is sent a value, nothing is stored
+  if (rollValueTask) rollValueTask.cancel();
   if (typeof LiveAPI === "undefined") return;
   stopAutomap();
   unwatchSelection();
@@ -2246,6 +2247,21 @@ function staterest(i, v) {
 
 // ---- roll layer -------------------------------------------------------------
 
+// The Roll sliders are too narrow for Live to show their value: while one moves, the name
+// under it shows the value instead, and the name comes back a moment after the last move.
+var ROLL_VALUE_MS = 1000;
+var rollValueTask = null; // kept: Max may drop an unreferenced Task
+
+function showRollValue(i, percent) {
+  if (!dev.ready || i >= dev.states.length || typeof Task === "undefined") return;
+  uiSet("roll_name_" + i, Math.round(clamp(percent, 0, 100)) + "%");
+  rollValueTask = later(rollValueTask, showRollNames, ROLL_VALUE_MS);
+}
+
+function showRollNames() {
+  for (var r = 0; r < dev.states.length && r < LIMITS.uiStates; r++) uiSet("roll_name_" + r, dev.states[r].name.slice(0, 4));
+}
+
 /** rollchance <i> <0..100>: from the Roll sliders (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
@@ -2255,6 +2271,7 @@ function rollchance(i, v) {
   rollRaw = replaceAt(rollRaw, i, raw);
   setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
   recomputeRolls();
+  showRollValue(i, percent);
   // Old data that converted nothing is still old: save it as new before a 1 % or less counts.
   if (dataLegacy && !legacyRolls && raw > 0 && raw <= 1) store();
 }
