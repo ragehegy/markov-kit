@@ -937,6 +937,7 @@ function applyVisibility() {
     }
     obj = obj.nextobject;
   }
+  placeRemoveButton(); // slideEditor put it back in its home row
 }
 
 /**
@@ -1248,10 +1249,17 @@ function padNameMatches(padName, alias) {
 function aliasesOf(name) {
   var key = String(name).toLowerCase();
   if (NOTE_ALIASES.hasOwnProperty(key)) return NOTE_ALIASES[key];
+  var spaced = splitCamel(name);
+  var own = nameWords(spaced).filter(function (w) { return !/^[0-9]+$/.test(w); });
   for (var g in NOTE_ALIASES) {
     if (!NOTE_ALIASES.hasOwnProperty(g)) continue;
-    var words = NOTE_ALIASES[g].words;
-    for (var w = 0; w < words.length; w++) if (padNameMatches(splitCamel(name), words[w])) return NOTE_ALIASES[g];
+    var group = NOTE_ALIASES[g];
+    for (var w = 0; w < group.words.length; w++) {
+      if (!padNameMatches(spaced, group.words[w])) continue;
+      // The name's own words make a pad a better fit, and stop counting against it.
+      var worse = group.worse.filter(function (x) { return !padNameMatches(spaced, x); });
+      return { words: group.words, worse: worse, prefer: own };
+    }
   }
   return { words: [key], worse: [] };
 }
@@ -1322,6 +1330,8 @@ function padScore(padName, aliases) {
   if (!hit) return null;
   var worse = 0;
   for (var w = 0; w < aliases.worse.length; w++) if (padNameMatches(padName, aliases.worse[w])) worse++;
+  var prefer = aliases.prefer || [];
+  for (var p = 0; p < prefer.length; p++) if (padNameMatches(padName, prefer[p])) worse--;
   return worse;
 }
 
@@ -1432,7 +1442,7 @@ function padSignature(rackId, pads) {
  * each filled pad's name is watched (a new sample on a pad renames it).
  */
 function automap(mode) {
-  if (!kit.rackId || !dev.followRack) return;
+  if (!kit.rackId || !followRackOn()) return;
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
@@ -2431,6 +2441,7 @@ function clampRuleSel(i, count) {
 /** selectrule <index 0-based>: from [umenu rules_menu] outlet 0. */
 function selectrule(i) {
   setDev({ ruleSel: clampRuleSel(toInt(i, 0), dev.rules.length) });
+  applyVisibility(); // Every / from show only for an Every rule
   sendRulesView();
   sendPatternView();
 }
@@ -2780,8 +2791,7 @@ var DRUM_ROW_PX = 14; // Map page row pitch (ui-layout.mjs DRUM_ROW; a test keep
 function setRemoveWaiting(i) {
   removeWaiting = i;
   sendRemoveMarks();
-  applyVisibility();
-  placeRemoveButton();
+  applyVisibility(); // also places the Remove button in the waiting row
 }
 
 /** Anything else in the editor cancels a waiting Remove. */
@@ -2915,7 +2925,8 @@ function ruleevery(v) {
 }
 
 function rulefrom(v) {
-  editEveryRule("k", clamp(toInt(v, 1), 1, dev.steps) - 1);
+  var rule = dev.rules[clampRuleSel(dev.ruleSel, dev.rules.length)];
+  editEveryRule("k", clamp(toInt(v, 1), 1, rule && rule.type === "mod" ? rule.n : dev.steps) - 1);
 }
 
 function editEveryRule(field, value) {
@@ -2925,7 +2936,7 @@ function editEveryRule(field, value) {
   var changes = {};
   changes[field] = value;
   var next = withChanges(rule, changes);
-  if (next.k >= next.n) next = withChanges(next, field === "n" ? { k: next.n - 1 } : { n: Math.min(dev.steps, next.k + 1) });
+  if (next.k >= next.n) next = withChanges(next, { k: next.n - 1 }); // a shorter Every pulls from in
   replaceRule(sel, ruleFromInput(next));
 }
 
@@ -2942,6 +2953,22 @@ function followrack(v) {
     automap("change");
   }
   applyNoteLook();
+}
+
+/**
+ * Is Follow Rack on? The switch itself is the truth: Live restores it in no fixed order while
+ * the device loads, so its value may not have reached followrack() when the first mapping runs.
+ */
+function followRackOn() {
+  var box = findLive("Follow Rack");
+  if (box && box.getvalueof) {
+    var v = Number(box.getvalueof());
+    if (v === 0 || v === 1) {
+      if ((v === 1) !== dev.followRack) setDev({ followRack: v === 1 });
+      return v === 1;
+    }
+  }
+  return dev.followRack;
 }
 
 /** Note boxes: dim for a note that found no pad while Follow Rack is on. */
@@ -3009,6 +3036,7 @@ if (typeof module !== "undefined" && module.exports) {
     withRenames: withRenames,
     aliasesOf: aliasesOf,
     removeWaiting: function () { return removeWaiting; },
-    hiddenByState: hiddenByState
+    hiddenByState: hiddenByState,
+    followRackOn: followRackOn
   };
 }

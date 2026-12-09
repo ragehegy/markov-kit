@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
 import { ACTION_BUTTONS, CONTROLS, LABELS, RULE_NUMBERS, DRUM_ROW } from '../src/ui-layout.mjs';
-import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
+import { deviceObjects, fakePatcher, obj, type FakeObj } from './fakePatcher';
 import { loadJsui } from './jsuiHarness';
 import { loadMaxJs } from './loadMaxJs';
 
@@ -247,5 +247,53 @@ describe('note names follow the Rack', () => {
     const renamed = [{ name: 'BD909', note: 36, isRest: false }, { name: 'ClosedHat', note: 42, isRest: false }];
     const next = api.mapNotesToPads(renamed, [{ note: 40, name: 'Kick 808' }, { note: 44, name: 'Hihat Closed' }], 'change');
     expect(next.map((s: { note: number }) => s.note)).toEqual([40, 44]);
+  });
+});
+
+describe('review of PR 11', () => {
+  it('the Remove button stays in its row when the editor is laid out again (Pattern toggled)', () => {
+    const d = device();
+    d.g.page(3);
+    d.g.removeask(2);
+    d.g.pattern(1);
+    d.g.pattern(0);
+    expect(d.api.removeWaiting()).toBe(2);
+    expect(d.find('map_remove').rect[1]).toBe(2 * DRUM_ROW);
+  });
+
+  it('picking a Steps rule hides Every and from', () => {
+    const d = device();
+    d.g.page(2);
+    d.g.ruleadd(); // Every rule
+    d.g.ruleadd();
+    d.g.ruleedit(1, JSON.stringify({ state: 'Kick', type: 'list', steps: [4], multiplier: 2 }));
+    d.g.selectrule(0);
+    expect(d.find('rule_n').hidden).toBe(false);
+    d.g.selectrule(1);
+    expect(d.find('rule_n').hidden).toBe(true);
+  });
+
+  it('from is clamped to Every, not the other way round', () => {
+    const d = device();
+    d.g.ruleadd(); // every 4
+    d.g.rulefrom(9);
+    expect(d.dev().rules[0]).toMatchObject({ n: 4, k: 3 });
+  });
+
+  it('Follow Rack is read from its switch while Live is still restoring it', () => {
+    const objects = extraObjects();
+    const sw = obj('live.text', 'follow_rack', 'Follow Rack') as FakeObj & { getvalueof: () => number };
+    sw.getvalueof = () => 0;
+    const { g, api } = loadMaxJs({ patcher: fakePatcher([...objects, sw]), globals: { Global: globalClass() } });
+    g.loaded();
+    expect(api.followRackOn()).toBe(false);
+    expect(api.getDev().followRack).toBe(false);
+  });
+
+  it('a note named after an open hat takes the open hat, not the closed one', () => {
+    const { api } = loadMaxJs();
+    const states = [{ name: 'ClosedHat', note: 0, isRest: false }, { name: 'OpenHat', note: 0, isRest: false }];
+    const pads = [{ note: 42, name: 'Closed Hat' }, { note: 46, name: 'Open Hat' }];
+    expect(api.mapNotesToPads(states.slice().reverse(), pads, 'change').map((s: { note: number }) => s.note)).toEqual([46, 42]);
   });
 });
