@@ -63,7 +63,7 @@ place, the same discipline as the prototype's reducer.
 ## Decisions where the brief left a choice
 
 * **Clock** = song position from `[transport]`, not a free counter, so the pattern
-  stays phase-locked to bars. A plain counter (`bang`/`reset`) is the fallback.
+  stays in time with bars; each Play counts from the bar where playback started. A plain counter (`bang`/`reset`) is the fallback.
 * **Unseeded** = a new random seed each time the pattern wraps. `Math.random` only
   picks seeds; every draw still goes through mulberry32.
 * **Rule step index** = 0-based index of the drawn step. Step 0 is never drawn.

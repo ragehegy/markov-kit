@@ -6,8 +6,16 @@ import { loadMaxJs, type Outlet } from './loadMaxJs';
 
 const RES = 480; // Live's ticks per quarter note
 
+/** A wall clock the test moves by hand (the device reads it to tell a stopped transport). */
+const clock = { ms: 1_000_000 };
+class FakeDate extends Date {
+  getTime() {
+    return clock.ms;
+  }
+}
+
 function device() {
-  const d = loadMaxJs();
+  const d = loadMaxJs({ globals: { Date: FakeDate } });
   d.g.loaded();
   d.outlets.length = 0;
   return d;
@@ -18,40 +26,35 @@ function steps(outlets: Outlet[]) {
 }
 
 describe('clock: song position to pattern step', () => {
-  it('4/4: every 16th is one step, bar 2 starts at step 16 (pattern step 0)', () => {
+  it('4/4: every 16th is one step, a 16-step pattern starts again each bar', () => {
     const { g, outlets } = device();
     g.pos(1, 1, 0, RES, 120, 4, 4);
     g.pos(1, 2, 0, RES, 120, 4, 4);
+    g.pos(1, 3, 0, RES, 120, 4, 4);
+    g.pos(1, 4, 0, RES, 120, 4, 4);
     g.pos(2, 1, 0, RES, 120, 4, 4);
-    expect(steps(outlets)).toEqual([0, 4, 0]);
+    expect(steps(outlets)).toEqual([0, 4, 8, 12, 0]);
   });
 
   it('3/4: steps keep counting across bars (bar 2 = step 12)', () => {
     const { g, outlets } = device();
-    g.pos(2, 1, 0, RES, 120, 3, 4);
-    expect(steps(outlets)).toEqual([12]);
+    for (let i = 0; i <= 12; i++) g.pos(1 + Math.floor(i / 12), 1 + Math.floor((i % 12) / 4), (i % 4) * 120, RES, 120, 3, 4);
+    expect(steps(outlets).at(-1)).toBe(12);
   });
 
-  it('7/8 and 6/8: eighth-note beats are two 16th steps (bar 2 = step 14 / 12)', () => {
-    const a = device();
-    a.g.pos(2, 1, 0, RES, 120, 7, 8);
-    expect(steps(a.outlets)).toEqual([14]);
-    const b = device();
-    b.g.pos(2, 1, 0, RES, 120, 6, 8);
-    expect(steps(b.outlets)).toEqual([12]);
-  });
-
-  it('starting mid-song plays the step that belongs there', () => {
+  it('7/8: eighth-note beats are two 16th steps (bar 2 = step 14)', () => {
     const { g, outlets } = device();
-    g.pos(5, 3, 240, RES, 120, 4, 4); // (4 bars * 4 + 2 beats) * 4 + 2 = step 74 -> 74 % 16 = 10
-    expect(steps(outlets)).toEqual([10]);
+    for (let i = 0; i <= 14; i++) g.pos(1 + Math.floor(i / 14), 1 + Math.floor((i % 14) / 2), (i % 2) * 120, RES, 120, 7, 8);
+    expect(steps(outlets).at(-1)).toBe(14);
   });
 
   it('follows Rate: at 1/8 a bar of 4/4 is 8 steps', () => {
     const { g, outlets } = device();
     g.rate(8);
+    g.pos(1, 1, 0, RES, 120, 4, 4);
+    g.pos(1, 2, 0, RES, 120, 4, 4);
     g.pos(1, 3, 0, RES, 120, 4, 4);
-    expect(steps(outlets)).toEqual([4]);
+    expect(steps(outlets)).toEqual([0, 2, 4]);
   });
 
   it('ignores repeated ticks for the same step', () => {
@@ -60,6 +63,111 @@ describe('clock: song position to pattern step', () => {
     g.pos(1, 1, 30, RES, 120, 4, 4);
     g.pos(1, 1, 59, RES, 120, 4, 4);
     expect(steps(outlets)).toEqual([0]);
+  });
+
+  it('ticks that keep coming are never taken for a new Play', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    for (let s = 0; s < 40; s++) {
+      g.pos(1 + Math.floor(s / 16), 1 + Math.floor((s % 16) / 4), (s % 4) * 120, RES, 120, 4, 4);
+      clock.ms += 125;
+    }
+    expect(steps(outlets)).toEqual(Array.from({ length: 40 }, (_, s) => s % 12));
+  });
+
+  it('a dropped tick does not move the pattern', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    g.pos(1, 1, 0, RES, 120, 4, 4);
+    g.pos(1, 1, 120, RES, 120, 4, 4);
+    g.pos(1, 1, 360, RES, 120, 4, 4); // step 2 never arrived
+    g.pos(1, 2, 0, RES, 120, 4, 4);
+    expect(steps(outlets)).toEqual([0, 1, 3, 4]);
+  });
+});
+
+describe('clock: Play starts the pattern from step 1', () => {
+  /** Ticks of one 16th step each, from (bar, beat) for `count` steps, in 4/4. */
+  function play(g: ReturnType<typeof device>['g'], bar: number, beat: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const s = (beat - 1) * 4 + i;
+      g.pos(bar + Math.floor(s / 16), 1 + Math.floor((s % 16) / 4), (s % 4) * 120, RES, 120, 4, 4);
+    }
+  }
+
+  it('Play from the song start plays step 1 first', () => {
+    const { g, outlets } = device();
+    play(g, 1, 1, 3);
+    expect(steps(outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('Play from a later bar starts at step 1, whatever the pattern length', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate(); // bar 5 is song step 64, which is step 4 of a 12-step pattern counted from bar 1
+    play(g, 5, 1, 3);
+    expect(steps(outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('Play from inside a bar keeps the bar grid: beat 3 is step 9', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    play(g, 5, 3, 2);
+    expect(steps(outlets)).toEqual([8, 9]);
+  });
+
+  it('Stop, then Play from the start again: step 1 plays again', () => {
+    const { g, outlets } = device();
+    play(g, 1, 1, 1); // stopped right after step 1
+    clock.ms += 2000;
+    play(g, 1, 1, 2); // Play from the start
+    expect(steps(outlets)).toEqual([0, 0, 1]);
+  });
+
+  it('Stop mid-song, then Play from the start: the pattern starts over', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    play(g, 3, 2, 3);
+    clock.ms += 2000;
+    outlets.length = 0;
+    play(g, 1, 1, 2);
+    expect(steps(outlets)).toEqual([0, 1]);
+  });
+
+  it('a loop back to the loop start starts the pattern over', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    play(g, 3, 1, 16); // bar 3, one bar
+    play(g, 3, 1, 2); // loop wraps to bar 3
+    expect(steps(outlets).slice(-4)).toEqual([2, 3, 0, 1]);
+  });
+
+  it('a late first tick after Play still plays step 1 (the downbeat), then keeps the grid', () => {
+    const { g, outlets } = device();
+    g.pos(1, 1, 250, RES, 120, 4, 4); // first tick arrives about 2 steps late
+    g.pos(1, 1, 360, RES, 120, 4, 4);
+    g.pos(1, 2, 0, RES, 120, 4, 4);
+    expect(steps(outlets)).toEqual([0, 3, 4]);
+  });
+
+  it('Play from beat 2 is not mistaken for a late start', () => {
+    const { g, outlets } = device();
+    play(g, 2, 2, 2);
+    expect(steps(outlets)).toEqual([4, 5]);
+  });
+
+  it('the start note of step 1 sounds on every Play', () => {
+    const { g, outlets } = device();
+    play(g, 1, 1, 1);
+    clock.ms += 2000;
+    play(g, 1, 1, 1);
+    const kicks = outlets.filter((o) => o.n === 0 && o.args[0] === 36);
+    expect(kicks.length).toBe(2);
   });
 });
 

@@ -520,6 +520,9 @@ function defaultDev() {
     // playback
     tempo: DEFAULT_TEMPO,
     lastAbsStep: -1,
+    lastSongStep: -1, // song position of the last clock tick, in steps
+    originTicks: 0, // song position (ticks) of the bar where playback started
+    lastTickMs: -1, // wall-clock time of the last clock tick
     tickCount: -1,
     playedSinceRegen: false,
     ready: false,
@@ -2090,7 +2093,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, lastSongStep: dev.lastSongStep, originTicks: dev.originTicks, lastTickMs: dev.lastTickMs, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2216,7 +2219,7 @@ function rate(v) {
     post("markov.js: rate must be 4, 8, 16 or 32\n");
     return;
   }
-  setDev({ division: d, lastAbsStep: -1 });
+  setDev({ division: d, lastAbsStep: -1, lastSongStep: -1 });
   retimeClock();
   clipChanged(); // the notes' timing changed: the clip is behind
 }
@@ -2537,8 +2540,9 @@ function clearrules() {
 
 /**
  * pos bars beats units resolution tempo tsnum tsden   (from [transport])
- * Pattern position is derived from song position, so it stays phase-locked
- * to Live's bar grid even when you start playback mid-song.
+ * Every Play starts the pattern at step 1 on the bar where playback starts, then keeps it
+ * in time with Live's bars. A Play is any tick that doesn't follow the last one: the first
+ * tick, a jump back (Play again, a loop wrap) or a jump ahead of more than CLOCK_SKIP_BEATS.
  */
 function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
   var res = toNum(resolution, 480) || 480;
@@ -2546,11 +2550,46 @@ function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
   var den = toNum(tsden, 4) || 4;
   var bpm = toNum(tempo, 0);
   if (bpm > 0) setDev({ tempo: bpm });
-  var ticksPerBeat = (res * 4) / den;
-  var total = ((toNum(bars, 1) - 1) * num + (toNum(beats, 1) - 1)) * ticksPerBeat + toNum(units, 0);
-  var stepTicks = (res * 4) / dev.division;
-  playAbsStep(Math.max(0, Math.round(total / stepTicks)));
+  var beatTicks = (res * 4) / den;
+  var total = ((toNum(bars, 1) - 1) * num + (toNum(beats, 1) - 1)) * beatTicks + toNum(units, 0);
+  clockTick(Math.max(0, total), num * beatTicks, beatTicks, (res * 4) / dev.division);
 }
+pos.immediate = 1;
+
+var CLOCK_SKIP_BEATS = 1; // a jump ahead of up to one beat is a late or dropped tick, not a Play
+var CLOCK_GAP_STEPS = 4; // no tick for this many steps (and CLOCK_GAP_MIN_MS): the transport stopped
+var CLOCK_GAP_MIN_MS = 300;
+
+function clockNow() {
+  return new Date().getTime();
+}
+
+/** True when the last tick was long enough ago that the transport must have stopped since. */
+function clockStopped(now) {
+  return dev.lastTickMs >= 0 && now - dev.lastTickMs > Math.max(CLOCK_GAP_STEPS * stepMs(), CLOCK_GAP_MIN_MS);
+}
+
+/** Song position in ticks to a pattern step counted from the bar where playback started. */
+function clockTick(total, barTicks, beatTicks, stepTicks) {
+  var song = Math.round(total / stepTicks);
+  var now = clockNow();
+  var last = clockStopped(now) ? -1 : dev.lastSongStep; // stopped and played again: a new Play
+  setDev({ lastTickMs: now });
+  if (song === last) return; // duplicate tick (rounding / double bang)
+  var maxSkip = Math.max(2, Math.round((CLOCK_SKIP_BEATS * beatTicks) / stepTicks));
+  if (last >= 0 && song > last && song - last <= maxSkip) {
+    setDev({ lastSongStep: song });
+    playAbsStep(Math.round((total - dev.originTicks) / stepTicks));
+    return;
+  }
+  // A Play: count from the bar it started in (the bar of the step, so an early tick counts too).
+  var origin = Math.floor((song * stepTicks) / barTicks + 1e-9) * barTicks;
+  var rel = Math.round((total - origin) / stepTicks);
+  setDev({ lastSongStep: song, originTicks: origin, lastAbsStep: -1 });
+  // A first tick that arrives late, still in the bar's first beat, plays the downbeat now.
+  playAbsStep(rel > 0 && total - origin < beatTicks ? 0 : rel);
+}
+
 pos.immediate = 1;
 
 /** Fallback clock: plain bang per step from [metro] (counts from `reset`). */
@@ -2561,7 +2600,7 @@ function bang() {
 bang.immediate = 1;
 
 function reset() {
-  setDev({ tickCount: -1, lastAbsStep: -1 });
+  setDev({ tickCount: -1, lastAbsStep: -1, lastSongStep: -1 });
 }
 reset.immediate = 1;
 
