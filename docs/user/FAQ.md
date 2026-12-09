@@ -36,14 +36,14 @@ No. They can't run Max for Live devices.
 **One note is silent.**
 Its note may be `-1`, or there's no sound on that note in your Drum Rack. With a Drum Rack
 after Seed Runner, the notes follow its pads by name: if no pad's name matches that note, it
-keeps its own pitch and its Note shows dim. In the **Map** tab, check the **Note** column against your Drum
-Rack's pads, or press **Reset** to map the factory notes again.
+keeps its own pitch and its Note shows dim. In the **Map** tab, check the **Note** column
+against your Drum Rack's pads, or press **Reset** to map the factory notes again.
 
 **It plays the wrong drums.**
 With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick
 to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, or you
-use another instrument, turn **Follow Rack** off and change each **Note** in the **Map** tab. Hover a pad in the
-Drum Rack to see its note.
+use another instrument, turn **Follow Rack** off and change each **Note** in the **Map** tab.
+Hover a pad in the Drum Rack to see its note.
 
 ## The pattern
 
@@ -83,7 +83,8 @@ instead of switching off its last step.
 ## Saving and sharing
 
 **Is everything saved?**
-Yes, with the Live Set: knobs, notes, chances and rules, Follow Rack, and whether Pattern and Edit are open.
+Yes, with the Live Set: knobs, notes, chances and rules, Follow Rack, and whether Pattern and
+Edit are open.
 
 **Can I use it in a Set I send to someone else?**
 Yes. Use **File > Collect All and Save** so the device file travels with the Set.

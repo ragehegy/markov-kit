@@ -25,8 +25,9 @@ versions: [Semantic Versioning](https://semver.org).
   **Write** to put the pattern showing into the clip selected on this track, or into a new
   clip named "Runner <seed>" on an empty slot. Only Seed Runner's notes are replaced (notes at
   other pitches stay), a shorter clip is lengthened, a clip Write made shrinks to a shorter
-  pattern, and Live's Undo takes a Write back. Write shows whether the selected clip holds the pattern yet, remembers what it wrote when the Set
-  reopens, and works inside a rack. With Lock off, the pattern holds still while Clip is on.
+  pattern, and Live's Undo takes a Write back. Write shows whether the selected clip holds
+  the pattern yet, remembers what it wrote when the Set reopens, and works inside a rack.
+  With Lock off, the pattern holds still while Clip is on.
 - **Push banks.** On Push the device shows three banks: Main (New, Lock, Busy, Repeats,
   Length, Velocity, Apply, Write), Rolls (Roll 1 to 5, Hits, Where, Volume) and Clip (Clip,
   Write, Steps, Rate).
@@ -39,8 +40,8 @@ versions: [Semantic Versioning](https://semver.org).
   Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in
   your User Library until you've put Seed Runner in those Sets and saved them again.
 - **New wording.** The Drums tab is **Map**, the Chance tab reads **Plays after…** with
-  **Playing now** / **Plays next**, the count is **Notes**, the Rules tab picks a **Note**, and
-  the button is **Normalize** again. The device and the docs say "note" where they said drum.
+  **Playing now** / **Plays next**, the count is **Notes**, and the button is **Normalize**
+  again. The device and the docs say "note" where they said drum.
 - **Roll sliders show percent** (0 to 100 %, was 0 to 1). Sets and presets saved before
   v0.2.0 are converted when they load (0.4 becomes 40 %), and saved again in the new form.
   Automation recorded on the old Roll sliders isn't converted: redraw it (0.4 is now 40 %).

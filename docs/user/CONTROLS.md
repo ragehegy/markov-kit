@@ -58,8 +58,8 @@ One row per note (Rest isn't shown), one cell per step, numbered from 1.
 
 **Plays after…**: what's likely to play **next**. One bar per note: the row names down the left
 are the note **playing now**, and each bar shows which note **plays next**. The bar for Kick
-shows how likely each note is to follow a Kick. A wider segment = more likely. Segments show the note's initial when there's
-room (`–` = Rest).
+shows how likely each note is to follow a Kick. A wider segment = more likely.
+Segments show the note's initial when there's room (`–` = Rest).
 
 | Control | What it does |
 |---|---|
@@ -92,7 +92,7 @@ one. Everything is explained in [Rules](RULES.md).
 |---|---|
 | List | Your rules, for example `Kick · every 4 · ×16`. Click one to edit it. |
 | **Add**, **Delete**, **Clear** | Add a rule, delete the selected one, delete them all. |
-| **Note** **◀ ▶** | The rule's note. |
+| **◀ ▶** | The rule's note. |
 | **Every** \| **Steps** | Every Nth step, or exactly the steps switched on in the strip. Drag the Every and from numbers, or click one, type a number and press Enter. |
 | Strip | Steps 1 to 16 (more pages for longer patterns). Click to switch a step on or off. Step 1 is locked. |
 | **Strength** | Never ... No change (the tick) ... ×16. |

@@ -11,9 +11,10 @@ Open **Edit**, then the **Rules** tab.
 ## Make a rule
 
 1. Click **Add**. A new rule appears in the list, selected: `Kick · every 4 · ×2`.
-2. Pick the note with **◀ ▶** next to **Note**. Every note is there, including Rest (silence).
+2. Pick the note with **◀ ▶**. Every note is there, including Rest (silence).
 3. Pick the steps:
-   - **Every**: every Nth step. Drag the numbers up or down, or click one, type a number and press Enter: `Every 4 from 1` = steps 1, 5, 9, 13.
+   - **Every**: every Nth step. Drag the numbers up or down, or click one, type a number and
+     press Enter: `Every 4 from 1` = steps 1, 5, 9, 13.
      `Every 8 from 5` = steps 5, 13, 21...
    - **Steps**: click steps on the strip to switch them on or off, for exactly the steps you want.
      Clicking the strip while in Every switches to Steps, keeping the steps that were on.

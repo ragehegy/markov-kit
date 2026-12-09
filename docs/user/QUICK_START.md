@@ -27,8 +27,9 @@ Get a groove out of Seed Runner in about two minutes.
 1. Create a **MIDI track** and load a **Drum Rack** on it (any kit from the browser).
 2. Drag **Seed Runner** onto the same track, **in front of** the Drum Rack. MIDI effects
    always sit to the left of the instrument; Live puts it there for you.
-3. Seed Runner looks at the Drum Rack's pad names and gives each note its pad: Kick goes to
-   the kick, Snare to the snare, and so on. Nothing to set up.
+3. Seed Runner reads the Drum Rack's pad names and gives each note its pad: Kick goes to
+   the kick, Snare to the snare, and so on. If a pad's name doesn't say what it is, see
+   [It plays the wrong drums](FAQ.md#no-sound-or-wrong-sound).
 
 ![Seed Runner in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
 
@@ -41,8 +42,8 @@ The device opens as a narrow strip: **Generate** on the left, **Feel** on the ri
 **Seed** box shows `1234`, the number the pattern was built from. The same seed always gives
 the same pattern.
 
-Click **Pattern** (bottom right) to see it: one row per note (Kick, Snare, Hats, Perc), one cell per step, with the step
-playing now lit up.
+Click **Pattern** (bottom right) to see it: one row per note (Kick, Snare, Hats, Perc), one
+cell per step, with the step playing now lit up.
 
 ## 4. Change the groove
 

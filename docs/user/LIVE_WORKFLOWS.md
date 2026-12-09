@@ -41,8 +41,9 @@ with the Set but can't be automated. Neither can Pattern, Edit, Follow Rack and 
 
 1. Turn on **Clip**. The device goes silent; the pattern stays as it is.
 2. In Session View, select an empty slot on Seed Runner's track (or a clip there).
-3. Press **Write**. An empty slot gets a new clip named after the seed, for example "Runner 1234"; a clip
-   keeps its other notes and only Seed Runner's notes are replaced. **Undo** takes it back.
+3. Press **Write**. An empty slot gets a new clip named after the seed, for example
+   "Runner 1234". A clip that's already there keeps its other notes; only Seed Runner's notes
+   are replaced. **Undo** takes it back.
 4. Change the pattern (**New**, the knobs, the editor) and press **Write** again to update
    the clip. Write has an orange outline while the selected clip doesn't hold the pattern yet.
 
