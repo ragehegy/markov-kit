@@ -17,7 +17,8 @@ Get a groove out of Seed Runner in about two minutes.
 ## 1. Install
 
 1. Download [Seed Runner.amxd](../../device/Seed%20Runner.amxd) (on GitHub, click the file, then
-   the download button), or get it from [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
+   the download button), or get the zip from the
+   [latest release](https://github.com/ragehegy/markov-kit/releases/latest).
 2. Put it somewhere you'll find it again. The easiest place is Live's User Library:
    drag the file onto **Places > User Library** in Live's browser.
 
@@ -26,6 +27,8 @@ Get a groove out of Seed Runner in about two minutes.
 1. Create a **MIDI track** and load a **Drum Rack** on it (any kit from the browser).
 2. Drag **Seed Runner** onto the same track, **in front of** the Drum Rack. MIDI effects
    always sit to the left of the instrument; Live puts it there for you.
+3. Seed Runner looks at the Drum Rack's pad names and gives each note its pad: Kick goes to
+   the kick, Snare to the snare, and so on. Nothing to set up.
 
 ![Seed Runner in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
 
@@ -38,7 +41,7 @@ The device opens as a narrow strip: **Generate** on the left, **Feel** on the ri
 **Seed** box shows `1234`, the number the pattern was built from. The same seed always gives
 the same pattern.
 
-Click **Pattern** (bottom right) to see it: one row per drum, one cell per step, with the step
+Click **Pattern** (bottom right) to see it: one row per note (Kick, Snare, Hats, Perc), one cell per step, with the step
 playing now lit up.
 
 ## 4. Change the groove
@@ -49,7 +52,7 @@ Try these one at a time while it plays:
 |---|---|
 | Click **New** | A new random pattern. Its seed shows in the **Seed** box. |
 | Turn **Busy** left or right | Fewer or more hits (more or less silence). |
-| Turn **Repeats** right | Drums repeat themselves more, like runs of hats. |
+| Turn **Repeats** right | Notes repeat themselves more, like runs of hats. |
 | Click **Edit**, then the **Rolls** tab, raise the **Snare** slider | Snare hits get quick extra hits after them. |
 | Change **Steps** to 12 or 32 | A shorter or longer loop. |
 
@@ -58,20 +61,20 @@ Most changes wait for you: **Apply** lights up orange and the pattern view dims.
 
 ## 5. Keep what you like
 
-- Saving your Live Set saves everything: knobs, drums, chances and your rules.
+- Saving your Live Set saves everything: knobs, notes, chances and your rules.
 - Write down the **seed** of a pattern you like. Typing it back into **Seed** brings the
   pattern back, as long as the other settings are the same.
-- Lost? **Edit** > **Drums** > **Reset** goes back to the factory state.
+- Lost? **Edit** > **Map** > **Reset** goes back to the factory state.
 
 The editor (**Edit**) has four tabs: **Chance** (what's likely to play next), **Rolls**
-(extra hits), **Rules** (favour or block a drum on chosen steps) and **Drums** (names, notes,
-rest and start drum). Only one shows at a time.
+(extra hits), **Rules** (favour or block a note on chosen steps) and **Map** (names, pitches,
+rest and start note). Only one shows at a time.
 
 ## Next
 
 - [Controls](CONTROLS.md): what every control does.
 - [Recipes](RECIPES.md): settings for four-on-the-floor, backbeats, sparse and busy grooves.
-- [Rules](RULES.md): put a drum on (or keep it off) chosen steps.
+- [Rules](RULES.md): put a note on (or keep it off) chosen steps.
 - [Live workflows](LIVE_WORKFLOWS.md): automation, Push and MIDI controllers, recording clips.
 - [FAQ](FAQ.md): when something doesn't sound right.
 
