@@ -39,7 +39,8 @@ devices, and clearer names on the device. Full list: [CHANGELOG](CHANGELOG.md).
 ## Get it
 
 1. Download the zip from the **[latest release](https://github.com/ragehegy/markov-kit/releases/latest)**
-   and unzip it. It holds `Seed Runner.amxd` and the DnB groove preset.
+   and unzip it. It holds `Seed Runner.amxd` and the DnB groove preset (where to put them:
+   [Quick start](docs/user/QUICK_START.md#1-install)).
    ([maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit) still has the older
    v0.1.2, called Markov Kit there.)
 2. Drag it onto a MIDI track, in front of a Drum Rack.

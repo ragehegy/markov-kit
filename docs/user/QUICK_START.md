@@ -21,6 +21,9 @@ Get a groove out of Seed Runner in about two minutes.
    [latest release](https://github.com/ragehegy/markov-kit/releases/latest).
 2. Put it somewhere you'll find it again. The easiest place is Live's User Library:
    drag the file onto **Places > User Library** in Live's browser.
+3. Want the **DnB groove** preset from the zip too? Put `Seed Runner.amxd` and
+   `DnB groove.adv` together in your User Library's `Presets/MIDI Effects/Max MIDI Effect`
+   folder. The preset looks for the device there.
 
 ## 2. Set up a track
 
