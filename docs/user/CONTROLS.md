@@ -99,6 +99,8 @@ one. Everything is explained in [Rules](RULES.md).
 
 ## Map tab
 
+![The Map tab: notes named after the Garage Kit's pads, with Follow Rack on](../assets/map-page.png)
+
 | Control | What it does |
 |---|---|
 | Colour chip | The note's colour, used in the pattern view and on its roll slider. Rest is grey. |
