@@ -3,7 +3,7 @@
 Starting points for common grooves. Each starts from **Reset** (factory state, seed 1234,
 16 steps at 1/16). Rules and roll sliders are in the editor (**Edit**), on the **Rules** and
 **Rolls** tabs. The example patterns below are what the device plays with seed 1234, written
-one character per step: `x` = hit, `r` = hit with roll hits, `.` = another drum or a rest.
+one character per step: `x` = hit, `r` = hit with roll hits, `.` = another note or a rest.
 Try **New** for variations with the same feel.
 
 ## Factory default
@@ -20,9 +20,9 @@ Perc  ..x........x....
 ## Four on the floor
 
 A kick on every beat, everything else free around it. Add these rules (**Add**, then pick the
-drum, **Every** and **Strength**; see [Rules](RULES.md)):
+note, **Every** and **Strength**; see [Rules](RULES.md)):
 
-| Drum | Steps | Strength |
+| Note | Steps | Strength |
 |---|---|---|
 | Kick | Every 4 from 1 | ×16 |
 | Snare | Every 4 from 1 | Never |
@@ -44,7 +44,7 @@ Kick on steps 1, 5, 9 and 13, every time. Why five rules: see
 
 Kick on beats 1 and 3, snare on beats 2 and 4:
 
-| Drum | Steps | Strength |
+| Note | Steps | Strength |
 |---|---|---|
 | Kick | Every 8 from 1 | ×16 |
 | Snare | Every 8 from 5 | ×16 |
@@ -87,7 +87,7 @@ Perc  ........x.......
 
 ## Repeats and runs
 
-**Repeats** to `0.8`. Drums tend to repeat, so you get runs of kicks and hats.
+**Repeats** to `0.8`. Notes tend to repeat, so you get runs of kicks and hats.
 
 ```
 Kick  xx...xxx........
@@ -99,7 +99,7 @@ Perc  ..x.............
 ## Snare drags
 
 In the **Rolls** tab: the **Snare** slider to `60 %`, **Hits** to `2`. Some snare hits get two
-quick extra hits after them (`r`). The drums themselves don't change.
+quick extra hits after them (`r`). Which notes play doesn't change.
 
 ```
 Kick  x....x.x..x.....

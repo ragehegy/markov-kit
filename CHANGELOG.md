@@ -5,6 +5,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Added
 
 - **Remove any note.** On the Map tab, click a note's ×, then **Remove**. Its chances, roll
@@ -14,21 +16,18 @@ versions: [Semantic Versioning](https://semver.org).
 - **Type Every and from** on the Rules tab: click the number, type, press Enter.
 - **Follow Rack** on the Map tab switches auto-map on or off. A note that found no pad shows
   its Note dim.
-- New wording: the Drums tab is **Map**, the Chance tab reads **Plays after…** with
-  **Playing now** / **Plays next**, the count is **Notes**, and the button is **Normalize** again.
 - **Notes follow your Drum Rack.** Put Seed Runner before a Drum Rack and each note takes the
   pad whose name matches (Kick finds "Kick 808", "BD" or "Bassdrum"; Hats prefers a closed hat).
   A new device maps when it loads; a saved Set keeps its notes. When you swap the kit, add or
   remove a pad, or drop a new sample on a pad, the notes are mapped again. Reset maps them too.
   Notes never change the pattern.
-
 - **Write the pattern into a clip.** Turn on **Clip** and the device goes silent; press
   **Write** to put the pattern showing into the clip selected on this track, or into a new
-  clip named "Runner <seed>" on an empty slot. Only the drums' notes are replaced (notes at
+  clip named "Runner <seed>" on an empty slot. Only Seed Runner's notes are replaced (notes at
   other pitches stay), a shorter clip is lengthened, a clip Write made shrinks to a shorter
-  pattern, and Live's Undo takes a Write back. Write
-  shows whether the selected clip holds the pattern yet, remembers what it wrote when the Set
-  reopens, and works inside a rack. With Lock off, the pattern holds still while Clip is on.
+  pattern, and Live's Undo takes a Write back. Write shows whether the selected clip holds
+  the pattern yet, remembers what it wrote when the Set reopens, and works inside a rack.
+  With Lock off, the pattern holds still while Clip is on.
 - **Push banks.** On Push the device shows three banks: Main (New, Lock, Busy, Repeats,
   Length, Velocity, Apply, Write), Rolls (Roll 1 to 5, Hits, Where, Volume) and Clip (Clip,
   Write, Steps, Rate).
@@ -40,6 +39,9 @@ versions: [Semantic Versioning](https://semver.org).
 - **New name: Seed Runner** (was Markov Kit). The device file is now `Seed Runner.amxd`.
   Sets and presets saved with Markov Kit still look for `Markov Kit.amxd`: keep that file in
   your User Library until you've put Seed Runner in those Sets and saved them again.
+- **New wording.** The Drums tab is **Map**, the Chance tab reads **Plays after…** with
+  **Playing now** / **Plays next**, the count is **Notes**, and the button is **Normalize**
+  again. The device and the docs say "note" where they said drum.
 - **Roll sliders show percent** (0 to 100 %, was 0 to 1). Sets and presets saved before
   v0.2.0 are converted when they load (0.4 becomes 40 %), and saved again in the new form.
   Automation recorded on the old Roll sliders isn't converted: redraw it (0.4 is now 40 %).

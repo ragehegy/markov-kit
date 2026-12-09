@@ -15,8 +15,8 @@ same groove, every time.
 
 - **Grooves with habits, not noise:** each step depends on the one before, so patterns feel
   played, not random.
-- **Shape it, don't program it:** drag the chances of which drum comes next, turn Busy and
-  Repeats, add per-drum rolls.
+- **Shape it, don't program it:** drag the chances of what plays next, turn Busy and
+  Repeats, add rolls to any note.
 - **Rules for the steps that matter:** "kick on every beat", "no snare on the downbeats",
   set with a few clicks and shown right on the pattern.
 - **Small until you need more:** a narrow strip of controls, with the pattern view and the
@@ -26,15 +26,23 @@ same groove, every time.
 - **Plays with Live:** follows tempo and song position; its controls can be automated and
   MIDI-mapped, and the main ones sit in three Push banks.
 - **Writes clips:** turn on Clip and press Write to put the pattern into a Live clip.
-- **Follows your Drum Rack:** each drum's note goes to the pad whose name matches.
+- **Follows your Drum Rack:** each note finds the pad whose name matches (Kick, Snare, Hats...),
+  and follows along when you swap the kit.
 
-**Status:** v0.1.1, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**.
-Live 12 and Windows aren't tested yet.
+**Status:** v0.2.0, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**, and
+tried on Live 12 Suite on Windows 11. See [Compatibility](docs/user/COMPATIBILITY.md).
+
+Seed Runner was called **Markov Kit** up to v0.1.3. What's new in v0.2.0: clip writing, notes that
+follow your Drum Rack, a DnB groove preset, removing any note, copying chances between
+devices, and clearer names on the device. Full list: [CHANGELOG](CHANGELOG.md).
 
 ## Get it
 
-1. Download **[Seed Runner.amxd](device/Seed%20Runner.amxd)**, or get it from
-   [maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit).
+1. Download the zip from the **[latest release](https://github.com/ragehegy/markov-kit/releases/latest)**
+   and unzip it. It holds `Seed Runner.amxd` and the DnB groove preset (where to put them:
+   [Quick start](docs/user/QUICK_START.md#1-install)).
+   ([maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit) still has the older
+   v0.1.2, called Markov Kit there.)
 2. Drag it onto a MIDI track, in front of a Drum Rack.
 3. Press play.
 

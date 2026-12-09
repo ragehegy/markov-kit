@@ -23,8 +23,8 @@ is a Live parameter, under the name it shows on the device (see [Controls](CONTR
 - Good targets: **Busy** and **Repeats** for build-ups, **Roll 1** to **Roll 8** for fills,
   **Seed** to jump between patterns you saved.
 
-The chances (Chance tab), drum names and notes, and rules are not parameters. They are saved
-with the Set but can't be automated. Neither can Pattern, Edit and the editor tab.
+The chances (Chance tab), note names and pitches, and rules are not parameters. They are saved
+with the Set but can't be automated. Neither can Pattern, Edit, Follow Rack and the editor tab.
 
 ## Push and MIDI controllers
 
@@ -41,8 +41,9 @@ with the Set but can't be automated. Neither can Pattern, Edit and the editor ta
 
 1. Turn on **Clip**. The device goes silent; the pattern stays as it is.
 2. In Session View, select an empty slot on Seed Runner's track (or a clip there).
-3. Press **Write**. An empty slot gets a new clip named "Runner" and the seed; a clip keeps
-   its other notes and only the drums' notes are replaced. **Undo** takes it back.
+3. Press **Write**. An empty slot gets a new clip named after the seed, for example
+   "Runner 1234". A clip that's already there keeps its other notes; only Seed Runner's notes
+   are replaced. **Undo** takes it back.
 4. Change the pattern (**New**, the knobs, the editor) and press **Write** again to update
    the clip. Write has an orange outline while the selected clip doesn't hold the pattern yet.
 
@@ -62,8 +63,8 @@ Now you can edit the clip by hand, drag it to another track, or remove Seed Runn
 ## Same pattern every time
 
 With **Lock** on, the pattern depends only on: the seed, Steps, Start, the chances, the
-drums, Busy, Repeats and the rules. Roll settings add grace notes but never change
-the drums. Save those settings (or save the Set) and the groove comes back exactly.
+notes, Busy, Repeats and the rules. Roll settings add grace notes but never change
+which notes play. Save those settings (or save the Set) and the groove comes back exactly.
 
 The [web simulator](../dev/SIMULATOR.md) uses the same engine: with the same seed, matrix and
 macros it gives the same pattern (it has no rules or rolls yet).
@@ -71,4 +72,5 @@ macros it gives the same pattern (it has no rules or rolls yet).
 ## Several instances
 
 You can run Seed Runner on as many tracks as you like. Each copy has its own settings and
-saves them with the Set. Give them different seeds or rules for interlocking parts.
+saves them with the Set. Give them different seeds or rules for interlocking parts. To give
+two of them the same chances, click **Copy** on one's Chance tab and **Paste** on the other's.

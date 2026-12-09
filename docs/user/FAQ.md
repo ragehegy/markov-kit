@@ -30,20 +30,20 @@ No. They can't run Max for Live devices.
 - Is **Clip** off? With Clip on, the device is silent and the clip you wrote plays instead.
 - Is Live's transport running? The device only plays while Live plays.
 - Does the instrument have sounds on notes 36, 38, 42 and 37? Those are the default notes.
-  A Drum Rack does. For other instruments, change the **Note** column in **Edit** > **Drums**.
+  A Drum Rack does. For other instruments, change the **Note** column in **Edit** > **Map**.
 - Is the device switched on (the orange button in its title bar)?
 
-**One drum is silent.**
+**One note is silent.**
 Its note may be `-1`, or there's no sound on that note in your Drum Rack. With a Drum Rack
-after Seed Runner, the notes follow its pads by name: if no pad's name matches that drum, it
-may land on an empty pad. In the **Drums** tab, check the **Note** column against your Drum
-Rack's pads, or press **Reset** to map the factory drums again.
+after Seed Runner, the notes follow its pads by name: if no pad's name matches that note, it
+keeps its own pitch and its Note shows dim. In the **Map** tab, check the **Note** column
+against your Drum Rack's pads, or press **Reset** to map the factory notes again.
 
 **It plays the wrong drums.**
 With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick
 to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, or you
-use another instrument, change each drum's **Note** in the **Drums** tab. Hover a pad in the
-Drum Rack to see its note.
+use another instrument, turn **Follow Rack** off and change each **Note** in the **Map** tab.
+Hover a pad in the Drum Rack to see its note.
 
 ## The pattern
 
@@ -65,25 +65,26 @@ Type its seed into **Seed** with the same settings. If you've changed the chance
 or the Busy and Repeats knobs since, the same seed gives a different pattern.
 
 **I want the default back.**
-**Edit** > **Drums** > **Reset**.
+**Edit** > **Map** > **Reset**.
 
 ## Rules
 
 **My rule does nothing.**
 - Click **Apply** (or turn on **Auto**): rules wait like other edits.
-- Its drum may have been renamed on the Map page: pick the drum again with **◀ ▶**.
-- Its only step may be step 1, which always plays the Start drum.
-- A high strength makes a drum very likely, not certain: see
+- Its note may have been renamed on the Map page: pick the note again with **◀ ▶**.
+- Its only step may be step 1, which always plays the Start note.
+- A high strength makes a note very likely, not certain: see
   [Very likely vs. certain](RULES.md#very-likely-vs-certain).
 
 **I can't switch off a step on the strip.**
-Step 1 is locked to the Start drum. And a Steps rule keeps at least one step: delete the rule
+Step 1 is locked to the Start note. And a Steps rule keeps at least one step: delete the rule
 instead of switching off its last step.
 
 ## Saving and sharing
 
 **Is everything saved?**
-Yes, with the Live Set: knobs, drums, chances and rules, and whether Pattern and Edit are open.
+Yes, with the Live Set: knobs, notes, chances and rules, Follow Rack, and whether Pattern and
+Edit are open.
 
 **Can I use it in a Set I send to someone else?**
 Yes. Use **File > Collect All and Save** so the device file travels with the Set.
