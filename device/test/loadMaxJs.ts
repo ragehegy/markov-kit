@@ -7,7 +7,7 @@ const SRC = fileURLToPath(new URL('../src/markov.js', import.meta.url));
 
 export type Outlet = { n: number; args: unknown[] };
 
-export function loadMaxJs(opts: { noImul?: boolean; patcher?: unknown } = {}) {
+export function loadMaxJs(opts: { noImul?: boolean; patcher?: unknown; globals?: Record<string, unknown> } = {}) {
   const outlets: Outlet[] = [];
   const posts: string[] = [];
   const mathObj = opts.noImul ? Object.assign(Object.create(Math), { imul: undefined }) : Math;
@@ -20,6 +20,7 @@ export function loadMaxJs(opts: { noImul?: boolean; patcher?: unknown } = {}) {
     outlet: (n: number, ...args: unknown[]) => outlets.push({ n, args: args.flat() }),
     arrayfromargs: (a: ArrayLike<unknown>) => Array.prototype.slice.call(a),
     ...(opts.patcher ? { patcher: opts.patcher } : {}),
+    ...(opts.globals || {}),
   };
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(SRC, 'utf8'), sandbox, { filename: 'markov.js' });
