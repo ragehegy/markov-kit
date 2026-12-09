@@ -36,7 +36,7 @@ for (let i = 1; i <= 8; i += 1) {
   CONTROLS[`Roll ${i}`] = {
     shortName: `Roll ${i}`,
     title: `Roll ${i}`,
-    text: `Chance that note ${i} is followed by a quick roll, like a drag or flam. 0 = never, 1 = every time.`,
+    text: `Roll chance for note ${i}, in %: how often it is followed by a quick roll, like a drag or flam. 0 = never, 100 = every time.`,
   };
 }
 

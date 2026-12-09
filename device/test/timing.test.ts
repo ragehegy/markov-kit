@@ -87,7 +87,7 @@ describe('note output', () => {
         g.seed(seed);
         g.steps(64);
         g.gate(1);
-        for (let i = 0; i < 8; i += 1) g.rollchance(i, 1);
+        for (let i = 0; i < 8; i += 1) g.rollchance(i, 100);
         g.rollcount(4);
         g.rolloffset(0.95);
         g.regenerate();
@@ -124,7 +124,7 @@ describe('note output', () => {
         for (const offset of [0, 0.5, 0.95]) {
           const { g, outlets } = device();
           g.gate(1);
-          for (let i = 0; i < 8; i += 1) g.rollchance(i, 1);
+          for (let i = 0; i < 8; i += 1) g.rollchance(i, 100);
           g.rollcount(count);
           g.rolloffset(offset);
           g.regenerate();

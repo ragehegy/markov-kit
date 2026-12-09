@@ -67,7 +67,7 @@ function engineModel(setup) {
 
 const CASES = [
   ['Default, playhead on step 7', engineModel(() => {}), 6],
-  ['Snare rolls (Roll 2 = 60 %, 2 hits), playhead on a hit', engineModel((m) => { m.rollchance(1, 0.6); m.rollcount(2); m.regenerate(); }), 6],
+  ['Snare rolls (Roll 2 = 60 %, 2 hits), playhead on a hit', engineModel((m) => { m.rollchance(1, 60); m.rollcount(2); m.regenerate(); }), 6],
   ['Changes waiting (dimmed)', engineModel((m) => { m.steps(12); }), 3],
   ['64 steps, second page', engineModel((m) => { m.steps(64); m.regenerate(); }), 40],
   ['8 drums (7 rows, Rest hidden)', engineModel((m) => { m.numstates(8); m.regenerate(); }), 9],

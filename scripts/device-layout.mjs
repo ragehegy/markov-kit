@@ -206,7 +206,8 @@ function toggleBox(id, spec, y) {
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
   if (conv.maxclass === 'live.slider') {
-    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'] };
+    const valueof = { ...box.saved_attribute_attributes.valueof, ...(conv.valueof || {}) };
+    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'], saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof } };
   }
   if (conv.maxclass === 'live.dial') {
     const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof };

@@ -3,6 +3,8 @@ import { mulberry32 } from '../../simulator/src/engine/prng';
 import { effectiveMatrix, addState, removeState } from '../../simulator/src/engine/matrix';
 import { generate } from '../../simulator/src/engine/sampler';
 import { DEFAULT_MATRIX } from '../../simulator/src/defaults';
+import { fakeTasks } from './fakeLive';
+import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
 import { loadMaxJs } from './loadMaxJs';
 
 const SEEDS = [0, 1, 1234, 42, 0xdeadbeef, 16777215];
@@ -190,7 +192,7 @@ describe('device glue', () => {
     g.rule('Snare step % 4 == 2 x8');
     g.steps(12);
     g.seed(777);
-    g.rollchance(1, 1);
+    g.rollchance(1, 100);
     g.density(0.4);
     outlets.length = 0;
 
@@ -293,5 +295,282 @@ describe('builder script', () => {
       ['interval', '8n'],
       ['quantize', '8n'],
     ]);
+  });
+
+});
+
+describe('roll sliders in percent', () => {
+  it('rollchance takes 0 to 100 and stores a share of 1', () => {
+    const { g, api } = loadMaxJs();
+    g.rollchance(2, 60);
+    expect(api.getDev().rollChance[2]).toBeCloseTo(0.6);
+    g.rollchance(2, 250);
+    expect(api.getDev().rollChance[2]).toBe(1);
+  });
+});
+
+describe('roll values saved before v0.2.0 (0 to 1)', () => {
+  /** Saved data as v0.1 wrote it: no "notes mapped" flag at the end. */
+  function oldData() {
+    const data = loadMaxJs().api.serialize();
+    return data.slice(0, -2); // no flag, no clip memory
+  }
+  function restore(g: Record<string, (...a: unknown[]) => unknown> & { inlet: number }, data: unknown[]) {
+    g.inlet = 1;
+    g.list(...data);
+    g.inlet = 0;
+  }
+  const chances = (api: { getDev: () => { rollChance: number[] } }) => api.getDev().rollChance.slice(0, 3);
+
+  it('converts them when the sliders load before the saved data (DnB groove: Snare 0.4, Hats 0.2)', () => {
+    const { g, api } = loadMaxJs();
+    g.rollchance(0, 0);
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 0.2);
+    restore(g, oldData());
+    g.loaded();
+    expect(chances(api).map((c) => +c.toFixed(3))).toEqual([0, 0.4, 0.2]);
+  });
+
+  it('converts them when the saved data loads first', () => {
+    const { g, api } = loadMaxJs();
+    restore(g, oldData());
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 1);
+    g.loaded();
+    expect(chances(api).map((c) => +c.toFixed(3))).toEqual([0, 0.4, 1]);
+  });
+
+  it('converts only once: data saved since has the flag, and 1 % stays 1 %', () => {
+    const { g, api, outlets } = loadMaxJs();
+    restore(g, oldData());
+    g.rollchance(1, 0.4);
+    g.loaded();
+    const stored = outlets.filter((o) => o.n === 4).pop()!.args; // store() wrote the data again
+    expect(stored).toEqual(api.serialize());
+    const next = loadMaxJs();
+    next.g.rollchance(1, 1);
+    restore(next.g, stored);
+    next.g.loaded();
+    expect(next.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('after loading, a slider move of 1 % is not converted', () => {
+    const { g, api } = loadMaxJs();
+    restore(g, oldData());
+    g.loaded();
+    g.rollchance(1, 1);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+});
+
+describe('an old preset recalled on a running device', () => {
+  it('converts sliders that arrive after the saved data, then stops converting', () => {
+    const tasks = fakeTasks();
+    const { g, api } = loadMaxJs({ globals: { Task: tasks.Task } });
+    g.loaded();
+    const old = loadMaxJs().api.serialize().slice(0, -2);
+    g.inlet = 1;
+    g.list(...old);
+    g.inlet = 0;
+    g.rollchance(1, 0.4);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.4);
+    tasks.flush();
+    g.rollchance(1, 1);
+    expect(api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+});
+
+describe('converted roll values reach the sliders after the load', () => {
+  it('sends 40 and 20 to Roll 2 and Roll 3 once the load settles (Live overwrites earlier values)', () => {
+    const tasks = fakeTasks();
+    const objects = deviceObjects();
+    const { g } = loadMaxJs({ patcher: fakePatcher(objects), globals: { Task: tasks.Task } });
+    const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
+    g.rollchance(1, 0.4);
+    g.rollchance(2, 0.2);
+    g.inlet = 1;
+    g.list(...loadMaxJs().api.serialize().slice(0, -2));
+    g.inlet = 0;
+    g.loaded();
+    expect(long('Roll 2').attrs.float).toBeUndefined(); // not while loading
+    tasks.flush();
+    expect(Number(long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    expect(Number(long('Roll 3').attrs.float?.[0])).toBeCloseTo(20);
+  });
+});
+
+
+describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
+  function setup() {
+    const tasks = fakeTasks();
+    const objects = deviceObjects();
+    const d = loadMaxJs({ patcher: fakePatcher(objects), globals: { Task: tasks.Task } });
+    const long = (n: string) => objects.find((o) => o.longname === n) as FakeObj;
+    const restore = (data: unknown[]) => {
+      d.g.inlet = 1;
+      d.g.list(...data);
+      d.g.inlet = 0;
+    };
+    const old = () => loadMaxJs().api.serialize().slice(0, -2);
+    return { ...d, tasks, long, restore, old };
+  }
+
+  it('waits for the load to end, and converts an old value Live puts back late', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.4);
+    t.restore(t.old());
+    t.tasks.flush(); // however long the Set takes, nothing is sent before loaded()
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    t.g.loaded();
+    t.tasks.flushBelow(400); // the values go to the sliders
+    expect(Number(t.long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    t.long('Roll 2').attrs.float = undefined;
+    t.g.rollchance(1, 0.4); // Live puts the saved 0.4 back afterwards
+    t.tasks.flush();
+    expect(Number(t.long('Roll 2').attrs.float?.[0])).toBeCloseTo(40);
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.4);
+  });
+
+  it('our own value coming back is not converted again (0.01 becomes 1 %, not 100 %)', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.01);
+    t.restore(t.old());
+    t.g.loaded();
+    t.tasks.flushBelow(400);
+    t.g.rollchance(1, 1); // the slider sends our 1 % back
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a newer preset recalled right after an old one wins', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4); // old preset: converted to 40, on its way to the slider
+    t.restore(loadMaxJs().api.serialize()); // a newer preset
+    t.g.rollchance(1, 70);
+    t.tasks.flush();
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.7);
+  });
+
+  it('a newer slider value replaces a converted one still queued (no stale 100 %)', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.g.rollchance(0, 1); // the user sets Roll 1 to 1 %...
+    t.restore(t.old()); // ...an old preset comes...
+    t.g.rollchance(0, 0); // ...with Roll 1 = 0
+    t.tasks.flush();
+    expect(t.long('Roll 1').attrs.float).toBeUndefined();
+    expect(t.api.getDev().rollChance[0]).toBe(0);
+  });
+
+  it('an echo that comes back as a 32-bit float is not converted again', () => {
+    const t = setup();
+    t.g.rollchance(1, 0.003);
+    t.restore(t.old());
+    t.g.loaded();
+    t.tasks.flushBelow(400); // 0.3 goes to the slider
+    t.g.rollchance(1, 0.30000001192092896);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.003);
+  });
+
+  it('a value the user set long before an old preset (or Undo) is not multiplied', () => {
+    const t = setup();
+    t.g.loaded();
+    t.g.rollchance(1, 1); // 1 %
+    t.tasks.flush(); // a while later...
+    t.restore(t.old()); // ...Undo brings back old data; the slider isn't sent again
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+  });
+
+  it('old data that converts nothing stores nothing (Undo keeps its Redo)', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    const before = t.outlets.filter((o) => o.n === 4).length;
+    t.restore(t.old());
+    t.tasks.flush();
+    expect(t.outlets.filter((o) => o.n === 4).length).toBe(before);
+  });
+
+  it('old data kept as it was is saved as new before a 1 % roll counts', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.tasks.flush();
+    t.g.rollchance(2, 0.5); // the user sets 0.5 %
+    const stored = t.outlets.filter((o) => o.n === 4).pop()!.args;
+    expect(t.api.deserialize(stored).legacy).toBe(false);
+  });
+
+  it('the same data as stored, from a preset, still ends an old conversion', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.statenote(0, 40); // stores
+    t.restore(t.api.serialize());
+    t.g.rollchance(1, 1);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a newer preset whose 1 % arrives before its data keeps 1 %', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 1); // the newer preset's Roll 2 (converted while the old one is open)...
+    t.restore(loadMaxJs().api.serialize()); // ...then its data
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('a second old preset keeps the conversion open until its values are shown', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(0, 0.2);
+    t.tasks.flushBelow(400); // 20 shown; the conversion would close 500 ms later...
+    t.restore(t.old()); // ...but another old preset comes
+    t.g.rollchance(1, 0.3);
+    expect(t.tasks.pending()).toBe(1); // only the show is waiting; it closes the conversion after
+    t.tasks.flushBelow(400);
+    t.g.rollchance(0, 0.6);
+    t.tasks.flush();
+    expect(t.api.getDev().rollChance[0]).toBeCloseTo(0.6);
+  });
+
+  it('deleting the device stops a conversion: nothing sent, nothing stored', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.notifydeleted();
+    expect(t.tasks.pending()).toBe(0);
+  });
+
+  it('Reset stops a conversion under way', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.rollchance(1, 0.4);
+    t.g.init();
+    t.tasks.flush();
+    expect(t.long('Roll 2').attrs.float).toBeUndefined();
+    t.g.rollchance(1, 1);
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
   });
 });

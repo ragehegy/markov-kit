@@ -68,7 +68,7 @@ drums play.
 
 | Control | Range (default) | What it does |
 |---|---|---|
-| One slider per drum (Roll 1 to Roll 8) | 0 to 1 (0) | Chance that a hit on that drum gets roll hits. 1 = every time. The slider has the drum's colour and name. Rest has none. |
+| One slider per drum (Roll 1 to Roll 8) | 0 to 100 % (0) | Chance that a hit on that drum gets roll hits. 100 % = every time. The slider has the drum's colour and name. Rest has none. |
 | **Hits** | 1 to 4 (1) | How many extra hits follow. |
 | **Where** | 0 to 0.95 (0.5) | Where in the step they start. 0.5 = halfway. More hits spread from there to the end of the step. |
 | **Volume** | 0.05 to 1 (0.55) | Roll hits' loudness as a share of **Velocity**. |

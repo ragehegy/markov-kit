@@ -80,7 +80,11 @@ export const CONVERT = {
   Normalize: { maxclass: 'live.text', mode: 0, text: 'Even out' },
   Reset: { maxclass: 'live.text', mode: 0, text: 'Reset' },
 };
-for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider' };
+/** Roll sliders read 0 to 100 (whole numbers, "%d"); markov.js divides by 100. */
+// Float, not int: a Set or preset saved before v0.2.0 holds 0-to-1 values, which an int slider
+// would round to 0 before markov.js can convert them (see convertLegacyRolls).
+export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 9, parameter_units: '%d %%' };
+for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider', valueof: ROLL_PERCENT };
 
 /**
  * New live.text controls, wired through `prepend <message>` into markov.js: the fold-out
@@ -174,6 +178,7 @@ export const LABELS = [
   { id: 'title', page: 'chance', text: 'Next drum after\u2026', rect: [X0, TOP + 1, 110, 12] },
   // Rolls page
   { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
+  { id: 'rollpct', page: 'rolls', text: 'Roll chance %', rect: [X0, TOP + 1, 100, 12], size: 8 },
   // Drums page
   { id: 'name', page: 'drums', text: 'Name', rect: [DR_NAME_X, TOP, 70, 11], size: 8 },
   { id: 'note', page: 'drums', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },
