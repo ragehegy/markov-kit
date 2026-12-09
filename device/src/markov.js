@@ -2219,7 +2219,10 @@ function rate(v) {
     post("markov.js: rate must be 4, 8, 16 or 32\n");
     return;
   }
-  setDev({ division: d, lastAbsStep: -1, lastSongStep: -1 });
+  // Same song position in the new step size (may be fractional), so a Rate change keeps
+  // playing in place: the next tick past it is the next step.
+  var song = dev.lastSongStep < 0 ? -1 : (dev.lastSongStep * d) / dev.division;
+  setDev({ division: d, lastAbsStep: -1, lastSongStep: song });
   retimeClock();
   clipChanged(); // the notes' timing changed: the clip is behind
 }
@@ -2573,7 +2576,8 @@ function clockStopped(now) {
 function clockTick(total, barTicks, beatTicks, stepTicks) {
   var song = Math.round(total / stepTicks);
   var now = clockNow();
-  var last = clockStopped(now) ? -1 : dev.lastSongStep; // stopped and played again: a new Play
+  var fromStop = dev.lastSongStep < 0 || clockStopped(now); // first tick, or Play after Stop
+  var last = fromStop ? -1 : dev.lastSongStep;
   setDev({ lastTickMs: now });
   if (song === last) return; // duplicate tick (rounding / double bang)
   var maxSkip = Math.max(2, Math.round((CLOCK_SKIP_BEATS * beatTicks) / stepTicks));
@@ -2586,8 +2590,9 @@ function clockTick(total, barTicks, beatTicks, stepTicks) {
   var origin = Math.floor((song * stepTicks) / barTicks + 1e-9) * barTicks;
   var rel = Math.round((total - origin) / stepTicks);
   setDev({ lastSongStep: song, originTicks: origin, lastAbsStep: -1 });
-  // A first tick that arrives late, still in the bar's first beat, plays the downbeat now.
-  playAbsStep(rel > 0 && total - origin < beatTicks ? 0 : rel);
+  // The first tick after Stop can arrive late: still inside the bar's first beat, it plays the
+  // downbeat now. A jump while playing (loop wrap, Play again) has exact ticks: no catch-up.
+  playAbsStep(fromStop && rel > 0 && total - origin < beatTicks ? 0 : rel);
 }
 
 pos.immediate = 1;

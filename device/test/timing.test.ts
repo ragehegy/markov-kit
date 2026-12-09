@@ -155,6 +155,22 @@ describe('clock: Play starts the pattern from step 1', () => {
     expect(steps(outlets)).toEqual([0, 3, 4]);
   });
 
+  it('a loop that starts just after a bar line is not taken for a late start', () => {
+    const { g, outlets } = device();
+    play(g, 3, 1, 8); // bar 3, beats 1-2
+    g.pos(3, 1, 240, RES, 120, 4, 4); // loop wraps to 3.1.3 (step 2)
+    expect(steps(outlets).slice(-2)).toEqual([7, 2]);
+  });
+
+  it('changing Rate while playing keeps the pattern in place', () => {
+    const { g, outlets } = device();
+    play(g, 1, 1, 2); // steps 0, 1 at 1/16
+    g.rate(8);
+    g.pos(1, 1, 240, RES, 120, 4, 4); // 1/8 step 1 (= 1/16 step 2)
+    g.pos(1, 2, 0, RES, 120, 4, 4);
+    expect(steps(outlets)).toEqual([0, 1, 1, 2]);
+  });
+
   it('Play from beat 2 is not mistaken for a late start', () => {
     const { g, outlets } = device();
     play(g, 2, 2, 2);
