@@ -26,7 +26,7 @@ Open **Edit**, then the **Rules** tab.
 Click **Apply** to hear it (or turn on **Auto**). With **Pattern** open, the rule's steps get
 rings on its drum's row: orange makes the drum more likely there, red less likely or never.
 
-**Step 1 is always the Start drum** (set on the Drums page), so rules can't change step 1 and
+**Step 1 is always the Start drum** (set on the Map page), so rules can't change step 1 and
 its cell on the strip is locked. At 1/16, steps 1, 5, 9 and 13 are the four beats of a 4/4 bar.
 
 ## Edit from the pattern
@@ -71,7 +71,7 @@ Now the kick is the only possible drum on every beat. The [Recipes](RECIPES.md) 
 ## Good to know
 
 - Several rules can hit the same drum on the same step: their strengths multiply.
-- A rule names its drum. If you rename that drum on the Drums page, the rule does nothing until
+- A rule names its drum. If you rename that drum on the Map page, the rule does nothing until
   you pick the drum again with **◀ ▶**.
 - A Steps rule needs at least one step on, so the last step can't be switched off; delete the
   rule instead.

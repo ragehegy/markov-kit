@@ -7,6 +7,15 @@ versions: [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Remove any note.** On the Map tab, click a note's ×, then **Remove**. Its chances, roll
+  and rules go with it. Rest stays, and the device keeps at least two notes.
+- **Copy and paste the chance table** between Seed Runners in the same Live Set (Copy and
+  Paste on the Chance tab; both need the same number of notes).
+- **Type Every and from** on the Rules tab: click the number, type, press Enter.
+- **Follow Rack** on the Map tab switches auto-map on or off. A note that found no pad shows
+  its Note dim.
+- New wording: the Drums tab is **Map**, the Chance tab reads **Plays after…** with
+  **Playing now** / **Plays next**, the count is **Notes**, and the button is **Normalize** again.
 - **Notes follow your Drum Rack.** Put Seed Runner before a Drum Rack and each note takes the
   pad whose name matches (Kick finds "Kick 808", "BD" or "Bassdrum"; Hats prefers a closed hat).
   A new device maps when it loads; a saved Set keeps its notes. When you swap the kit, add or

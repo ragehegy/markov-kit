@@ -56,10 +56,10 @@ describe('Drums page behaviour', () => {
     expect(find('note_name_3').text).toBe('C3');
   });
 
-  it('caps drum names at 8 characters', () => {
+  it('caps note names at 10 characters', () => {
     const { g, api } = setup();
     g.statename(0, 'BigRoomKick');
-    expect(api.getDev().states[0].name).toBe('BigRoomK');
+    expect(api.getDev().states[0].name).toBe('BigRoomKic');
   });
 
   it('shows the device version in the footer', () => {

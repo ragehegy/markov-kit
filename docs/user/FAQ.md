@@ -71,7 +71,7 @@ or the Busy and Repeats knobs since, the same seed gives a different pattern.
 
 **My rule does nothing.**
 - Click **Apply** (or turn on **Auto**): rules wait like other edits.
-- Its drum may have been renamed on the Drums page: pick the drum again with **◀ ▶**.
+- Its drum may have been renamed on the Map page: pick the drum again with **◀ ▶**.
 - Its only step may be step 1, which always plays the Start drum.
 - A high strength makes a drum very likely, not certain: see
   [Very likely vs. certain](RULES.md#very-likely-vs-certain).

@@ -4,6 +4,7 @@
 // Running it twice gives the same result: everything it creates is removed first.
 import {
   ACCENT,
+  ACTION_BUTTONS,
   ACCENT_TEXT,
   CHANCE_MODE_TAB,
   CONTROLS,
@@ -23,6 +24,7 @@ import {
   PAGE_TAB,
   PUSH_BANKS,
   REMOVE,
+  RULE_NUMBERS,
   START_RADIOS,
   WIDTH_ROUTE,
   familyRect,
@@ -30,13 +32,15 @@ import {
 
 export const GENERATED = [
   /^ui_lbl_/,
-  /^pg_(chance|rolls|rules|drums)_lbl_/,
+  /^pg_(chance|rolls|rules|map|drums)_lbl_/,
   /^col_name_\d+$/,
   /^roll_name_\d+$/,
   /^page_tab$/,
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
-  /^(clip_toggle|write_button)(_prepend)?$/,
+  /^(clip_toggle|write_button|follow_rack)(_prepend)?$/,
+  /^(chance_copy|chance_paste|map_remove|rule_n|rule_k)(_prepend)?$/,
+  /^remove_marks$/,
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
   /^drum_chips$/,
@@ -170,7 +174,7 @@ function liveTextToggle(id, spec, rect, y) {
       saved_attribute_attributes: {
         valueof: {
           parameter_enum: ['off', 'on'],
-          parameter_initial: [0],
+          parameter_initial: [spec.initial ?? 0],
           parameter_initial_enable: 1,
           parameter_invisible: spec.automatable ? 0 : 1,
           parameter_longname: spec.longName,
@@ -181,6 +185,54 @@ function liveTextToggle(id, spec, rect, y) {
       },
       text: spec.text,
       texton: spec.text,
+      varname: spec.varname,
+    },
+  };
+}
+
+/** A live.text button that is not a Live parameter (Copy, Paste, Remove). */
+function actionButton(id, spec, y) {
+  return {
+    box: {
+      id,
+      maxclass: 'live.text',
+      mode: 0,
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ['', ''],
+      parameter_enable: 0,
+      patching_rect: [PATCH_X, y, 44, 15],
+      presentation: 1,
+      presentation_rect: spec.rect,
+      text: spec.text,
+      texton: spec.text,
+      ...(spec.outline ? { bordercolor: ACCENT, focusbordercolor: ACCENT, textcolor: ACCENT } : {}),
+      varname: spec.varname,
+    },
+  };
+}
+
+/** A Max number box drawn like a value field: drag it, or click, type and press Enter. */
+function numberBox(id, spec, y) {
+  return {
+    box: {
+      id,
+      maxclass: 'number',
+      fontname: 'Arial',
+      fontsize: 9.0,
+      bgcolor: [0.235, 0.235, 0.235, 1],
+      textcolor: [0.824, 0.824, 0.824, 1],
+      tricolor: [0.235, 0.235, 0.235, 1],
+      triangle: 0,
+      minimum: 1,
+      maximum: 64,
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ['', 'bang'],
+      parameter_enable: 0,
+      patching_rect: [PATCH_X, y, 50, 22],
+      presentation: 1,
+      presentation_rect: spec.rect,
       varname: spec.varname,
     },
   };
@@ -330,6 +382,10 @@ export function applyLayout(doc) {
     return { toggle, pre };
   });
 
+  const actions = [...ACTION_BUTTONS.map((spec) => ({ spec, box: actionButton(newId(), spec, (y += 30)) })), ...RULE_NUMBERS.map((spec) => ({ spec, box: numberBox(newId(), spec, (y += 30)) }))].map(
+    ({ spec, box }) => ({ box, pre: newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30)) }),
+  );
+
   const lines = [
     ...p.lines.filter((l) => !doomed.has(l.patchline.source[0]) && !doomed.has(l.patchline.destination[0])),
     line(tab.box.id, prepend.box.id),
@@ -342,6 +398,7 @@ export function applyLayout(doc) {
     ...radios.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
     ...views.filter(({ view }) => view.toDevice).map(({ box }) => line(box.box.id, markov.box.id)),
     ...(modeTarget ? [line(modeTab.box.id, modeTarget.box.box.id)] : []),
+    ...actions.flatMap(({ box, pre }) => [line(box.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
@@ -358,9 +415,9 @@ export function applyLayout(doc) {
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab],
+    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab, ...actions.flatMap(({ box, pre }) => [box, pre])],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1 + actions.length * 2, missing } };
 }
