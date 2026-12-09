@@ -58,13 +58,13 @@ describe('build-presets', () => {
 type Preset = { name: string; parameters: Record<string, number>; markovdata: unknown[] };
 
 /** Plays a preset's saved data through the engine the way the device does. */
-function patternOf(preset: Preset) {
+function patternOf(preset: Preset, seed = preset.parameters.Seed) {
   const { api } = loadMaxJs();
   const data = api.deserialize(preset.markovdata);
   const p = preset.parameters;
   const rest = data.states.findIndex((s: { isRest: boolean }) => s.isRest);
   const m = api.effectiveMatrix(data.matrix, p.Density ?? 0, p.Stickiness ?? 0, rest);
-  const seq: number[] = api.generateSequence(m, (p.Start ?? 1) - 1, p.Steps, p.Seed, api.resolveRules(data.rules, data.states));
+  const seq: number[] = api.generateSequence(m, (p.Start ?? 1) - 1, p.Steps, seed, api.resolveRules(data.rules, data.states));
   return { data, names: seq.map((i) => data.states[i].name) };
 }
 
@@ -100,6 +100,43 @@ describe('groove presets', () => {
     const { names } = patternOf(presets.find((p: Preset) => p.name === name));
     for (const [note, steps] of Object.entries(BACKBONE[name])) {
       for (const step of steps) expect(`${note} at ${step}: ${names[step - 1]}`).toBe(`${note} at ${step}: ${note}`);
+    }
+  });
+
+  it.each(Object.keys(BACKBONE))('%s keeps its x16 steps and never plays its x0 steps on any seed', (name) => {
+    const preset = presets.find((p: Preset) => p.name === name);
+    const { data } = patternOf(preset);
+    const rules = data.rules as { state: string; type: string; multiplier: number; steps: number[] }[];
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const { names } = patternOf(preset, seed * 7919);
+      for (const rule of rules) {
+        expect(rule.type).toBe('list');
+        for (const t of rule.steps) {
+          if (rule.multiplier === 16) expect(`${rule.state} at ${t + 1}: ${names[t]}`).toBe(`${rule.state} at ${t + 1}: ${rule.state}`);
+          if (rule.multiplier === 0) expect(`${rule.state} at ${t + 1}`).not.toBe(`${names[t]} at ${t + 1}`);
+        }
+      }
+    }
+  });
+
+  it('saves chance rows that add up to 1, like the Chance tab writes them', () => {
+    for (const preset of presets as Preset[]) {
+      const { data } = patternOf(preset);
+      for (const row of data.matrix as number[][]) expect(row.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 2);
+    }
+  });
+
+  it('finds the right pads for every note the presets use', () => {
+    const { api } = loadMaxJs();
+    const pads = ['Kick', 'Snare', 'Clap', 'Closed Hat', 'Open Hat', 'Ride', 'Rim'].map((name, i) => ({ name, note: 36 + i }));
+    const want: Record<string, string> = { Kick: 'Kick', Snare: 'Snare', Clap: 'Clap', Hats: 'Closed Hat', OpenHat: 'Open Hat', Ride: 'Ride', Perc: 'Rim' };
+    for (const preset of presets as Preset[]) {
+      const { data } = patternOf(preset);
+      const mapped = api.mapNotesToPads(data.states, pads, 'change');
+      mapped.forEach((s: { name: string; note: number; isRest: boolean }) => {
+        if (s.isRest || !(s.name in want)) return;
+        expect(`${preset.name} ${s.name}: ${pads.find((p) => p.note === s.note)?.name}`).toBe(`${preset.name} ${s.name}: ${want[s.name]}`);
+      });
     }
   });
 });
