@@ -720,18 +720,14 @@ function enforceOneRest(states) {
   });
 }
 
-var storing = false; // our own data on its way to [pattr] (it may come straight back)
+var echoPending = false; // our own data sent to [pattr]; it comes back once (now or a bit later)
 
 function store() {
   var data = serialize();
   lastStored = data.join(" ");
   dataLegacy = false;
-  storing = true;
-  try {
-    outlet(OUT_STORE, data);
-  } finally {
-    storing = false;
-  }
+  echoPending = true;
+  outlet(OUT_STORE, data);
 }
 
 // ---------------------------------------------------------------------------
@@ -1596,6 +1592,8 @@ function slotKey(path) {
   return m ? m[1] : "";
 }
 
+function noteKey(pitch, t) { return pitch + "@" + Math.round(t / NOTE_TIME_EPSILON); }
+
 /**
  * Does `clip` still hold what the Write in `entry` put there? It reaches past the pattern, and
  * at least half of the notes written are still in place.
@@ -1604,12 +1602,10 @@ function holdsWrite(clip, entry) {
   if (Number(clip.get("end_marker")) < entry.start + entry.length - NOTE_TIME_EPSILON) return false;
   if (!entry.notes.length) return true;
   var found = JSON.parse(String(clip.call("get_notes_extended", 0, 128, entry.start, entry.length + 1))).notes || [];
+  var present = {}; // pitch and time, to the nearest 1/1000 beat (one pass, not notes x notes)
+  for (var j = 0; j < found.length; j++) present[noteKey(found[j].pitch, found[j].start_time)] = true;
   var hits = 0;
-  for (var i = 0; i < entry.notes.length; i++) {
-    for (var j = 0; j < found.length; j++) {
-      if (found[j].pitch === entry.notes[i][0] && Math.abs(found[j].start_time - entry.notes[i][1]) < NOTE_TIME_EPSILON) { hits++; break; }
-    }
-  }
+  for (var i = 0; i < entry.notes.length; i++) if (present[noteKey(entry.notes[i][0], entry.notes[i][1])]) hits++;
   return hits * 2 >= entry.notes.length;
 }
 
@@ -2463,7 +2459,11 @@ function list() {
     return;
   }
   // Our own value echoed back. The same data from a preset or Undo still ends a conversion.
-  if (storing || (args.join(" ") === lastStored && !legacyRolls)) return;
+  if (args.join(" ") === lastStored && (echoPending || !legacyRolls)) {
+    echoPending = false;
+    return;
+  }
+  echoPending = false;
   var res = deserialize(args);
   if (!res.ok) {
     post("markov.js: could not restore saved data: " + res.error + "\n");

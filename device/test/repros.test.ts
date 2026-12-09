@@ -146,6 +146,7 @@ describe('repros', () => {
     restore(t.g, loadMaxJs().api.serialize().slice(0, -2)); // old preset
     t.g.rollchance(1, 0.4);
     t.g.statenote(0, 40); // store(): lastStored is now the new-format data
+    restore(t.g, t.api.serialize()); // [pattr] passes what it stores back (the patch wires it to inlet 1)
     restore(t.g, t.api.serialize()); // a new preset with the same data (or undo)
     t.g.rollchance(1, 1); // its Roll 2 = 1 %
     t.tasks.flush();

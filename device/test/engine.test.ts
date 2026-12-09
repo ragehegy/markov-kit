@@ -518,10 +518,22 @@ describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
     t.restore(t.old());
     t.g.rollchance(1, 0.4);
     t.g.statenote(0, 40); // stores
-    t.restore(t.api.serialize());
+    t.restore(t.api.serialize()); // [pattr] passes it back: our own echo
+    t.restore(t.api.serialize()); // then a preset with the same data
     t.g.rollchance(1, 1);
     t.tasks.flush();
     expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.01);
+  });
+
+  it('our own data echoed back late does not end an old conversion', () => {
+    const t = setup();
+    t.g.loaded();
+    t.tasks.flush();
+    t.restore(t.old());
+    t.g.statenote(0, 40); // stores while the conversion is open; the echo is on its way
+    t.restore(t.api.serialize()); // the echo arrives
+    t.g.rollchance(1, 0.4); // the old preset's Roll 2
+    expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.4);
   });
 
   it('a newer preset whose 1 % arrives before its data keeps 1 %', () => {

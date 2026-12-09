@@ -603,6 +603,19 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect(r.api.clipWaiting()).toBe(false);
   });
 
+  it('a clip with many notes is checked in one pass', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.steps(512);
+    d.g.regenerate();
+    d.g.write(1);
+    const c = live.slots[0][0]!;
+    for (let k = 0; k < 4000; k += 1) c.notes.push({ note_id: 90000 + k, pitch: 100, start_time: k / 32, duration: 0.01, velocity: 1 });
+    const t0 = performance.now();
+    for (let k = 0; k < 20; k += 1) expect(d.api.clipWaiting()).toBe(false);
+    expect(performance.now() - t0).toBeLessThan(2000);
+  });
+
   it('saved hashes fit a 32-bit float', () => {
     const live = new FakeLive();
     const d = device(live);
