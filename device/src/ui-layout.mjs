@@ -37,14 +37,16 @@ const DR_START_X = X0 + 170;
 
 /** live.* controls by Long Name. */
 export const CONTROLS = {
-  // Generate column (0-84)
-  'New Seed': [8, 6, 68, 30],
-  Seed: [24, 41, 52, 16], // fits 8 digits (largest seed 16777215)
-  Seeded: [8, 62, 68, 16],
-  Regenerate: [8, 83, 40, 16],
-  'Auto Regen': [52, 83, 24, 16],
-  Steps: [8, 114, 28, 16],
-  Rate: [40, 114, 38, 16],
+  // Generate column (0-84), v0.2.0 handoff: docs/design/HANDOFF_V0_2_0.md section 2
+  'New Seed': [8, 6, 68, 22],
+  Seed: [24, 32, 52, 16], // 52 wide, not the handoff's 44: fits 8 digits (largest seed 16777215)
+  Seeded: [8, 52, 68, 16],
+  Regenerate: [8, 72, 40, 16],
+  'Auto Regen': [52, 72, 24, 16],
+  Steps: [8, 103, 32, 16],
+  Rate: [44, 103, 32, 16],
+  Write: [8, 149, 40, 14],
+  Clip: [52, 149, 24, 14],
   // Feel column (85-176)
   Density: [86, 6, 44, 48],
   Stickiness: [131, 6, 44, 48],
@@ -80,10 +82,16 @@ export const CONVERT = {
 };
 for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider' };
 
-/** New live.text toggles: the fold-out switches, wired through `prepend <message>` into markov.js. */
+/**
+ * New live.text controls, wired through `prepend <message>` into markov.js: the fold-out
+ * switches (stored, not automatable), the Clip toggle (automatable) and the Write button
+ * (mode 0: a momentary button; automatable so Push can press it).
+ */
 export const NEW_TOGGLES = [
   { longName: 'Pattern', text: 'Pattern', message: 'pattern', varname: 'panel_pattern' },
   { longName: 'Edit', text: 'Edit', message: 'edit', varname: 'panel_edit' },
+  { longName: 'Clip', text: 'Clip', message: 'clipmode', varname: 'clip_toggle', automatable: true },
+  { longName: 'Write', text: 'Write', message: 'write', varname: 'write_button', mode: 0, automatable: true },
 ];
 
 /** Roll sliders show the drum's name in a label below instead of "Roll 1". */
@@ -157,9 +165,11 @@ export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [2, 42, 22, 14] },
-  { id: 'steps', page: null, text: 'Steps', rect: [6, 99, 32, 14] },
-  { id: 'rate', page: null, text: 'Rate', rect: [38, 99, 38, 14] },
+  { id: 'seed', page: null, text: 'Seed', rect: [4, 33, 20, 14] },
+  { id: 'steps', page: null, text: 'Steps', rect: [6, 90, 34, 12], size: 8 },
+  { id: 'rate', page: null, text: 'Rate', rect: [42, 90, 34, 12], size: 8 },
+  // Clip output message line, filled and shown by markov.js in Clip mode
+  { id: 'clipmsg', page: null, text: '', rect: [8, 125, 68, 20], size: 8 },
   // Chance page
   { id: 'title', page: 'chance', text: 'Next drum after\u2026', rect: [X0, TOP + 1, 110, 12] },
   // Rolls page

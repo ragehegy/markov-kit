@@ -24,14 +24,14 @@ function device(live: FakeLive) {
 /** Acts as a saved Set that was mapped before: restores the device's data with the flag set. */
 function asSavedSet(d: ReturnType<typeof device>) {
   const data = d.api.serialize();
-  data[data.length - 1] = 1;
+  data[data.length - 2] = 1; // the flag, before the (empty) clip memory
   d.g.inlet = 1;
   d.g.list(...data);
   d.g.inlet = 0;
 }
 
-/** Saved data with the "notes mapped" flag set to v (the last item, until clip memory follows it). */
-const FLAG_FROM_END = 1;
+/** Saved data with the "notes mapped" flag set to v (before the clip memory, here empty). */
+const FLAG_FROM_END = 2;
 function withFlag(data: unknown[], v: number) {
   const copy = [...data];
   copy[copy.length - FLAG_FROM_END] = v;
@@ -144,7 +144,7 @@ describe('auto-map: fresh device, timing, edits', () => {
 
   it('saved data from before this flag is treated as already mapped', () => {
     const d0 = device(new FakeLive());
-    const saved = d0.api.serialize().slice(0, -1); // the old format had no flag
+    const saved = d0.api.serialize().slice(0, -2); // the old format had no flag (nor clip memory)
     const d = device(new FakeLive().withRack(FULL_KIT));
     d.g.inlet = 1;
     d.g.list(...saved);

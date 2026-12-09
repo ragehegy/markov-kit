@@ -143,6 +143,61 @@ the first factory kit, here the 505 Core Kit, after the device and empties pad C
 **Theme colours (`live.colors`):** not checked yet; it's a Max object, so it needs a patch
 change, not only JavaScript.
 
+## Clip output: built (2026-12-07)
+
+- **Controls:** `Clip` (live.text toggle, automatable, default off) and `Write` (live.text
+  button, automatable so Push can press it) at the bottom of the Generate column, wired
+  `prepend clipmode` / `prepend write` into `markov.js`. The Generate column follows the
+  handoff's rects, except the Seed box stays 52 px wide (44 px doesn't fit 8 digits; its label
+  shrinks to 20 px instead).
+- **Engine:** `clipNotes(dev)` turns the pattern showing into clip notes (rolls as extra notes
+  inside their step, each note ending where the step's next hit starts). In Clip mode the device
+  sends no notes.
+- **Write:** to the selected slot if it's on this track, else the first empty slot here; a slot
+  on another track shows "Select a clip on this track". An empty slot gets a new clip named
+  "Runner <seed>"; an existing clip loses only its notes on the pitches the device plays,
+  inside the pattern length from the clip start, and is lengthened if shorter.
+- **Look:** Write is dim while Clip is off, accent text and outline while the clip lags the
+  pattern showing, plain when it matches; the pattern view gets a 1 px accent frame while it
+  lags. The message line (68 x 20, above Write) shows "Nothing written yet" (dim), the last
+  Write's outcome until anything changes, or the accent hint; hidden while Clip is off; not
+  stored with the Set.
+- **Tests:** `clip-notes.test.ts`, `clip-write.test.ts` (fake Live with clip slots),
+  `pattern-view.test.ts` (frame). Still to check in Live: one Write = one undo step with a real
+  button press, and the layout of the new controls.
+- **After review (2026-12-08):** a new clip is selected in Live (`live_set view`
+  `highlighted_clip_slot` set by id; checked in the spike). Changing Rate puts the clip behind.
+  The device remembers, per clip, the pitches its last Write put there and clears those too,
+  so a drum whose note changed (by hand or by auto-map) leaves no old notes; this memory is
+  not saved with the Set. The clip is lengthened when the part after its start marker or its
+  loop is shorter than the pattern. If Live makes no clip, the line says "Write failed". Write
+  runs a moment after the press (a Task), because a press from automation or Push arrives as
+  a Live notification. Kept as designed: with Lock off in Clip mode the pattern still changes
+  every cycle, and Write takes the one showing; a highlighted slot on another track shows the
+  hint rather than writing elsewhere.
+- **Re-review (2026-12-08):** a shorter pattern (fewer steps, faster Rate) leaves no old tail:
+  notes the last Write put in a clip are cleared over that Write's length too, and a clip the
+  device made shrinks to the pattern (loop end first, then end marker; checked in the spike).
+  In someone else's clip only the device's old notes go; the clip keeps its length. Write's
+  Task is kept in a module variable (Max may drop an unreferenced Task). Known limits, kept
+  for now: "matches" is tracked for the device, not per clip (Write to clip A, select clip B,
+  and B looks up to date); with Lock off in Clip mode the pattern still changes every cycle
+  (pausing it is a design question for the owner); the device's memory of its notes is lost
+  when the Set reopens.
+- **Owner's Clip/Write fixes (2026-12-08):** these limits are fixed. The device remembers,
+  per clip slot on its track, the notes the last Write put there (pitch and time), the
+  pattern's length and a hash of it, and whether it made the clip; this is saved with the Set
+  (after the "notes mapped" flag; the 8 most recent slots). Write's "up to date" look follows
+  the clip Write would go to now: Live can't observe `highlighted_clip_slot`, so the device
+  watches `selected_scene` and `selected_track` (choosing a slot changes them; spike). Before
+  writing, it removes the drums' notes inside the new pattern (as designed) and exactly the
+  notes its last Write put there, so notes added by hand at an old pitch stay. It shortens
+  only a clip it made that still has the name it gave. It finds its track through any racks
+  (`canonical_parent` until the type is `Track`), so Write works inside a rack. With Lock off,
+  the pattern no longer changes every cycle while Clip is on (the device is silent there):
+  Write takes the pattern showing, and New makes another. The Clip hover text could say so;
+  that wording goes to the design session.
+
 ## Design handoff: adaptations (2026-12-06)
 
 The design session's answer is recorded in [design/HANDOFF_V0_2_0.md](../design/HANDOFF_V0_2_0.md)
