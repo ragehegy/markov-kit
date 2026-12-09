@@ -5,6 +5,13 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Six groove presets** next to DnB groove: **House**, **Trap**, **Jungle break**,
+  **Lo-fi beat**, **Breakbeat** and **Half-time**. Each one is a starting groove, locked to a
+  seed so it plays the same every time: press **New** for a variation, or open the Rules tab
+  to see what holds the groove in place.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

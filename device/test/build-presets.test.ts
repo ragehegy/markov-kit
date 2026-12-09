@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { blobHex, checkPreset, parameterDefs, presetXml, readPresets } from '../../scripts/build-presets.mjs';
 // @ts-expect-error plain ESM script without types
 import { shouldInstall } from '../../scripts/build-device.mjs';
+import { loadMaxJs } from './loadMaxJs';
 
 const device = readFileSync(new URL('../Seed Runner.amxd', import.meta.url));
 const defs = parameterDefs(device);
-const [dnb] = readPresets();
+const presets = readPresets();
+const dnb = presets.find((p: { name: string }) => p.name === 'DnB groove');
 
 describe('build-presets', () => {
   it('lists the automatable parameters in the order Live stores them', () => {
@@ -50,5 +52,54 @@ describe('build-presets', () => {
     expect(shouldInstall([], {}, false)).toBe(false);
     expect(shouldInstall([], { CI: 'true' }, true)).toBe(false);
     expect(shouldInstall(['--only-build'], {}, true)).toBe(false);
+  });
+});
+
+type Preset = { name: string; parameters: Record<string, number>; markovdata: unknown[] };
+
+/** Plays a preset's saved data through the engine the way the device does. */
+function patternOf(preset: Preset) {
+  const { api } = loadMaxJs();
+  const data = api.deserialize(preset.markovdata);
+  const p = preset.parameters;
+  const rest = data.states.findIndex((s: { isRest: boolean }) => s.isRest);
+  const m = api.effectiveMatrix(data.matrix, p.Density ?? 0, p.Stickiness ?? 0, rest);
+  const seq: number[] = api.generateSequence(m, (p.Start ?? 1) - 1, p.Steps, p.Seed, api.resolveRules(data.rules, data.states));
+  return { data, names: seq.map((i) => data.states[i].name) };
+}
+
+/** 1-based steps where `note` must play: the groove that names each preset. */
+const BACKBONE: Record<string, Record<string, number[]>> = {
+  House: { Kick: [1, 5, 9, 13, 17, 21, 25, 29], OpenHat: [3, 7, 11, 15, 19, 23, 27, 31] },
+  Trap: { Kick: [1, 11, 17, 28], Snare: [9, 25] },
+  'Jungle break': { Kick: [1, 3, 11, 12, 17], Snare: [5, 14, 21] },
+  'Lo-fi beat': { Kick: [1, 17], Snare: [5, 13, 21, 29] },
+  Breakbeat: { Kick: [1, 11, 17], Snare: [5, 13, 21, 29] },
+  'Half-time': { Kick: [1, 17], Snare: [9, 25] },
+};
+
+describe('groove presets', () => {
+  it('ships every groove, each named after its file', () => {
+    expect(presets.map((p: Preset) => p.name).sort()).toEqual(
+      ['Breakbeat', 'DnB groove', 'Half-time', 'House', 'Jungle break', 'Lo-fi beat', 'Trap'],
+    );
+  });
+
+  it.each(Object.keys(BACKBONE))('%s passes the device checks and keeps every rule', (name) => {
+    const preset = presets.find((p: Preset) => p.name === name);
+    expect(() => checkPreset(preset, defs)).not.toThrow();
+    const { data } = patternOf(preset);
+    expect(data.ok).toBe(true);
+    expect(data.states).toHaveLength(preset.parameters.States);
+    const n = preset.parameters.States;
+    expect(data.rules).toHaveLength(preset.markovdata[2 + 3 * n + n * n]); // none dropped as invalid
+    expect(data.notesMapped).toBe(false); // maps by name to the kit it lands on
+  });
+
+  it.each(Object.keys(BACKBONE))('%s plays its groove on the saved seed', (name) => {
+    const { names } = patternOf(presets.find((p: Preset) => p.name === name));
+    for (const [note, steps] of Object.entries(BACKBONE[name])) {
+      for (const step of steps) expect(`${note} at ${step}: ${names[step - 1]}`).toBe(`${note} at ${step}: ${note}`);
+    }
   });
 });
