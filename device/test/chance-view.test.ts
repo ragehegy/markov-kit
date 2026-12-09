@@ -18,7 +18,7 @@ describe('chance view maths', () => {
 
   it('row height: up to 16 px, shrinking so 8 rows fit', () => {
     expect(api.rowHeight(5)).toBe(16);
-    expect(api.rowHeight(8)).toBe(11); // floor((106 - 14) / 8)
+    expect(api.rowHeight(8)).toBe(10); // floor((95 - 14) / 8): the side labels take 11 px
   });
 
   it('segment widths follow weight / row sum and fill the bar', () => {

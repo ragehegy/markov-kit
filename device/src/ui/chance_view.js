@@ -3,7 +3,8 @@
  * each next drum, drawn in a [jsui] (Max 8, ES5). Drag to edit.
  *
  * Messages in:
- *   model <json>   { rows: [{ name, color: [r,g,b], isRest, weights: [..] }] } from markov.js
+ *   model <json>   { rows: [{ name, color: [r,g,b], isRest, weights: [..] }], readout? } from markov.js;
+ *                  readout { text, accent } replaces the footer line (Copy / Paste results)
  *   mode 0|1       0 = Size (drag a segment, the row rebalances), 1 = Edge (drag a border)
  *   <int>          same as mode (straight from the Size | Edge tab)
  * Out:
@@ -15,12 +16,13 @@
 inlets = 1;
 outlets = 1;
 
-var TOP = 2;
+var SIDES_H = 11; // "Playing now ↓ · Plays next →" line (v0.2.0 design, 1a)
+var TOP = SIDES_H + 2;
 var NAME_W = 30;
 var BAR_X = NAME_W + 4;
 var GAP = 2;
 var MAX_ROW = 16;
-var ROWS_AREA = 106;
+var ROWS_AREA = 95;
 var MIN_LABEL_SHARE = 0.12; // initial shown inside segments at least this wide
 var PX_PER_ROW_SUM = 160; // Size mode: one row sum per 160 px of drag
 var FONT = "Arial";
@@ -31,10 +33,11 @@ var COLORS = {
   text: [0.824, 0.824, 0.824, 1],
   dim: [0.549, 0.549, 0.549, 1],
   selected: [1, 1, 1, 1],
+  accent: [1, 0.612, 0.227, 1],
   letter: [0.1, 0.1, 0.1, 1]
 };
 
-var view = { rows: [] };
+var view = { rows: [], readout: null };
 var selected = 0;
 var dragMode = 0;
 var drag = null; // { row, seg, startX, start: [..], current: [..] }
@@ -149,9 +152,17 @@ function draw(g, v, sel, w, h) {
       g.show_text(initial(v.rows[k]));
     }
   }
+  g.set_font_size(8);
   setColor(g, COLORS.dim);
+  g.move_to(2, SIDES_H - 2);
+  g.show_text("Playing now \u2193");
+  g.move_to(BAR_X, SIDES_H - 2);
+  g.show_text("Plays next \u2192");
+  g.set_font_size(9);
+  var readout = v.readout && v.readout.text;
+  setColor(g, readout && v.readout.accent ? COLORS.accent : readout ? COLORS.text : COLORS.dim);
   g.move_to(2, h - 3);
-  g.show_text(footerText(v.rows, sel));
+  g.show_text(readout ? String(v.readout.text) : footerText(v.rows, sel));
 }
 
 // ---------------------------------------------------------------------------
@@ -168,7 +179,7 @@ function shown() {
   if (!drag) return view;
   var rows = view.rows.slice();
   rows[drag.row] = { name: rows[drag.row].name, color: rows[drag.row].color, isRest: rows[drag.row].isRest, weights: drag.current };
-  return { rows: rows };
+  return { rows: rows, readout: view.readout };
 }
 
 function paint() {
@@ -179,7 +190,7 @@ function paint() {
 function model(json) {
   try {
     var v = JSON.parse(arrayfromargs(arguments).join(" "));
-    view = { rows: v.rows || [] };
+    view = { rows: v.rows || [], readout: v.readout || null };
   } catch (e) {
     post("chance_view: bad model (" + e.message + ")\n");
     return;
@@ -228,6 +239,7 @@ function ondrag(x, y, but) {
     var changed = false;
     for (var i = 0; i < drag.current.length; i++) if (drag.current[i] !== drag.start[i]) changed = true;
     if (changed) {
+      view.readout = null; // the next change clears a Copy / Paste result
       outlet(0, ["setrow", drag.row].concat(drag.current));
       view.rows[drag.row] = { name: view.rows[drag.row].name, color: view.rows[drag.row].color, isRest: view.rows[drag.row].isRest, weights: drag.current };
     }

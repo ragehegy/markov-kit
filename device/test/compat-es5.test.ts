@@ -21,7 +21,7 @@ function parseEs5(source: string) {
 describe('device scripts are ES5 only', () => {
   it('finds the scripts the device embeds', () => {
     expect(scripts.map((s) => s.name)).toEqual(
-      expect.arrayContaining(['markov.js', 'ui/pattern_view.js', 'ui/chance_view.js', 'ui/rules_view.js', 'ui/drum_chips.js']),
+      expect.arrayContaining(['markov.js', 'ui/pattern_view.js', 'ui/chance_view.js', 'ui/rules_view.js', 'ui/drum_chips.js', 'ui/remove_marks.js']),
     );
   });
 

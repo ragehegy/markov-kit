@@ -22,7 +22,7 @@ describe('page switching', () => {
     expect(find('pg_chance_lbl_title').hidden).toBe(false);
     expect(long('States').hidden).toBe(true);
     expect(find('name_0').hidden).toBe(true);
-    expect(find('pg_drums_lbl_title').hidden).toBe(true);
+    expect(find('pg_map_lbl_title').hidden).toBe(true);
     expect(long('Roll 1').hidden).toBe(true);
     expect(find('rules_view').hidden).toBe(true);
     expect(find('pg_rules_lbl_title').hidden).toBe(true);

@@ -427,3 +427,18 @@ help says "rolls, rules and the notes"; both switch to "Map" with the tab. The R
 - Live 12 / 13 as tested versions (no upgrade); Live 10 and older (unsupported).
 - Roadmap "Later" ideas: simulator import/export, accent curves, humanize, 2nd-order chains,
   node-graph view.
+
+## Approved design: built (2026-12-09)
+
+The design approved on 2026-12-08 (project files, design/seed-runner-0.2.0) is built:
+wording (Map, Plays after…, Playing now / Plays next, Notes, Normalize, Edit hover), the
+remove-note × with its Remove button, Chance Copy / Paste (a Max `Global` shared by every Seed
+Runner in Live; the result shows on the Chance readout line), typed Every / from (Max `number`
+boxes over the drawn fields, shown only for an Every rule), and Follow Rack (a stored,
+non-automatable live.text, on by default; with it off auto-map does nothing).
+
+Adaptations: Every / from use Max's `number` box rather than `live.numbox` (no parameter
+needed; it drags and takes typing), so they show no accent outline while typing. The Rules
+editor has no separate "Drum" label to rename; its empty-state hint now says "note". The
+"no pad matched" hover is on the Note box's general hover text, since Max can't change one
+box's hover at run time.

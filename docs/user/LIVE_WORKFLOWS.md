@@ -14,7 +14,7 @@ clips.
 
 ## Automation
 
-Every knob, button and box in the Generate and Feel columns, and on the Rolls and Drums tabs,
+Every knob, button and box in the Generate and Feel columns, and on the Rolls and Map tabs,
 is a Live parameter, under the name it shows on the device (see [Controls](CONTROLS.md)):
 
 - **Draw automation:** right-click a control > **Show Automation**, or pick it in the

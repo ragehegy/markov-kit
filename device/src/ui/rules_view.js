@@ -261,7 +261,7 @@ function draw(g, v, w, h, page) {
   var rule = v.rules[v.selected];
   if (!rule) {
     label(g, COLORS.dim, EX, 20, "Add a rule to boost or");
-    label(g, COLORS.dim, EX, 32, "block a drum on chosen");
+    label(g, COLORS.dim, EX, 32, "block a note on chosen");
     label(g, COLORS.dim, EX, 44, "steps of the pattern.");
     return;
   }

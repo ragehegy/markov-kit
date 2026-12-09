@@ -56,8 +56,9 @@ One row per drum (Rest isn't shown), one cell per step, numbered from 1.
 
 ## Chance tab
 
-What's likely to play **next**. One bar per drum: the bar for Kick shows how likely each drum is
-to follow a Kick. A wider segment = more likely. Segments show the drum's initial when there's
+**Plays after…**: what's likely to play **next**. One bar per note: the row names down the left
+are the note **playing now**, and each bar shows which note **plays next**. The bar for Kick
+shows how likely each note is to follow a Kick. A wider segment = more likely. Segments show the drum's initial when there's
 room (`–` = Rest).
 
 | Control | What it does |
@@ -65,7 +66,8 @@ room (`–` = Rest).
 | Click a bar | Selects it. The line at the bottom reads its chances in percent: `After Kick: K 5 S 20 ...` |
 | Drag a segment | Changes that chance. Sent when you let go. |
 | **Size** \| **Edge** | Size: dragging a segment makes it bigger or smaller and the rest of the bar rescales. Edge: dragging moves the border between that segment and the next; only those two change. |
-| **Even out** | Scales every bar so its numbers add up to 1, keeping the balance between them. |
+| **Normalize** | Makes each row add up to 100 %, keeping its proportions. |
+| **Copy**, **Paste** | Copy the whole chance table, then paste it into another Seed Runner in the same Live Set. Paste stays dark until something is copied, and only takes a table with the same number of notes. The line at the bottom says what happened (`Table copied (5 notes)`, `Table pasted`, or why it can't paste). |
 
 [Markov basics](../concepts/MARKOV_BASICS.md) explains these chances with a worked example.
 
@@ -91,11 +93,11 @@ one. Everything is explained in [Rules](RULES.md).
 | List | Your rules, for example `Kick · every 4 · ×16`. Click one to edit it. |
 | **Add**, **Delete**, **Clear** | Add a rule, delete the selected one, delete them all. |
 | **◀ ▶** | The rule's drum. |
-| **Every** \| **Steps** | Every Nth step (drag the numbers), or exactly the steps switched on in the strip. |
+| **Every** \| **Steps** | Every Nth step, or exactly the steps switched on in the strip. Drag the Every and from numbers, or click one, type a number and press Enter. |
 | Strip | Steps 1 to 16 (more pages for longer patterns). Click to switch a step on or off. Step 1 is locked. |
 | **Strength** | Never ... No change (the tick) ... ×16. |
 
-## Drums tab
+## Map tab
 
 | Control | What it does |
 |---|---|
@@ -104,14 +106,17 @@ one. Everything is explained in [Rules](RULES.md).
 | **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. With a Drum Rack after the device, each note follows the pad whose name matches (see below). |
 | **Rest** | Marks the drum that plays nothing (silence). Only one can be the rest. **Busy** works on it. |
 | **Start** | Which drum plays on step 1. Pick one. |
-| **Drums**, 2 to 8 (5) | How many drums. Added drums are Tom, Ride and Clap, each with an equal share of every bar. |
+| **×** | Removes that note: click ×, then **Remove** in the same row (click × again to keep it). Its chances, roll and rules go with it; if it was Start, Start moves to the first note. Rest can't be removed, and the device keeps at least two notes. |
+| **Notes**, 2 to 8 (5) | How many notes. Added notes are Tom, Ride and Clap, each with an equal share of every bar. Lowering it drops the last note. |
+| **Follow Rack** (on) | On: each note takes its pitch from the Drum Rack after the device (see below). A note that found no pad keeps its pitch and its Note shows dim. Off: notes stay where you set them. Saved with the Set and presets. |
 | **Reset** | Back to the factory state: default drums, chances and knobs, no rules. |
 
 **Notes follow your Drum Rack.** Put Seed Runner before a Drum Rack on the same track and each
 drum's note goes to the pad whose name matches: Kick finds "Kick 808", "BD" or "Bassdrum",
 Hats prefers a closed hat. A new device does this when it loads; a saved Set keeps its notes.
 Swapping the kit, adding or removing a pad, or dropping a new sample on a pad maps the notes
-again, and so does **Reset**. Notes you set by hand change when the kit changes. The pattern
+again, and so does **Reset**. Notes you set by hand change when the kit changes, unless
+**Follow Rack** is off. Turning it back on maps every note again by name. The pattern
 itself never changes.
 
-The device's version shows in the bottom-right corner of the Drums tab.
+The device's version shows in the bottom-right corner of the Map tab.

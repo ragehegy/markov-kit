@@ -70,7 +70,7 @@ export function deviceObjects(): FakeObj[] {
     obj('textedit', 'rule_entry'),
     obj('umenu', 'rules_menu'),
     obj('comment', 'pg_rules_lbl_title'),
-    obj('comment', 'pg_drums_lbl_title'),
+    obj('comment', 'pg_map_lbl_title'),
     obj('comment', 'ui_lbl_play'),
     obj('comment', 'ui_lbl_pattern'),
     obj('number', 'step_num'),

@@ -507,6 +507,8 @@ function defaultDev() {
     division: 16,
     clipMode: false,
     notesMapped: false,
+    followRack: true, // auto-map from the Drum Rack (the Follow Rack switch, saved by it)
+    unmatched: [], // notes that found no pad by name in the last mapping (their Note shows dim)
     autoRegen: false,
     rollChance: filled(LIMITS.maxStates, 0),
     roll: { count: 1, offset: 0.5, velScale: 0.55 },
@@ -539,7 +541,7 @@ var LIVE_DEFAULTS = [
   ["Density", 0], ["Stickiness", 0],
   ["Roll 1", 0], ["Roll 2", 0], ["Roll 3", 0], ["Roll 4", 0],
   ["Roll 5", 0], ["Roll 6", 0], ["Roll 7", 0], ["Roll 8", 0],
-  ["Roll Count", 1], ["Roll Offset", 0.5], ["Roll Velocity", 0.55]
+  ["Roll Count", 1], ["Roll Offset", 0.5], ["Roll Velocity", 0.55], ["Follow Rack", 1]
 ];
 
 function setDev(changes) {
@@ -846,18 +848,18 @@ function laneText(stateIndex) {
 // or, for live.* controls, by Long Name. Everything else is always visible.
 // ---------------------------------------------------------------------------
 
-var PAGE_NAMES = ["chance", "rolls", "rules", "drums"];
+var PAGE_NAMES = ["chance", "rolls", "rules", "map"];
 var PAGE_VARNAMES = [
-  /^(cell_\d+_\d+|chance_view|chance_mode)$/,
+  /^(cell_\d+_\d+|chance_view|chance_mode|chance_copy|chance_paste)$/,
   /^roll_name_\d/,
-  /^rules_view$/,
-  /^((name|note|note_name|rest|start)_\d+|drum_chips|version_label|start_name)$/
+  /^(rules_view|rule_n|rule_k)$/,
+  /^((name|note|note_name|rest|start)_\d+|drum_chips|version_label|start_name|remove_marks|map_remove)$/
 ];
 var PAGE_LONGNAMES = [
   ["Normalize", "Chance Mode"],
   ["Roll 1", "Roll 2", "Roll 3", "Roll 4", "Roll 5", "Roll 6", "Roll 7", "Roll 8", "Roll Count", "Roll Offset", "Roll Velocity"],
   [],
-  ["States", "Start", "Reset"]
+  ["States", "Start", "Reset", "Follow Rack"]
 ];
 
 function pageOf(obj, longName) {
@@ -930,11 +932,27 @@ function applyVisibility() {
     } else if (panel === "edit") {
       var s = slotOf(obj, longName);
       var restRoll = p === 1 && s >= 0 && s < n && dev.states[s].isRest; // the rest drum never rolls
-      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n) || restRoll;
+      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n) || restRoll || hiddenByState(obj.varname || "");
       slideEditor(obj);
     }
     obj = obj.nextobject;
   }
+}
+
+/**
+ * Editor objects hidden by what is going on, not by page: the Remove button shows only in
+ * the row waiting for it (that row's Rest and Start make room), and Every / from only for an
+ * Every rule.
+ */
+function hiddenByState(v) {
+  if (v === "map_remove") return removeWaiting < 0;
+  var row = /^(rest|start)_(\d+)$/.exec(v);
+  if (row) return parseInt(row[2], 10) === removeWaiting;
+  if (v === "rule_n" || v === "rule_k") {
+    var rule = dev.rules[clampRuleSel(dev.ruleSel, dev.rules.length)];
+    return !rule || rule.type !== "mod";
+  }
+  return false;
 }
 
 /** pattern 0|1 and edit 0|1: from the Pattern and Edit toggles. */
@@ -1070,6 +1088,11 @@ function rulesModel() {
 function sendRulesView() {
   var view = self.patcher ? self.patcher.getnamed("rules_view") : null;
   if (view) view.message("model", JSON.stringify(rulesModel()));
+  var rule = dev.rules[clampRuleSel(dev.ruleSel, dev.rules.length)];
+  if (rule && rule.type === "mod") {
+    uiSet("rule_n", rule.n);
+    uiSet("rule_k", rule.k + 1);
+  }
 }
 
 /** The Chance page's model: every drum with its colour and its raw row of weights. */
@@ -1079,7 +1102,7 @@ function chanceModel() {
   for (var i = 0; i < dev.states.length; i++) {
     rows.push({ name: dev.states[i].name, color: colors[i], isRest: dev.states[i].isRest, weights: dev.matrix[i].slice() });
   }
-  return { rows: rows };
+  return { rows: rows, readout: chanceReadout };
 }
 
 function sendChanceView() {
@@ -1118,6 +1141,7 @@ function applyStates() {
 
 /** page <0..2>: from the Drums / Rolls / Rules tab. */
 function page(v) {
+  cancelRemove();
   setDev({ page: clamp(toInt(v, 0), 0, PAGE_NAMES.length - 1) });
   applyVisibility();
   sendPatternView(); // rule rings show only on the Rules page
@@ -1160,6 +1184,9 @@ function refreshUI() {
   sendPatternView();
   sendChanceView();
   sendRulesView();
+  sendRemoveMarks();
+  applyPasteState();
+  applyNoteLook();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -1336,7 +1363,7 @@ function padSignature(rackId, pads) {
  * each filled pad's name is watched (a new sample on a pad renames it).
  */
 function automap(mode) {
-  if (!kit.rackId) return;
+  if (!kit.rackId || !dev.followRack) return;
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
   if (mode === "change" && signature === kit.signature && dev.notesMapped) return;
@@ -1347,12 +1374,18 @@ function automap(mode) {
   if (!pads.length) return;
   closeLoadWindow(); // pads found and mapped: loading is over
   var states = mapNotesToPads(dev.states, pads, mode);
+  setDev({ unmatched: unmatchedNotes(dev.states, pads) });
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
-  if (!changed) return;
+  if (!changed) return applyNoteLook();
   setDev({ states: states, notesMapped: true });
   store(); // notes don't change the sequence
   refreshUI();
+}
+
+/** Pure: for each note, true when no pad's name matches it (Rest never counts). */
+function unmatchedNotes(states, pads) {
+  return states.map(function (s) { return !s.isRest && !bestPad(s.name, pads, {}); });
 }
 
 /** Calls fn once changes of this kind settle (a Task per kind in Max; right away without Task). */
@@ -1463,6 +1496,7 @@ function notifydeleted() {
   if (writeTask) writeTask.cancel(); // a Write still waiting would act on a deleted device
   cancelLegacyRolls(); // no slider is sent a value, nothing is stored
   if (rollValueTask) rollValueTask.cancel();
+  leaveCopyRegistry();
   if (typeof LiveAPI === "undefined") return;
   stopAutomap();
   unwatchSelection();
@@ -2060,6 +2094,7 @@ function start(v) {
 
 /** startslot <i 0-based>: a Start radio on the Drums page. Keeps the Start parameter in step. */
 function startslot(i) {
+  cancelRemove();
   var slot = clamp(toInt(i, 0), 0, dev.states.length - 1);
   var param = findLive("Start");
   if (param) param.message("set", slot + 1); // no output: the radio already told us
@@ -2170,6 +2205,7 @@ function numstates(v) {
   // is restored separately and in no fixed order, and a stale value would drop drums.
   // refreshUI() shows the list's length on the control once it's loaded.
   if (!dev.ready) return;
+  cancelRemove();
   var target = clamp(toInt(v, dev.states.length), LIMITS.minStates, LIMITS.maxStates);
   var states = dev.states;
   var matrix = dev.matrix;
@@ -2220,6 +2256,7 @@ function statename(i) {
 }
 
 function statenote(i, v) {
+  cancelRemove();
   i = toInt(i, -1);
   if (i < 0 || i >= dev.states.length) return;
   var note = clamp(toInt(v, 36), -1, 127);
@@ -2230,6 +2267,7 @@ function statenote(i, v) {
 
 /** Only one rest state: setting one clears the others. */
 function staterest(i, v) {
+  cancelRemove();
   i = toInt(i, -1);
   if (i < 0 || i >= dev.states.length) return;
   var on = toInt(v, 0) !== 0;
@@ -2247,9 +2285,10 @@ function staterest(i, v) {
 // under it shows the value instead, and the name comes back a moment after the last move.
 var ROLL_VALUE_MS = 1000;
 var rollValueTask = null; // kept: Max may drop an unreferenced Task
+var quietRolls = false; // the device itself is moving sliders (a note was removed): no value labels
 
 function showRollValue(i, percent) {
-  if (!dev.ready || i >= dev.states.length || typeof Task === "undefined") return;
+  if (quietRolls || !dev.ready || i >= dev.states.length || typeof Task === "undefined") return;
   uiSet("roll_name_" + i, Math.round(clamp(percent, 0, 100)) + "%");
   rollValueTask = later(rollValueTask, showRollNames, ROLL_VALUE_MS);
 }
@@ -2638,6 +2677,210 @@ function finishLegacyRolls() {
 
 // ---- debugging --------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// v0.2.0 DESIGN: remove a note, copy / paste the chance table, typed Every / from,
+// Follow Rack. Design: the v0.2.0 UI changes (design/seed-runner-0.2.0 in the project files).
+// ---------------------------------------------------------------------------
+
+var removeWaiting = -1; // the row whose × was clicked, waiting for Remove (-1 = none)
+
+function sendRemoveMarks() {
+  var view = self.patcher ? self.patcher.getnamed("remove_marks") : null;
+  if (!view) return;
+  view.message("model", JSON.stringify({ count: dev.states.length, rest: restIndexOf(dev.states), waiting: removeWaiting, min: LIMITS.minStates }));
+}
+
+/** Puts the Remove button into the waiting row (over its Rest and Start). */
+function placeRemoveButton() {
+  var button = ui("map_remove");
+  if (!button || removeWaiting < 0 || !button.setboxattr) return;
+  var home = homeRects.map_remove;
+  if (!home) {
+    var r = button.getboxattr("presentation_rect");
+    if (!r || r.length < 4) return;
+    home = homeRects.map_remove = [r[0], r[1], r[2], r[3]];
+  }
+  var dx = dev.showPattern ? 0 : -PANEL_WIDTHS.pattern;
+  button.setboxattr("presentation_rect", [home[0] + dx, home[1] + removeWaiting * DRUM_ROW_PX, home[2], home[3]]);
+}
+
+var DRUM_ROW_PX = 14; // Map page row pitch (ui-layout.mjs DRUM_ROW; a test keeps them equal)
+
+function setRemoveWaiting(i) {
+  removeWaiting = i;
+  sendRemoveMarks();
+  applyVisibility();
+  placeRemoveButton();
+}
+
+/** Anything else in the editor cancels a waiting Remove. */
+function cancelRemove() {
+  if (removeWaiting >= 0) setRemoveWaiting(-1);
+}
+
+/** removeask <i>: a row's × was clicked. First click: wait for Remove; again: keep the note. */
+function removeask(i) {
+  var k = toInt(i, -1);
+  if (k === removeWaiting) return cancelRemove();
+  if (k < 0 || k >= dev.states.length || dev.states[k].isRest || dev.states.length <= LIMITS.minStates) return cancelRemove();
+  setRemoveWaiting(k);
+}
+
+/** removeyes: the Remove button in the waiting row. */
+function removeyes() {
+  var k = removeWaiting;
+  removeWaiting = -1;
+  if (k >= 0) removeNote(k);
+  setRemoveWaiting(-1);
+}
+
+/**
+ * Pure: the device state without note k, with its chances (row and column), its roll and
+ * every rule that names it. Start moves to the first note if it was k. Null if k can't go
+ * (the rest note, or too few notes).
+ */
+function withoutNote(d, k) {
+  if (k < 0 || k >= d.states.length || d.states[k].isRest || d.states.length <= LIMITS.minStates) return null;
+  var name = d.states[k].name.toLowerCase();
+  var rules = d.rules.filter(function (r) { return r.state.toLowerCase() !== name; });
+  var rolls = d.rollChance.filter(function (_, j) { return j !== k; }).concat([0]);
+  var start = d.startIndex === k ? 0 : d.startIndex > k ? d.startIndex - 1 : d.startIndex;
+  return {
+    states: d.states.filter(function (_, j) { return j !== k; }),
+    matrix: removeStateFromMatrix(d.matrix, k),
+    rules: rules,
+    ruleSel: clampRuleSel(d.ruleSel, rules.length),
+    rollChance: rolls,
+    startIndex: start,
+    unmatched: (d.unmatched || []).filter(function (_, j) { return j !== k; })
+  };
+}
+
+function removeNote(k) {
+  var changes = withoutNote(dev, k);
+  if (!changes) return;
+  setDev(changes);
+  var count = findLive("States");
+  if (count) count.message("set", dev.states.length);
+  var startParam = findLive("Start");
+  if (startParam) startParam.message("set", dev.startIndex + 1);
+  // The roll sliders are parameters by row: move the values up so each stays with its note.
+  quietRolls = true;
+  try {
+    for (var j = k; j < LIMITS.maxStates; j++) {
+      var slider = findLive("Roll " + (j + 1));
+      if (slider) slider.message("float", dev.rollChance[j] * 100);
+    }
+  } finally {
+    quietRolls = false;
+  }
+  store();
+  regenerate(); // old indices are invalid now, as when the Notes count drops
+}
+
+// ---- copy / paste the chance table between Seed Runners in this Live Set ----------
+
+var copyShared = typeof Global !== "undefined" ? new Global("seedrunner_chance") : { table: null, devices: [] };
+var chanceReadout = null; // { text, accent }: the result of Copy / Paste, until the next change
+var myRefresh = null;
+
+/** Every Seed Runner registers a callback, so a Copy anywhere lights Paste everywhere. */
+function joinCopyRegistry() {
+  if (myRefresh) return;
+  myRefresh = function () { applyPasteState(); };
+  copyShared.devices = (copyShared.devices || []).concat([myRefresh]);
+}
+
+function leaveCopyRegistry() {
+  if (!myRefresh) return;
+  var mine = myRefresh;
+  copyShared.devices = (copyShared.devices || []).filter(function (f) { return f !== mine; });
+  myRefresh = null;
+}
+
+function applyPasteState() {
+  joinCopyRegistry();
+  var paste = ui("chance_paste");
+  if (paste) paste.message("active", copyShared.table ? 1 : 0);
+}
+
+function showReadout(text, accent) {
+  chanceReadout = { text: text, accent: !!accent };
+  sendChanceView();
+  chanceReadout = null; // shown once: the next view update (any change) clears it
+}
+
+/** chancecopy: the Copy button on the Chance page. */
+function chancecopy() {
+  cancelRemove();
+  copyShared.table = dev.matrix.map(function (r) { return r.slice(); });
+  var others = copyShared.devices || [];
+  for (var i = 0; i < others.length; i++) {
+    try {
+      others[i]();
+    } catch (e) {
+      // a device deleted without saying goodbye: it is dropped at its next Copy
+    }
+  }
+  showReadout("Table copied (" + dev.states.length + " notes)", false);
+}
+
+/** chancepaste: the Paste button. Only a table with as many notes as this device. */
+function chancepaste() {
+  cancelRemove();
+  var table = copyShared.table;
+  if (!table) return;
+  if (table.length !== dev.states.length) return showReadout("Can't paste: copied table has " + table.length + " notes", true);
+  setDev({ matrix: table.map(function (r) { return r.slice(); }) });
+  structureChanged();
+  showReadout("Table pasted", false);
+}
+
+// ---- Every / from typed on the Rules page --------------------------------------
+
+/** ruleevery <n> and rulefrom <k 1-based>: the number boxes over the Every rule's fields. */
+function ruleevery(v) {
+  editEveryRule("n", clamp(toInt(v, 1), 1, dev.steps));
+}
+
+function rulefrom(v) {
+  editEveryRule("k", clamp(toInt(v, 1), 1, dev.steps) - 1);
+}
+
+function editEveryRule(field, value) {
+  var sel = clampRuleSel(dev.ruleSel, dev.rules.length);
+  var rule = dev.rules[sel];
+  if (!rule || rule.type !== "mod") return;
+  var changes = {};
+  changes[field] = value;
+  var next = withChanges(rule, changes);
+  if (next.k >= next.n) next = withChanges(next, field === "n" ? { k: next.n - 1 } : { n: Math.min(dev.steps, next.k + 1) });
+  replaceRule(sel, ruleFromInput(next));
+}
+
+// ---- Follow Rack ---------------------------------------------------------------
+
+/** followrack 0|1: the Follow Rack switch. Turning it on maps every note again by name. */
+function followrack(v) {
+  var on = toInt(v, 1) !== 0;
+  if (on === dev.followRack) return;
+  cancelRemove();
+  setDev({ followRack: on });
+  if (on && dev.ready && kit.rackId) {
+    kit.signature = "";
+    automap("change");
+  }
+  applyNoteLook();
+}
+
+/** Note boxes: dim for a note that found no pad while Follow Rack is on. */
+function applyNoteLook() {
+  for (var i = 0; i < dev.states.length && i < LIMITS.uiStates; i++) {
+    var box = ui("note_" + i);
+    if (box) setColor(box, "textcolor", dev.followRack && kit.rackId && dev.unmatched[i] ? COLOR_DIM : COLOR_TEXT);
+  }
+}
+
 function dump() {
   post("---- markov.js v" + VERSION + " ----\n");
   post("states: " + dev.states.map(function (s) { return s.name + "(" + s.note + (s.isRest ? ",rest" : "") + ")"; }).join(" ") + "\n");
@@ -2688,6 +2931,9 @@ if (typeof module !== "undefined" && module.exports) {
     clipStatus: clipStatus,
     clipWaiting: clipWaiting,
     clipMemory: function () { return clipOut.slots; },
-    inLoadWindow: function () { return kit.loadWindow; }
+    inLoadWindow: function () { return kit.loadWindow; },
+    unmatchedNotes: unmatchedNotes,
+    removeWaiting: function () { return removeWaiting; },
+    hiddenByState: hiddenByState
   };
 }

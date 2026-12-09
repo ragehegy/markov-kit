@@ -62,7 +62,7 @@ describe('device layout', () => {
     const prepend = byVar(PAGE_TAB.prependVarname)!;
     const markov = byVar('markov')!;
     expect(tab.maxclass).toBe('live.tab');
-    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Chance', 'Rolls', 'Rules', 'Drums']);
+    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Chance', 'Rolls', 'Rules', 'Map']);
     expect(tab.num_lines_presentation).toBe(1);
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     expect(links).toContain(`${tab.id}>${prepend.id}`);
@@ -148,9 +148,9 @@ describe('device layout', () => {
     expect(byLong('Start')!.presentation).toBe(0);
   });
 
-  it('Rolls are vertical sliders; Even out and Reset are labelled buttons', () => {
+  it('Rolls are vertical sliders; Normalize and Reset are labelled buttons', () => {
     for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)!.maxclass).toBe('live.slider');
-    expect(byLong('Normalize')!.text).toBe('Even out');
+    expect(byLong('Normalize')!.text).toBe('Normalize');
     expect(byLong('Reset')!.maxclass).toBe('live.text');
   });
 
