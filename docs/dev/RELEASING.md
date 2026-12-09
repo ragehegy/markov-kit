@@ -18,7 +18,7 @@ and publish it. Follow it top to bottom for every release.
 ## 2. Build the device (no Max needed)
 
 ```bash
-npm run build:device -- --install
+npm run build:device
 ```
 
 [scripts/build-device.mjs](../../scripts/build-device.mjs) edits the frozen `.amxd` directly:
@@ -27,7 +27,7 @@ npm run build:device -- --install
 2. applies the Info View text and short names from [device/src/ui-text.mjs](../../device/src/ui-text.mjs),
 3. sets the device description with the version,
 4. resets the saved state to the factory defaults (it runs `markov.js` to get them),
-5. with `--install`, copies the result to your User Library.
+5. copies the device and its presets (`device/presets/*.json`) to your User Library, replacing the copy there (skipped on CI or with `-- --only-build`).
 
 It fails if any control in `ui-text.mjs` is missing from the patch. The tests in
 `device/test/` check the file format round-trips byte for byte and that the build is

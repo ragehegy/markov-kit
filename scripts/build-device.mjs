@@ -6,9 +6,12 @@
 //   4. resets the saved state (pattr "markovdata") to the factory defaults, computed by
 //      running markov.js itself, so every build ships clean
 //
-// Usage: npm run build:device             rewrite device/Seed Runner.amxd
-//        npm run build:device -- --install also copy it to your Live User Library
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+// Usage: npm run build:device   rewrite device/Seed Runner.amxd, then install it and its
+//                               presets (device/presets/*.json) in your Live User Library,
+//                               replacing the copy there, so Live always runs the latest
+//                               build. Skipped on CI, when the User Library is missing, or
+//                               with -- --only-build.
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import vm from 'node:vm';
@@ -17,6 +20,7 @@ import { parseAmxd, patcherFile, readPatcher, serializeAmxd, withFile, withFileN
 import { JSUI_VIEWS } from '../device/src/ui-layout.mjs';
 import { CONTROLS, OBJECTS } from '../device/src/ui-text.mjs';
 import { applyLayout } from './device-layout.mjs';
+import { installPresets } from './build-presets.mjs';
 
 /** The device's name: its file name, the name inside the file, and Max's project folder. */
 export const DEVICE_NAME = 'Seed Runner';
@@ -146,11 +150,21 @@ function main() {
   }
   writeFileSync(DEVICE, bytes);
   console.info(`build-device: v${report.version}, ${report.controls} controls labelled, layout: ${report.layout.removed} old objects removed, ${report.layout.created} created -> ${DEVICE}`);
-  if (process.argv.includes('--install')) {
-    const target = join(USER_LIBRARY, DEVICE_FILE);
-    copyFileSync(DEVICE, target);
-    console.info(`build-device: installed -> ${target}`);
-  }
+  if (shouldInstall(process.argv, process.env)) install(bytes);
+}
+
+/** Install unless asked not to, on CI, or with no Live User Library on this machine. */
+export function shouldInstall(argv, env, libraryExists = existsSync(USER_LIBRARY)) {
+  if (argv.includes('--only-build') || env.CI) return false;
+  return libraryExists;
+}
+
+/** One copy of the device in Live: the User Library one, replaced by every build. */
+function install(bytes) {
+  const target = join(USER_LIBRARY, DEVICE_FILE);
+  copyFileSync(DEVICE, target);
+  console.info(`build-device: installed -> ${target}`);
+  for (const preset of installPresets(bytes, target, USER_LIBRARY)) console.info(`build-device: preset -> ${preset}`);
 }
 
 // Run directly (not imported)? Compared case-insensitively: Windows may change the drive letter's case.

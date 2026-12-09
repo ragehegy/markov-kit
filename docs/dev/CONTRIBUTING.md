@@ -23,7 +23,7 @@ Max for Live) on macOS.
 | `npm run test:device` / `npm run test:sim` | One side only |
 | `npm run build` | Type-checks and builds the simulator |
 | `npm run sim` | Opens the web simulator |
-| `npm run build:device -- --install` | Rebuilds `device/Seed Runner.amxd` from source and installs it in Live |
+| `npm run build:device` | Rebuilds `device/Seed Runner.amxd` from source and installs it in Live |
 | `npm run check:links` | Checks every relative link in the docs |
 | `npm run preview:views -- out.html` | Renders the device's drawn views (jsui) from the real engine, no Max needed |
 

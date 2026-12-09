@@ -21,6 +21,7 @@ import {
   NEW_TOGGLES,
   OBJECTS,
   PAGE_TAB,
+  PUSH_BANKS,
   REMOVE,
   START_RADIOS,
   WIDTH_ROUTE,
@@ -346,6 +347,9 @@ export function applyLayout(doc) {
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
   parameters[modeTab.box.id] = [CHANCE_MODE_TAB.longName, CHANCE_MODE_TAB.longName, 0];
   for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
+  parameters.parameterbanks = Object.fromEntries(
+    PUSH_BANKS.map((bank, index) => [String(index), { index, name: bank.name, parameters: bank.parameters }]),
+  );
 
   const missing = [
     ...Object.keys(CONTROLS).filter((n) => !found.has(`control:${n}`)),

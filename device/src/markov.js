@@ -2670,6 +2670,7 @@ if (typeof module !== "undefined" && module.exports) {
     clipNotes: clipNotes,
     clipStatus: clipStatus,
     clipWaiting: clipWaiting,
-    clipMemory: function () { return clipOut.slots; }
+    clipMemory: function () { return clipOut.slots; },
+    inLoadWindow: function () { return kit.loadWindow; }
   };
 }
