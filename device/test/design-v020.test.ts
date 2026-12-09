@@ -216,3 +216,36 @@ describe('built device', () => {
     expect(paste[0] + paste[2]).toBeLessThanOrEqual(x0 + 268);
   });
 });
+
+describe('note names follow the Rack', () => {
+  const { api } = loadMaxJs();
+  const states = [
+    { name: 'Kick', note: 36, isRest: false },
+    { name: 'Snare', note: 38, isRest: false },
+    { name: 'Hats', note: 42, isRest: false },
+    { name: 'Perc', note: 39, isRest: false },
+    { name: 'Rest', note: -1, isRest: true },
+  ];
+  const pads = [{ note: 36, name: 'BD 909' }, { note: 38, name: 'Snare 909' }, { note: 42, name: 'Closed Hat 909' }, { note: 39, name: 'Zap' }];
+
+  it('a pad name becomes a short note name', () => {
+    expect(api.nameFromPad('Kick 808')).toBe('Kick808');
+    expect(api.nameFromPad('Closed Hat 909')).toBe('ClosedHat');
+    expect(api.nameFromPad('bd 909')).toBe('Bd909');
+  });
+
+  it('each note on a matching pad takes its name; rules follow; no match keeps its name', () => {
+    const renames = api.padRenames(states, pads);
+    expect(renames.map((r: { to: string }) => r.to)).toEqual(['BD909', 'Snare909', 'ClosedHat']);
+    const rules = [{ state: 'Snare', type: 'mod', n: 4, k: 1, multiplier: 2 }];
+    const out = api.withRenames(states, rules, renames);
+    expect(out.states.map((s: { name: string }) => s.name)).toEqual(['BD909', 'Snare909', 'ClosedHat', 'Perc', 'Rest']);
+    expect(out.rules[0].state).toBe('Snare909');
+  });
+
+  it('a name taken from a pad still finds the next kit', () => {
+    const renamed = [{ name: 'BD909', note: 36, isRest: false }, { name: 'ClosedHat', note: 42, isRest: false }];
+    const next = api.mapNotesToPads(renamed, [{ note: 40, name: 'Kick 808' }, { note: 44, name: 'Hihat Closed' }], 'change');
+    expect(next.map((s: { note: number }) => s.note)).toEqual([40, 44]);
+  });
+});

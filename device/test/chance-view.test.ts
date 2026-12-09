@@ -51,14 +51,14 @@ describe('chance view maths', () => {
   });
 
   it('footer reads the selected row in percent with initials, "–" for Rest', () => {
-    expect(api.footerText(model().rows, 0)).toBe('After Kick:  K 5  S 20  H 25  P 20  – 30');
+    expect(api.footerText(model().rows, 0)).toBe('After Kick:  K5  S20  H25  P20  –30');
   });
 });
 
 describe('chance view drawing', () => {
   const { api } = loadJsui('chance_view.js');
 
-  it('draws a stacked bar per drum in the drum colours, initials only on wide segments', () => {
+  it('draws a stacked bar per drum in the drum colours, initial and percent on segments that fit', () => {
     const { g, ops } = recorder();
     api.draw(g, model(), 0, W, H);
     const kickBar = ops.filter((o) => o.op === 'fill' && o.args[1] === api.TOP && (o.args[2] as number) < W - 40);
@@ -66,7 +66,7 @@ describe('chance view drawing', () => {
     const letters = ops
       .filter((o) => o.op === 'text' && o.args[1] === api.TOP + 11 && (o.args[0] as number) >= api.BAR_X)
       .map((o) => o.args[2]);
-    expect(letters).toEqual(['S', 'H', 'P', '–']); // Kick at 5 % is too narrow
+    expect(letters).toEqual(['S(20)', 'H(25)', 'P(20)', '–(30)']); // Kick at 5 % is too narrow
   });
 
   it('selected row name is bold white; footer shows that row', () => {
@@ -124,5 +124,17 @@ describe('chance view mouse', () => {
     expect(row[0]).toBe(0.05);
     expect(row[3]).toBe(0.2);
     expect(row[1] + row[2]).toBeCloseTo(0.45);
+  });
+});
+
+describe('chance view header line', () => {
+  const { api } = loadJsui('chance_view.js');
+
+  it('"Plays next" starts after "Playing now ↓" ends (they used to overlap)', () => {
+    const { g, ops } = recorder();
+    api.draw(g, model(), 0, W, H);
+    const now = ops.find((o) => o.op === 'text' && String(o.args[2]).startsWith('Playing now'))!;
+    const next = ops.find((o) => o.op === 'text' && String(o.args[2]).startsWith('Plays next'))!;
+    expect((next.args[0] as number) - (now.args[0] as number)).toBeGreaterThanOrEqual(String(now.args[2]).length * 5);
   });
 });

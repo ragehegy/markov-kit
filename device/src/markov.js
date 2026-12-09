@@ -124,7 +124,7 @@ function toInt(v, fallback) {
 }
 
 /** State names key the rules, so keep them one Max atom: no spaces/commas. */
-var MAX_NAME_LENGTH = 8; // drum names fit the Drums page
+var MAX_NAME_LENGTH = 10; // note names fit the Map page (pad names like "ClosedHat" too)
 
 function sanitizeName(raw) {
   var s = String(raw === undefined ? "" : raw).replace(/[\s,;]+/g, "_");
@@ -1241,9 +1241,78 @@ function padNameMatches(padName, alias) {
   return false;
 }
 
+/**
+ * The names a note matches: its group's (Kick, Snare...), or for a name taken from a pad
+ * ("BD909", "ClosedHat") the group whose words it holds, so the next kit still maps it.
+ */
 function aliasesOf(name) {
   var key = String(name).toLowerCase();
-  return NOTE_ALIASES.hasOwnProperty(key) ? NOTE_ALIASES[key] : { words: [key], worse: [] };
+  if (NOTE_ALIASES.hasOwnProperty(key)) return NOTE_ALIASES[key];
+  for (var g in NOTE_ALIASES) {
+    if (!NOTE_ALIASES.hasOwnProperty(g)) continue;
+    var words = NOTE_ALIASES[g].words;
+    for (var w = 0; w < words.length; w++) if (padNameMatches(splitCamel(name), words[w])) return NOTE_ALIASES[g];
+  }
+  return { words: [key], worse: [] };
+}
+
+/** "ClosedHat909" -> "Closed Hat 909" (names taken from pads join their words). */
+function splitCamel(name) {
+  return String(name).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Za-z])([0-9])/g, "$1 $2");
+}
+
+/**
+ * A note name from a pad name: its words joined ("Kick 808" -> "Kick808", "Closed Hat 909"
+ * -> "ClosedHat"), whole words only, up to MAX_NAME_LENGTH characters.
+ */
+function nameFromPad(padName) {
+  var words = String(padName).split(/[^A-Za-z0-9#]+/).filter(function (w) { return w.length > 0; });
+  var out = "";
+  for (var i = 0; i < words.length; i++) {
+    var word = words[i].charAt(0).toUpperCase() + words[i].slice(1);
+    if ((out + word).length > MAX_NAME_LENGTH) break;
+    out += word;
+  }
+  if (!out && words.length) out = words[0].slice(0, MAX_NAME_LENGTH);
+  return out;
+}
+
+/**
+ * Pure: each mapped note takes its pad's name when the pad matches it ({from, to} pairs to
+ * rename; Rest never). Names stay different from each other.
+ */
+function padRenames(states, pads) {
+  var byNote = {};
+  for (var p = 0; p < pads.length; p++) byNote[pads[p].note] = pads[p];
+  var names = states.map(function (s) { return s.name; });
+  var out = [];
+  states.forEach(function (s, k) {
+    var pad = byNote[s.note];
+    if (s.isRest || !pad || padScore(pad.name, aliasesOf(s.name)) === null) return;
+    var base = nameFromPad(pad.name);
+    if (!base || base === s.name) return;
+    var name = base;
+    var n = 2;
+    while (names.some(function (other, j) { return j !== k && other.toLowerCase() === name.toLowerCase(); })) {
+      name = base.slice(0, MAX_NAME_LENGTH - String(n).length) + n++;
+    }
+    names[k] = name;
+    out.push({ index: k, from: s.name, to: name });
+  });
+  return out;
+}
+
+/** Pure: states and rules with the renames applied (rules follow their note). */
+function withRenames(states, rules, renames) {
+  var next = states.slice();
+  var nextRules = rules.slice();
+  renames.forEach(function (r) {
+    next[r.index] = withChanges(next[r.index], { name: r.to });
+    nextRules = nextRules.map(function (rule) {
+      return rule.state.toLowerCase() === r.from.toLowerCase() ? withChanges(rule, { state: r.to }) : rule;
+    });
+  });
+  return { states: next, rules: nextRules };
 }
 
 /** How well a pad fits a note: null = no match, else the number of poorer-fit words (lower is better). */
@@ -1373,12 +1442,14 @@ function automap(mode) {
   watchPadNames(pads);
   if (!pads.length) return;
   closeLoadWindow(); // pads found and mapped: loading is over
-  var states = mapNotesToPads(dev.states, pads, mode);
+  var mapped = mapNotesToPads(dev.states, pads, mode);
   setDev({ unmatched: unmatchedNotes(dev.states, pads) });
+  var renamed = withRenames(mapped, dev.rules, padRenames(mapped, pads));
+  var states = renamed.states;
   var changed = !dev.notesMapped;
-  for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note) changed = true;
+  for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note || states[i].name !== dev.states[i].name) changed = true;
   if (!changed) return applyNoteLook();
-  setDev({ states: states, notesMapped: true });
+  setDev({ states: states, rules: renamed.rules, notesMapped: true });
   store(); // notes don't change the sequence
   refreshUI();
 }
@@ -2933,6 +3004,10 @@ if (typeof module !== "undefined" && module.exports) {
     clipMemory: function () { return clipOut.slots; },
     inLoadWindow: function () { return kit.loadWindow; },
     unmatchedNotes: unmatchedNotes,
+    nameFromPad: nameFromPad,
+    padRenames: padRenames,
+    withRenames: withRenames,
+    aliasesOf: aliasesOf,
     removeWaiting: function () { return removeWaiting; },
     hiddenByState: hiddenByState
   };

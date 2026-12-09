@@ -17,6 +17,7 @@ inlets = 1;
 outlets = 1;
 
 var SIDES_H = 11; // "Playing now ↓ · Plays next →" line (v0.2.0 design, 1a)
+var PLAYS_NEXT_X = 72; // after "Playing now ↓" (about 55 px at 8 px), so the two never touch
 var TOP = SIDES_H + 2;
 var NAME_W = 30;
 var BAR_X = NAME_W + 4;
@@ -100,17 +101,29 @@ function edgeDrag(ws, j, dx, barW) {
   return out;
 }
 
+/** A segment's label: the initial and its chance in percent, "K(20)". */
+function segmentLabel(row, weights, k) {
+  var total = sum(weights) || 1;
+  return initial(row) + "(" + Math.round((weights[k] / total) * 100) + ")";
+}
+
+/** Text width: mgraphics measures it in Max; elsewhere about 5 px a character at 9 px. */
+function textWidth(g, s) {
+  if (g.text_measure) return g.text_measure(s)[0];
+  return s.length * 5;
+}
+
 function initial(row) {
   return row.isRest ? "–" : String(row.name).charAt(0);
 }
 
-/** "After Kick:  K 5  S 20  H 25  P 20  – 30" for the selected row. */
+/** "After Kick:  K5  S20  H25  P20  –30" for the selected row. */
 function footerText(rows, sel) {
   if (!rows.length) return "";
   var row = rows[sel] || rows[0];
   var total = sum(row.weights) || 1;
   var parts = [];
-  for (var i = 0; i < rows.length; i++) parts.push(initial(rows[i]) + " " + Math.round((row.weights[i] / total) * 100));
+  for (var i = 0; i < rows.length; i++) parts.push(initial(rows[i]) + Math.round((row.weights[i] / total) * 100));
   return "After " + row.name + ":  " + parts.join("  ");
 }
 
@@ -146,17 +159,20 @@ function draw(g, v, sel, w, h) {
       g.fill();
     }
     for (var k = 0; k < segs.length; k++) {
-      if (segs[k].w / barW < MIN_LABEL_SHARE || !v.rows[k]) continue;
+      if (!v.rows[k]) continue;
+      var full = segmentLabel(v.rows[k], row.weights, k);
+      var text = textWidth(g, full) + 5 <= segs[k].w ? full : segs[k].w / barW >= MIN_LABEL_SHARE ? initial(v.rows[k]) : "";
+      if (!text) continue;
       setColor(g, COLORS.letter);
       g.move_to(BAR_X + segs[k].x + 3, baseline);
-      g.show_text(initial(v.rows[k]));
+      g.show_text(text);
     }
   }
   g.set_font_size(8);
   setColor(g, COLORS.dim);
   g.move_to(2, SIDES_H - 2);
   g.show_text("Playing now \u2193");
-  g.move_to(BAR_X, SIDES_H - 2);
+  g.move_to(PLAYS_NEXT_X, SIDES_H - 2);
   g.show_text("Plays next \u2192");
   g.set_font_size(9);
   var readout = v.readout && v.readout.text;
@@ -256,6 +272,8 @@ if (typeof module !== "undefined" && module.exports) {
     sizeDrag: sizeDrag,
     edgeDrag: edgeDrag,
     footerText: footerText,
+    segmentLabel: segmentLabel,
+    PLAYS_NEXT_X: PLAYS_NEXT_X,
     draw: draw,
     TOP: TOP,
     BAR_X: BAR_X
