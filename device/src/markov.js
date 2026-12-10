@@ -2579,7 +2579,10 @@ function clockTick(total, barTicks, beatTicks, stepTicks) {
   var fromStop = dev.lastSongStep < 0 || clockStopped(now); // first tick, or Play after Stop
   var last = fromStop ? -1 : dev.lastSongStep;
   setDev({ lastTickMs: now });
-  if (song === last) return; // duplicate tick (rounding / double bang)
+  // Duplicate tick (rounding / double bang): not past the last position and less than a step
+  // behind it. After a Rate change the last position can be fractional (1/16 step 9 = 2.25
+  // at 1/4), so a repeat of that tick rounds below it.
+  if (last >= 0 && song <= last && last - song < 1) return;
   var maxSkip = Math.max(2, Math.round((CLOCK_SKIP_BEATS * beatTicks) / stepTicks));
   if (last >= 0 && song > last && song - last <= maxSkip) {
     setDev({ lastSongStep: song });
@@ -2594,8 +2597,6 @@ function clockTick(total, barTicks, beatTicks, stepTicks) {
   // downbeat now. A jump while playing (loop wrap, Play again) has exact ticks: no catch-up.
   playAbsStep(fromStop && rel > 0 && total - origin < beatTicks ? 0 : rel);
 }
-
-pos.immediate = 1;
 
 /** Fallback clock: plain bang per step from [metro] (counts from `reset`). */
 function bang() {

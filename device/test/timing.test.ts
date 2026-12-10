@@ -171,6 +171,16 @@ describe('clock: Play starts the pattern from step 1', () => {
     expect(steps(outlets)).toEqual([0, 1, 1, 2]);
   });
 
+  it('a repeated tick right after a Rate change is not taken for a jump back', () => {
+    const { g, outlets } = device();
+    play(g, 1, 1, 10); // 1/16 steps 0..9; the last tick sits at song step 2.25 in 1/4
+    g.rate(4);
+    g.pos(1, 3, 122, RES, 120, 4, 4); // the same tick again (double bang), 2 ticks later
+    expect(steps(outlets)).toHaveLength(10);
+    g.pos(1, 4, 0, RES, 120, 4, 4); // next quarter
+    expect(steps(outlets).at(-1)).toBe(3);
+  });
+
   it('Play from beat 2 is not mistaken for a late start', () => {
     const { g, outlets } = device();
     play(g, 2, 2, 2);
