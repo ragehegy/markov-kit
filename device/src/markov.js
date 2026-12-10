@@ -411,7 +411,10 @@ function applyStepRules(row, resolved, t) {
     if (adjusted === null) adjusted = row.slice();
     adjusted[resolved[r].index] = adjusted[resolved[r].index] * resolved[r].rule.multiplier;
   }
-  return adjusted === null ? row : normalizeRow(adjusted);
+  if (adjusted === null) return row;
+  // Rules that leave nothing to play (every note "never", e.g. the note that owned the step
+  // was removed) are ignored on this step: the chance table decides, not a uniform coin toss.
+  return rowSum(adjusted) > 0 ? normalizeRow(adjusted) : row;
 }
 
 /**
@@ -2331,7 +2334,9 @@ function statename(i) {
       return;
     }
   }
-  setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { name: name })) });
+  // Rules follow their note, as they do when auto-map renames it.
+  var renamed = withRenames(dev.states, dev.rules, [{ index: i, from: dev.states[i].name, to: name }]);
+  setDev({ states: renamed.states, rules: renamed.rules });
   store();
   refreshUI();
 }

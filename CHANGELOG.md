@@ -12,6 +12,15 @@ versions: [Semantic Versioning](https://semver.org).
   seed so it plays the same every time: press **New** for a variation, or open the Rules tab
   to see what holds the groove in place.
 
+### Fixed
+
+- **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every
+  rule for that note (auto-map renames already kept them).
+- **Removing a note no longer scrambles the steps it held.** Where its rules made every other
+  note "never", the step now follows the chance table instead of picking any note at random.
+- **The rule list keeps each rule's strength in view.** A long step list is cut in the middle,
+  so "×16" or "never" stays at the end of the line.
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

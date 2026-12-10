@@ -139,4 +139,38 @@ describe('groove presets', () => {
       });
     }
   });
+
+  it.each(Object.keys(BACKBONE))('%s keeps every rule on its note after a note is renamed', (name) => {
+    const preset = presets.find((p: Preset) => p.name === name);
+    const { g, api } = loadMaxJs();
+    g.loaded();
+    g.inlet = 1; // the saved data comes back from [pattr] on the second inlet
+    g.list(...preset.markovdata);
+    g.inlet = 0;
+    const before = api.getDev().rules.length;
+    expect(before).toBe(preset.markovdata[2 + 3 * 5 + 25]);
+    g.statename(0, 'Boom'); // Kick
+    const dev = api.getDev();
+    expect(dev.rules).toHaveLength(before);
+    expect(dev.rules.some((r: { state: string }) => r.state === 'Kick')).toBe(false);
+    expect(dev.rules.filter((r: { state: string }) => r.state === 'Boom').length).toBeGreaterThan(0);
+  });
+
+  it.each(Object.keys(BACKBONE))('%s follows the chance table, not a coin toss, where a removed note owned the step', (name) => {
+    const preset = presets.find((p: Preset) => p.name === name);
+    const { api } = loadMaxJs();
+    const data = api.deserialize(preset.markovdata);
+    // Without Kick, its forced steps have every other note at x0: the step ignores the rules.
+    const states = data.states.slice(1);
+    const matrix = data.matrix.slice(1).map((row: number[]) => row.slice(1));
+    const rules = data.rules.filter((r: { state: string }) => r.state !== 'Kick');
+    const kickStep = data.rules.find((r: { state: string; multiplier: number }) => r.state === 'Kick' && r.multiplier === 16).steps[0];
+    const row = api.effectiveMatrix(matrix, 0, 0, states.length - 1)[0];
+    expect(api.applyStepRules(row, api.resolveRules(rules, states), kickStep)).toEqual(row);
+  });
+
+  it('presets and the README agree that the grooves are made for 32 steps', () => {
+    for (const preset of presets as Preset[]) expect(preset.parameters.Steps).toBe(32);
+    expect(readFileSync(new URL('../presets/README.md', import.meta.url), 'utf8')).toMatch(/made for 32 steps/);
+  });
 });
