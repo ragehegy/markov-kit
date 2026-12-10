@@ -412,9 +412,21 @@ function applyStepRules(row, resolved, t) {
     adjusted[resolved[r].index] = adjusted[resolved[r].index] * resolved[r].rule.multiplier;
   }
   if (adjusted === null) return row;
-  // Rules that leave nothing to play (every note "never", e.g. the note that owned the step
-  // was removed) are ignored on this step: the chance table decides, not a uniform coin toss.
-  return rowSum(adjusted) > 0 ? normalizeRow(adjusted) : row;
+  if (rowSum(adjusted) > 0) return normalizeRow(adjusted);
+  // Nothing left to play: the rules ruled out every note the chance table allows here. Share
+  // the step among the notes no rule calls "never"; if every note is "never" (e.g. the note
+  // that owned the step was removed), the chance table decides.
+  return neverFallback(row, resolved, t);
+}
+
+function neverFallback(row, resolved, t) {
+  var never = [];
+  var r;
+  for (r = 0; r < resolved.length; r++) {
+    if (ruleMatchesStep(resolved[r].rule, t) && resolved[r].rule.multiplier === 0) never[resolved[r].index] = true;
+  }
+  var open = row.map(function (_, j) { return never[j] ? 0 : 1; });
+  return rowSum(open) > 0 ? normalizeRow(open) : row;
 }
 
 /**

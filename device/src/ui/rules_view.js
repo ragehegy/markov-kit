@@ -99,7 +99,12 @@ function listText(rule) {
   var s = describe(rule);
   if (s.length <= MAX_TEXT) return s;
   var tail = s.slice(s.lastIndexOf(" · "));
-  return s.slice(0, Math.max(0, MAX_TEXT - tail.length - 1)) + "…" + tail;
+  var limit = Math.max(0, MAX_TEXT - tail.length - 1);
+  var head = s.slice(0, limit);
+  // Cut at a comma or space, never inside a step number or word; drop trailing separators.
+  if (s.charAt(limit) !== "," && s.charAt(limit) !== " ") head = head.slice(0, Math.max(head.lastIndexOf(","), head.lastIndexOf(" ")) + 1);
+  head = head.replace(/[\s,·]+$/, "");
+  return head + "…" + tail;
 }
 
 /** The 0-based steps (< steps) a rule fires on. */

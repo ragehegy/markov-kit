@@ -173,4 +173,13 @@ describe('groove presets', () => {
     for (const preset of presets as Preset[]) expect(preset.parameters.Steps).toBe(32);
     expect(readFileSync(new URL('../presets/README.md', import.meta.url), 'utf8')).toMatch(/made for 32 steps/);
   });
+
+  it('a "never" note stays silent even where the chance table gives it the only weight', () => {
+    const { api } = loadMaxJs();
+    const states = [{ name: 'Kick', note: 36, isRest: false }, { name: 'Snare', note: 38, isRest: false }, { name: 'Hats', note: 42, isRest: false }];
+    const never = api.resolveRules([{ state: 'Snare', type: 'list', steps: [3], multiplier: 0 }], states);
+    expect(api.applyStepRules([0, 1, 0], never, 3)).toEqual([0.5, 0, 0.5]); // the other notes share it
+    const all = api.resolveRules(['Kick', 'Snare', 'Hats'].map((n) => ({ state: n, type: 'list', steps: [3], multiplier: 0 })), states);
+    expect(api.applyStepRules([0.2, 0.5, 0.3], all, 3)).toEqual([0.2, 0.5, 0.3]); // all "never": chance table
+  });
 });

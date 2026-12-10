@@ -16,8 +16,10 @@ versions: [Semantic Versioning](https://semver.org).
 
 - **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every
   rule for that note (auto-map renames already kept them).
-- **Removing a note no longer scrambles the steps it held.** Where its rules made every other
-  note "never", the step now follows the chance table instead of picking any note at random.
+- **"Never" rules hold when nothing else is left.** Where the rules ruled out every note the
+  chance table allows on a step, the device used to pick any note at random, even one marked
+  "never" (seen after removing the note that owned the step). Now the notes not marked
+  "never" share the step; if every note is "never", the chance table decides.
 - **The rule list keeps each rule's strength in view.** A long step list is cut in the middle,
   so "×16" or "never" stays at the end of the line.
 

@@ -15,8 +15,9 @@ preset (`.adv`) next to `Seed Runner.amxd` in your User Library.
 | Trap | Kick and one snare per bar, closed hats with fast rolls |
 
 All of them are made for 32 steps of 1/16 (two bars) with the seed locked, so a preset always
-plays the same groove. With more steps, the rules hold the first two bars only. Press **New** for a variation; the Rules tab shows which steps each note
-keeps or avoids. Notes find your Drum Rack's pads by name (Kick, Snare, Clap, Hats,
+plays the same groove. The new grooves pin their steps one by one, so with more steps they
+hold the first two bars only. Press **New** for a variation; the Rules tab shows which steps
+each note keeps or avoids. Notes find your Drum Rack's pads by name (Kick, Snare, Clap, Hats,
 OpenHat, Ride, Perc).
 
 To use one in Live, open **User Library > Presets > MIDI Effects > Max MIDI Effect**:
