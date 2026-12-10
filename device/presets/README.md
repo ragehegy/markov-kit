@@ -6,7 +6,7 @@ preset (`.adv`) next to `Seed Runner.amxd` in your User Library.
 
 | Preset | What it plays |
 |---|---|
-| Breakbeat | Funky break: kick on 1 and the "and" of 3, snare on 2 and 4 with ghost notes and rolls |
+| Breakbeat | Funky break: kick on 1 and the "and" of 3, snare on 2 and 4 with extra hits and rolls |
 | DnB groove | Two-step drum and bass: snare on 2 and 4, kick on 1 and the "and" of 3 |
 | Half-time | Dub or half-time: one big snare per bar on beat 3, sparse hats, perc rolls |
 | House | Four on the floor: kick on every beat, open hat on the offbeats, claps and hats on the 16ths in between |
