@@ -117,6 +117,16 @@ describe('clock: song position to pattern step', () => {
     expect(steps(outlets)).toEqual([0, 1, 1, 2]);
   });
 
+  it('a repeated tick right after a Rate change is not taken for a jump back', () => {
+    const { g, outlets } = device();
+    for (let i = 0; i <= 9; i++) at(g, i * S); // 1/16 steps 0..9
+    g.rate(4);
+    at(g, 9 * S + 2); // the same tick again (double bang), 2 ticks later
+    expect(steps(outlets)).toHaveLength(10);
+    at(g, 12 * S); // next quarter
+    expect(steps(outlets).at(-1)).toBe(3);
+  });
+
   it('Reset (init) while playing keeps playing in place', () => {
     const { g, outlets } = device();
     g.rate(8);
