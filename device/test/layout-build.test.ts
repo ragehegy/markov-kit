@@ -161,6 +161,20 @@ describe('device layout', () => {
     expect(x + w).toBeLessThanOrEqual(76);
   });
 
+  it('the Seed label and the Rate menu show their text in full ("Seed", "1/16")', () => {
+    const r = (b: any) => b.presentation_rect as number[];
+    const seedLabel = byVar('ui_lbl_seed')!;
+    // "Seed" at size 8 is about 19 px plus the comment's inset; at the default size it was cut to "See".
+    expect(seedLabel.fontsize).toBe(8);
+    expect(r(seedLabel)[2]).toBeGreaterThanOrEqual(24);
+    // "1/16" plus the menu arrow: 32 px showed "1...".
+    const [rx, , rw] = r(byLong('Rate')!);
+    expect(rw).toBeGreaterThanOrEqual(38);
+    expect(rx + rw).toBeLessThanOrEqual(76);
+    const [sx, , sw] = r(byLong('Steps')!);
+    expect(sx + sw).toBeLessThanOrEqual(rx - 2);
+  });
+
   it('labels never overlap their controls; drum rows end above the footer', () => {
     const r = (b: any) => b.presentation_rect as number[];
     const seedLabel = r(byVar('ui_lbl_seed')!);
