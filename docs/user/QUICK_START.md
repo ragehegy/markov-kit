@@ -34,7 +34,7 @@ Get a groove out of Seed Runner in about two minutes.
    the kick, Snare to the snare, and so on. If a pad's name doesn't say what it is, see
    [It plays the wrong drums](FAQ.md#no-sound-or-wrong-sound).
 
-![Seed Runner in front of a Drum Rack (909 Core Kit), factory state](../assets/quick-start-device.png)
+![Seed Runner in front of a Drum Rack (Garage Kit), factory state](../assets/quick-start-device.png)
 
 ## 3. Press play
 

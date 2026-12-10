@@ -6,7 +6,7 @@ only on the steps they pick. The chances on the **Chance** page stay as you set 
 
 Open **Edit**, then the **Rules** tab.
 
-![The Rules tab: three rules, the Snare "never" rule selected and ringed red on the pattern](../assets/rules-page.png)
+![The Rules tab: a KickTL rule on every 4th step, ringed orange on the pattern](../assets/rules-page.png)
 
 ## Make a rule
 
