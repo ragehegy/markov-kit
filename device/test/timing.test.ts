@@ -6,16 +6,8 @@ import { loadMaxJs, type Outlet } from './loadMaxJs';
 
 const RES = 480; // Live's ticks per quarter note
 
-/** A wall clock the test moves by hand (the device reads it to tell a stopped transport). */
-const clock = { ms: 1_000_000 };
-class FakeDate extends Date {
-  getTime() {
-    return clock.ms;
-  }
-}
-
 function device() {
-  const d = loadMaxJs({ globals: { Date: FakeDate } });
+  const d = loadMaxJs();
   d.g.loaded();
   d.outlets.length = 0;
   return d;
@@ -25,105 +17,160 @@ function steps(outlets: Outlet[]) {
   return outlets.filter((o) => o.n === 2 && o.args[0] === 'step').map((o) => o.args[1]);
 }
 
+/** Song position in ticks (4/4 unless given) as [transport]'s bars, beats, units. */
+function at(g: ReturnType<typeof device>['g'], ticks: number, num = 4, den = 4, bpm = 120) {
+  const beat = (RES * 4) / den;
+  const bar = num * beat;
+  g.pos(1 + Math.floor(ticks / bar), 1 + Math.floor((ticks % bar) / beat), ticks % beat, RES, bpm, num, den);
+}
+const S = 120; // one 1/16 step in ticks
+const BAR = 16 * S;
+
 describe('clock: song position to pattern step', () => {
   it('4/4: every 16th is one step, a 16-step pattern starts again each bar', () => {
     const { g, outlets } = device();
-    g.pos(1, 1, 0, RES, 120, 4, 4);
-    g.pos(1, 2, 0, RES, 120, 4, 4);
-    g.pos(1, 3, 0, RES, 120, 4, 4);
-    g.pos(1, 4, 0, RES, 120, 4, 4);
-    g.pos(2, 1, 0, RES, 120, 4, 4);
+    for (let t = 0; t <= BAR; t += 4 * S) at(g, t);
     expect(steps(outlets)).toEqual([0, 4, 8, 12, 0]);
   });
 
   it('3/4: steps keep counting across bars (bar 2 = step 12)', () => {
     const { g, outlets } = device();
-    for (let i = 0; i <= 12; i++) g.pos(1 + Math.floor(i / 12), 1 + Math.floor((i % 12) / 4), (i % 4) * 120, RES, 120, 3, 4);
-    expect(steps(outlets).at(-1)).toBe(12);
+    for (let i = 0; i <= 13; i++) at(g, i * S, 3, 4);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
 
   it('7/8: eighth-note beats are two 16th steps (bar 2 = step 14)', () => {
     const { g, outlets } = device();
-    for (let i = 0; i <= 14; i++) g.pos(1 + Math.floor(i / 14), 1 + Math.floor((i % 14) / 2), (i % 2) * 120, RES, 120, 7, 8);
-    expect(steps(outlets).at(-1)).toBe(14);
+    for (let i = 0; i <= 15; i++) at(g, i * S, 7, 8);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
   });
 
   it('follows Rate: at 1/8 a bar of 4/4 is 8 steps', () => {
     const { g, outlets } = device();
     g.rate(8);
-    g.pos(1, 1, 0, RES, 120, 4, 4);
-    g.pos(1, 2, 0, RES, 120, 4, 4);
-    g.pos(1, 3, 0, RES, 120, 4, 4);
-    expect(steps(outlets)).toEqual([0, 2, 4]);
+    for (let t = 0; t <= 4 * S; t += 2 * S) at(g, t);
+    expect(steps(outlets)).toEqual([0, 1, 2]);
   });
 
   it('ignores repeated ticks for the same step', () => {
     const { g, outlets } = device();
-    g.pos(1, 1, 0, RES, 120, 4, 4);
-    g.pos(1, 1, 30, RES, 120, 4, 4);
-    g.pos(1, 1, 59, RES, 120, 4, 4);
+    at(g, 0);
+    at(g, 30);
+    at(g, 59);
     expect(steps(outlets)).toEqual([0]);
-  });
-
-  it('ticks that keep coming are never taken for a new Play', () => {
-    const { g, outlets } = device();
-    g.steps(12);
-    g.regenerate();
-    for (let s = 0; s < 40; s++) {
-      g.pos(1 + Math.floor(s / 16), 1 + Math.floor((s % 16) / 4), (s % 4) * 120, RES, 120, 4, 4);
-      clock.ms += 125;
-    }
-    expect(steps(outlets)).toEqual(Array.from({ length: 40 }, (_, s) => s % 12));
   });
 
   it('a dropped tick does not move the pattern', () => {
     const { g, outlets } = device();
     g.steps(12);
     g.regenerate();
-    g.pos(1, 1, 0, RES, 120, 4, 4);
-    g.pos(1, 1, 120, RES, 120, 4, 4);
-    g.pos(1, 1, 360, RES, 120, 4, 4); // step 2 never arrived
-    g.pos(1, 2, 0, RES, 120, 4, 4);
+    for (const t of [0, S, 3 * S, 4 * S]) at(g, t); // step 2 never arrived
     expect(steps(outlets)).toEqual([0, 1, 3, 4]);
+  });
+
+  it('a tick more than half a step late still plays its step, and the next follows', () => {
+    const { g, outlets } = device();
+    for (const t of [0, S, 2 * S + 61, 3 * S, 4 * S]) at(g, t, 4, 4, 400);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('a tick a little early plays its step once', () => {
+    const { g, outlets } = device();
+    for (const t of [0, S, 2 * S - 5, 3 * S]) at(g, t);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a long stall while playing keeps the grid (no Play is guessed)', () => {
+    const { g, outlets } = device();
+    g.steps(12);
+    g.regenerate();
+    for (let i = 0; i < 32; i++) at(g, i * S);
+    for (const i of [34, 35, 36]) at(g, i * S); // 2 ticks lost in a stall
+    expect(steps(outlets).slice(-3)).toEqual([10, 11, 0]);
+  });
+
+  it('odd meter at Rate 1/4: ticks on the song grid or the bar grid both count every step', () => {
+    for (const ticks of [[0, 480, 960, 1440, 1920, 2400], [0, 480, 960, 1440, 1680, 2160]]) {
+      const { g, outlets } = device();
+      g.rate(4);
+      for (const t of ticks) at(g, t, 7, 8);
+      expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5]);
+    }
+  });
+
+  it('a Rate change with one late tick at the old Rate plays nothing early', () => {
+    const { g, outlets } = device();
+    for (let i = 0; i <= 5; i++) at(g, i * S);
+    g.rate(4);
+    at(g, 720); // the old 1/16 tick, half a quarter after the last one
+    at(g, 960);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5, 2]);
+  });
+
+  it('changing Rate while playing keeps the pattern in place', () => {
+    const { g, outlets } = device();
+    at(g, 0);
+    at(g, S);
+    g.rate(8);
+    at(g, 2 * S); // 1/8 step 1
+    at(g, 4 * S);
+    expect(steps(outlets)).toEqual([0, 1, 1, 2]);
+  });
+
+  it('Reset (init) while playing keeps playing in place', () => {
+    const { g, outlets } = device();
+    g.rate(8);
+    for (let t = 0; t <= 6 * S; t += 2 * S) at(g, t);
+    g.init();
+    at(g, 7 * S);
+    at(g, 8 * S);
+    expect(steps(outlets).slice(-2)).toEqual([7, 8]);
   });
 });
 
 describe('clock: Play starts the pattern from step 1', () => {
-  /** Ticks of one 16th step each, from (bar, beat) for `count` steps, in 4/4. */
-  function play(g: ReturnType<typeof device>['g'], bar: number, beat: number, count: number) {
-    for (let i = 0; i < count; i++) {
-      const s = (beat - 1) * 4 + i;
-      g.pos(bar + Math.floor(s / 16), 1 + Math.floor((s % 16) / 4), (s % 4) * 120, RES, 120, 4, 4);
-    }
-  }
+  /** Live's transport observer: Play from `startTicks`, or Stop. */
+  const play = (g: ReturnType<typeof device>['g'], startTicks: number) => g.transportChanged(1, startTicks);
+  const stop = (g: ReturnType<typeof device>['g']) => g.transportChanged(0, -1);
 
   it('Play from the song start plays step 1 first', () => {
     const { g, outlets } = device();
-    play(g, 1, 1, 3);
+    play(g, 0);
+    for (let i = 0; i < 3; i++) at(g, i * S);
     expect(steps(outlets)).toEqual([0, 1, 2]);
   });
 
   it('Play from a later bar starts at step 1, whatever the pattern length', () => {
     const { g, outlets } = device();
-    g.steps(12);
-    g.regenerate(); // bar 5 is song step 64, which is step 4 of a 12-step pattern counted from bar 1
-    play(g, 5, 1, 3);
+    g.steps(12); // bar 5 is song step 64, which is step 4 of a 12-step pattern counted from bar 1
+    g.regenerate();
+    play(g, 4 * BAR);
+    for (let i = 0; i < 3; i++) at(g, 4 * BAR + i * S);
     expect(steps(outlets)).toEqual([0, 1, 2]);
   });
 
-  it('Play from inside a bar keeps the bar grid: beat 3 is step 9', () => {
-    const { g, outlets } = device();
-    g.steps(12);
-    g.regenerate();
-    play(g, 5, 3, 2);
-    expect(steps(outlets)).toEqual([8, 9]);
+  it('Play from inside a bar keeps the bar grid: beat 3 is step 9, 5.1.3 is step 3', () => {
+    const a = device();
+    a.g.steps(12);
+    a.g.regenerate();
+    play(a.g, 4 * BAR + 8 * S);
+    for (const i of [8, 9]) at(a.g, 4 * BAR + i * S);
+    expect(steps(a.outlets)).toEqual([8, 9]);
+    const b = device();
+    play(b.g, 4 * BAR + 2 * S);
+    for (const i of [2, 3, 4]) at(b.g, 4 * BAR + i * S);
+    expect(steps(b.outlets)).toEqual([2, 3, 4]);
   });
 
-  it('Stop, then Play from the start again: step 1 plays again', () => {
+  it('Stop, then Play from the start again at once: step 1 plays again', () => {
     const { g, outlets } = device();
-    play(g, 1, 1, 1); // stopped right after step 1
-    clock.ms += 2000;
-    play(g, 1, 1, 2); // Play from the start
+    g.rate(4);
+    play(g, 0);
+    at(g, 0);
+    stop(g);
+    play(g, 0);
+    at(g, 0);
+    at(g, 480);
     expect(steps(outlets)).toEqual([0, 0, 1]);
   });
 
@@ -131,59 +178,118 @@ describe('clock: Play starts the pattern from step 1', () => {
     const { g, outlets } = device();
     g.steps(12);
     g.regenerate();
-    play(g, 3, 2, 3);
-    clock.ms += 2000;
+    play(g, 2 * BAR);
+    for (let i = 0; i < 7; i++) at(g, 2 * BAR + i * S);
+    stop(g);
     outlets.length = 0;
-    play(g, 1, 1, 2);
+    play(g, 0);
+    at(g, 0);
+    at(g, S);
     expect(steps(outlets)).toEqual([0, 1]);
+  });
+
+  it('a late first tick after Play plays the step where Play started, then keeps the grid', () => {
+    const { g, outlets } = device();
+    play(g, 0);
+    at(g, 696, 4, 4, 174); // first tick 500 ms late, past the first beat
+    at(g, 720, 4, 4, 174);
+    at(g, 840, 4, 4, 174);
+    expect(steps(outlets)).toEqual([0, 6, 7]);
+  });
+
+  it('a stale first tick (old position) after Play still starts at step 1, once', () => {
+    const a = device();
+    a.g.steps(12);
+    a.g.regenerate();
+    play(a.g, 0);
+    at(a.g, 8 * BAR + 5 * S); // stale
+    at(a.g, S);
+    at(a.g, 2 * S);
+    expect(steps(a.outlets)).toEqual([0, 1, 2]);
+    const b = device();
+    play(b.g, 0);
+    at(b.g, 8 * BAR + 5 * S); // stale, then the real downbeat tick
+    at(b.g, 0);
+    at(b.g, S);
+    expect(steps(b.outlets)).toEqual([0, 1]);
   });
 
   it('a loop back to the loop start starts the pattern over', () => {
     const { g, outlets } = device();
     g.steps(12);
     g.regenerate();
-    play(g, 3, 1, 16); // bar 3, one bar
-    play(g, 3, 1, 2); // loop wraps to bar 3
+    play(g, 2 * BAR);
+    for (let i = 0; i < 16; i++) at(g, 2 * BAR + i * S);
+    at(g, 2 * BAR); // loop wraps to bar 3
+    at(g, 2 * BAR + S);
     expect(steps(outlets).slice(-4)).toEqual([2, 3, 0, 1]);
   });
 
-  it('a late first tick after Play still plays step 1 (the downbeat), then keeps the grid', () => {
+  it('a loop that starts just after a bar line plays the step it lands on', () => {
     const { g, outlets } = device();
-    g.pos(1, 1, 250, RES, 120, 4, 4); // first tick arrives about 2 steps late
-    g.pos(1, 1, 360, RES, 120, 4, 4);
-    g.pos(1, 2, 0, RES, 120, 4, 4);
-    expect(steps(outlets)).toEqual([0, 3, 4]);
-  });
-
-  it('a loop that starts just after a bar line is not taken for a late start', () => {
-    const { g, outlets } = device();
-    play(g, 3, 1, 8); // bar 3, beats 1-2
-    g.pos(3, 1, 240, RES, 120, 4, 4); // loop wraps to 3.1.3 (step 2)
+    play(g, 2 * BAR);
+    for (let i = 0; i < 8; i++) at(g, 2 * BAR + i * S);
+    at(g, 2 * BAR + 2 * S); // loop wraps to 3.1.3
     expect(steps(outlets).slice(-2)).toEqual([7, 2]);
   });
 
-  it('changing Rate while playing keeps the pattern in place', () => {
+  it('without the transport observer the first tick still counts from its bar', () => {
     const { g, outlets } = device();
-    play(g, 1, 1, 2); // steps 0, 1 at 1/16
-    g.rate(8);
-    g.pos(1, 1, 240, RES, 120, 4, 4); // 1/8 step 1 (= 1/16 step 2)
-    g.pos(1, 2, 0, RES, 120, 4, 4);
-    expect(steps(outlets)).toEqual([0, 1, 1, 2]);
+    g.steps(12);
+    g.regenerate();
+    for (let i = 0; i < 3; i++) at(g, 4 * BAR + i * S);
+    expect(steps(outlets)).toEqual([0, 1, 2]);
   });
 
-  it('Play from beat 2 is not mistaken for a late start', () => {
+  it('the observer firing while already playing changes nothing', () => {
     const { g, outlets } = device();
-    play(g, 2, 2, 2);
-    expect(steps(outlets)).toEqual([4, 5]);
+    play(g, 0);
+    at(g, 0);
+    at(g, S);
+    play(g, 5 * BAR); // Live calls the observer when it is set up
+    at(g, 2 * S);
+    expect(steps(outlets)).toEqual([0, 1, 2]);
   });
 
   it('the start note of step 1 sounds on every Play', () => {
     const { g, outlets } = device();
-    play(g, 1, 1, 1);
-    clock.ms += 2000;
-    play(g, 1, 1, 1);
+    play(g, 0);
+    at(g, 0);
+    stop(g);
+    play(g, 0);
+    at(g, 0);
     const kicks = outlets.filter((o) => o.n === 0 && o.args[0] === 36);
     expect(kicks.length).toBe(2);
+  });
+
+  it('reads Play and its start position from the is_playing observer', () => {
+    const watchers: { cb: (a: unknown[]) => void; property: string }[] = [];
+    function LiveAPI(this: Record<string, unknown>, a: unknown, path?: string) {
+      if (typeof a === 'function') {
+        const w = { cb: a as (x: unknown[]) => void, property: '' };
+        watchers.push(w);
+        Object.defineProperty(this, 'property', { set: (p: string) => (w.property = p), get: () => w.property });
+      }
+      this.path = path ?? a;
+      this.get = (p: string) => (p === 'current_song_time' ? [16] : []); // bar 5 in 4/4
+      this.getcount = () => 0;
+      this.id = 0;
+    }
+    const d = loadMaxJs({ globals: { LiveAPI } });
+    d.g.loaded();
+    d.outlets.length = 0;
+    d.g.steps(12);
+    d.g.regenerate();
+    const w = watchers.find((x) => x.property === 'is_playing');
+    expect(w).toBeDefined();
+    w!.cb(['is_playing', 1]);
+    at(d.g, 4 * BAR + 300); // late first tick
+    at(d.g, 4 * BAR + 3 * S);
+    expect(steps(d.outlets)).toEqual([0, 3]);
+    w!.cb(['is_playing', 0]);
+    w!.cb(['is_playing', 1]);
+    at(d.g, 4 * BAR);
+    expect(steps(d.outlets).at(-1)).toBe(0);
   });
 });
 

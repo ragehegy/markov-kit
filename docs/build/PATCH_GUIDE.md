@@ -147,15 +147,17 @@ js out3 ────────────────────────
 
    Confirmed in Max 8 (Live 11). transport fires right to left, so bars, the hot
    pack inlet, arrives last.
-4. js turns the song position into a step number (rounded, so scheduler jitter
-   of a few ticks can't skip or double a step), counted from the bar where
-   playback started. A Play is the first tick, a tick after a gap of more than
-   4 steps (the transport stopped), or a jump back or more than one beat ahead
-   (Play again, a loop wrap, a jump). The pattern index is `step % steps`, so
-   every Play starts at step 1 and the pattern stays in time with Live's bars.
-   The first tick after Stop can arrive late: if it still lands inside the bar's
-   first beat it plays step 1 (so a Play from 1.1.2 also plays step 1 first).
-   Changing Rate while playing keeps the song position.
+4. js turns the song position into a step number counted from the bar where
+   playback started (a tick up to a quarter step early still counts as its step;
+   a repeat within half a step is ignored). Stop and Play come from a `LiveAPI`
+   observer on `live_set is_playing` inside the js (no patcher objects): Stop
+   clears the clock, Play records `current_song_time`, and the first tick then
+   plays the step where Play really started, even if that tick is late or reports
+   a stale position. A jump back while playing (loop wrap, Play again) starts the
+   pattern over at the bar it lands in; ticks that keep coming, a stall or a jump
+   ahead keep the same grid. Changing Rate or Reset while playing keeps playing
+   in place. The pattern index is `step % steps`, so every Play starts at step 1
+   and the pattern stays in time with Live's bars.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`
 straight to `js in0`. A bang advances an internal counter. Send `reset` (for

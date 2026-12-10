@@ -10,8 +10,10 @@ versions: [Semantic Versioning](https://semver.org).
 - **Play starts the pattern from step 1.** Pressing Play (from the song start, a marker
   mid-song, or again after Stop) now always starts at step 1 on the bar where playback starts.
   Before, the pattern was counted from bar 1 of the song, so a mid-song start could land in the
-  middle of it, and Play right after a Stop on step 1 skipped step 1. A loop or jump while
-  playing also starts the pattern again. A late first clock tick still plays step 1.
+  middle of it, and Play right after a Stop on step 1 skipped step 1. The device now reads
+  Live's own Play and Stop, so a late first clock tick still plays step 1. A loop back while
+  playing starts the pattern again. A late or slightly early tick no longer skips or repeats a
+  step.
 
 ## [0.2.0] - 2026-12-09
 

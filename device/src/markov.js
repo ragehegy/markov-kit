@@ -520,9 +520,9 @@ function defaultDev() {
     // playback
     tempo: DEFAULT_TEMPO,
     lastAbsStep: -1,
-    lastSongStep: -1, // song position of the last clock tick, in steps
+    lastTicks: -1, // song position (ticks) of the last clock tick; -1 = stopped
     originTicks: 0, // song position (ticks) of the bar where playback started
-    lastTickMs: -1, // wall-clock time of the last clock tick
+    playStartTicks: -1, // where Live says Play started (ticks), until the first tick
     tickCount: -1,
     playedSinceRegen: false,
     ready: false,
@@ -1584,6 +1584,7 @@ function notifydeleted() {
   if (typeof LiveAPI === "undefined") return;
   stopAutomap();
   unwatchSelection();
+  unwatchTransport();
 }
 
 
@@ -2086,6 +2087,7 @@ function loaded() {
   legacyRollsLoaded();
   startAutomap();
   watchSelection();
+  watchTransport();
 }
 
 /**
@@ -2093,7 +2095,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastAbsStep, lastSongStep: dev.lastSongStep, originTicks: dev.originTicks, lastTickMs: dev.lastTickMs, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastTicks < 0 ? -1 : clockStep(dev.lastTicks, dev.originTicks, CLOCK_RES * 4 / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playStartTicks: dev.playStartTicks, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2219,10 +2221,9 @@ function rate(v) {
     post("markov.js: rate must be 4, 8, 16 or 32\n");
     return;
   }
-  // Same song position in the new step size (may be fractional), so a Rate change keeps
-  // playing in place: the next tick past it is the next step.
-  var song = dev.lastSongStep < 0 ? -1 : (dev.lastSongStep * d) / dev.division;
-  setDev({ division: d, lastAbsStep: -1, lastSongStep: song });
+  // The step the last tick was, in the new size: the next tick plays the step it falls on.
+  var lastStep = dev.lastTicks < 0 ? -1 : clockStep(dev.lastTicks, dev.originTicks, (CLOCK_RES * 4) / d);
+  setDev({ division: d, lastAbsStep: lastStep });
   retimeClock();
   clipChanged(); // the notes' timing changed: the clip is behind
 }
@@ -2559,43 +2560,76 @@ function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
 }
 pos.immediate = 1;
 
-var CLOCK_SKIP_BEATS = 1; // a jump ahead of up to one beat is a late or dropped tick, not a Play
-var CLOCK_GAP_STEPS = 4; // no tick for this many steps (and CLOCK_GAP_MIN_MS): the transport stopped
-var CLOCK_GAP_MIN_MS = 300;
+// A tick up to this much of a step early still counts as that step (scheduler jitter).
+var CLOCK_EARLY = 0.25;
 
-function clockNow() {
-  return new Date().getTime();
+/** Step `at` ticks falls on, counted from `origin`, with the early-tick tolerance. */
+function clockStep(at, origin, stepTicks) {
+  return Math.floor((at - origin) / stepTicks + CLOCK_EARLY);
 }
 
-/** True when the last tick was long enough ago that the transport must have stopped since. */
-function clockStopped(now) {
-  return dev.lastTickMs >= 0 && now - dev.lastTickMs > Math.max(CLOCK_GAP_STEPS * stepMs(), CLOCK_GAP_MIN_MS);
+/** The bar (in ticks) that `at` falls in, with the early-tick tolerance. */
+function clockBar(at, barTicks, stepTicks) {
+  return Math.floor((at + CLOCK_EARLY * stepTicks) / barTicks) * barTicks;
 }
 
-/** Song position in ticks to a pattern step counted from the bar where playback started. */
+/**
+ * One clock tick at song position `total` (ticks). The first tick after a Play counts the
+ * pattern from the bar where playback started (Live's own start position when the transport
+ * observer gave it, so a late or stale first tick still plays the right step). A jump back
+ * (loop wrap, Play again while playing) starts over at the bar it lands in. Ticks less than
+ * half a step after the last one are duplicates. Anything else continues on the same grid.
+ */
 function clockTick(total, barTicks, beatTicks, stepTicks) {
-  var song = Math.round(total / stepTicks);
-  var now = clockNow();
-  var fromStop = dev.lastSongStep < 0 || clockStopped(now); // first tick, or Play after Stop
-  var last = fromStop ? -1 : dev.lastSongStep;
-  setDev({ lastTickMs: now });
-  if (song === last) return; // duplicate tick (rounding / double bang)
-  var maxSkip = Math.max(2, Math.round((CLOCK_SKIP_BEATS * beatTicks) / stepTicks));
-  if (last >= 0 && song > last && song - last <= maxSkip) {
-    setDev({ lastSongStep: song });
-    playAbsStep(Math.round((total - dev.originTicks) / stepTicks));
+  var last = dev.lastTicks;
+  var step = clockStep(total, dev.originTicks, stepTicks);
+  // A repeat: no later step, and less than half a step from the last tick (either way).
+  if (last >= 0 && step <= dev.lastAbsStep && Math.abs(total - last) < stepTicks / 2) return;
+  if (last < 0 || total < last - stepTicks / 2) {
+    var at = last < 0 && dev.playStartTicks >= 0 ? dev.playStartTicks : total;
+    var origin = clockBar(at, barTicks, stepTicks);
+    setDev({ lastTicks: at, originTicks: origin, playStartTicks: -1, lastAbsStep: -1 });
+    playAbsStep(clockStep(at, origin, stepTicks));
     return;
   }
-  // A Play: count from the bar it started in (the bar of the step, so an early tick counts too).
-  var origin = Math.floor((song * stepTicks) / barTicks + 1e-9) * barTicks;
-  var rel = Math.round((total - origin) / stepTicks);
-  setDev({ lastSongStep: song, originTicks: origin, lastAbsStep: -1 });
-  // The first tick after Stop can arrive late: still inside the bar's first beat, it plays the
-  // downbeat now. A jump while playing (loop wrap, Play again) has exact ticks: no catch-up.
-  playAbsStep(fromStop && rel > 0 && total - origin < beatTicks ? 0 : rel);
+  setDev({ lastTicks: total });
+  playAbsStep(Math.max(dev.lastAbsStep + 1, step));
 }
 
-pos.immediate = 1;
+/**
+ * Live's transport started (on = 1) or stopped (0). `startTicks` is the song position Play
+ * started from, in ticks (-1 if unknown). Stop clears the clock, so the next tick is a Play.
+ */
+function transportChanged(on, startTicks) {
+  if (!on) {
+    setDev({ lastTicks: -1, lastAbsStep: -1, playStartTicks: -1 });
+    return;
+  }
+  if (dev.lastTicks >= 0) return; // already playing (the observer is called when set up too)
+  setDev({ playStartTicks: startTicks >= 0 ? startTicks : -1 });
+}
+
+/** Watch Live's is_playing: the exact Stop and Play, and where Play started. */
+function watchTransport() {
+  if (typeof LiveAPI === "undefined") return; // not in Live (tests without a fake Live)
+  unwatchTransport();
+  transportWatcher = new LiveAPI(function (args) {
+    var a = args instanceof Array ? args : Array.prototype.slice.call(args || []);
+    var at = a.indexOf("is_playing");
+    if (at < 0 || at + 1 >= a.length) return;
+    var song = liveApi("live_set").get("current_song_time");
+    var beats = toNum(song instanceof Array ? song[0] : song, -1);
+    transportChanged(toNum(a[at + 1], 0) !== 0, beats >= 0 ? beats * CLOCK_RES : -1);
+  }, "live_set");
+  transportWatcher.property = "is_playing";
+}
+var transportWatcher = null;
+
+function unwatchTransport() {
+  if (transportWatcher) transportWatcher.property = "";
+  transportWatcher = null;
+}
+var CLOCK_RES = 480; // [transport] ticks per quarter note; Live's song time is in quarter notes
 
 /** Fallback clock: plain bang per step from [metro] (counts from `reset`). */
 function bang() {
@@ -2605,7 +2639,7 @@ function bang() {
 bang.immediate = 1;
 
 function reset() {
-  setDev({ tickCount: -1, lastAbsStep: -1, lastSongStep: -1 });
+  setDev({ tickCount: -1, lastAbsStep: -1, lastTicks: -1 });
 }
 reset.immediate = 1;
 
