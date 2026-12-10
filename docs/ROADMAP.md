@@ -38,7 +38,7 @@ markov-kit/
 │
 ├── device/                 THE PRODUCT: the Max for Live device
 │   ├── Seed Runner.amxd     latest frozen build (also attached to each GitHub Release)
-│   ├── presets/            .adv presets (Four on the floor, Broken beat, ...)
+│   ├── presets/            preset recipes (.json), built into .adv presets
 │   ├── src/
 │   │   └── markov.js       engine + device glue (ES5, the file the [js] object loads)
 │   ├── tools/              one-shot patch scripts, not part of the device
@@ -154,10 +154,9 @@ Owner's manual steps for every phase: [MANUAL_STEPS.md](MANUAL_STEPS.md).
 - [x] **Reset button** (sends `init`) so users can get back to a known start. (Done in Phase 1.)
 - [x] **Colors and spacing:** keep Live's theme colors (the device follows the user's Live
       theme); section panels and spacing done in Phase 1.
-- [ ] **Presets:** 3 to 5 `.adv` presets (Four on the floor, Broken beat, Sparse hats,
-      Fills). Plan: the owner saves **one** preset from Live as a template (one click on the
-      device's Save button); the build script then generates the rest from recipes, so no
-      screen control is needed. Do this after the recipes in Phase 3 are written.
+- [x] **Presets:** seven groove presets built from `device/presets/*.json` by
+      `npm run build:device`: DnB groove, House, Trap, Jungle break, Lo-fi beat, Breakbeat,
+      Half-time (2026-12-09).
 - [x] **Build without Max:** `npm run build:device` edits the frozen `.amxd` directly
       (embeds `markov.js`, applies all UI text, resets the factory state). See
       [dev/RELEASING.md](dev/RELEASING.md).

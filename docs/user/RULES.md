@@ -72,8 +72,8 @@ Now the kick is the only possible note on every beat. The [Recipes](RECIPES.md) 
 ## Good to know
 
 - Several rules can hit the same note on the same step: their strengths multiply.
-- A rule names its note. If you rename that note on the Map page, the rule does nothing until
-  you pick the note again with **◀ ▶**.
+- A rule names its note. Renaming the note on the Map page renames its rules too. Removing
+  the note removes its rules.
 - A Steps rule needs at least one step on, so the last step can't be switched off; delete the
   rule instead.
 - Up to 32 rules. They're saved with your Live Set.

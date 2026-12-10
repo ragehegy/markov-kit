@@ -22,6 +22,19 @@ function model(selected = 0) {
 describe('rules view: wording and strength', () => {
   const { api } = loadJsui('rules_view.js');
 
+  it('cuts long step lists but keeps the strength in the list', () => {
+    const long = { state: 'Kick', type: 'list', steps: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15], multiplier: 0 };
+    const text = api.listText(long);
+    expect(text.length).toBeLessThanOrEqual(26);
+    expect(text).toMatch(/^Kick · step 2,3,4.*… · never$/);
+    expect(api.listText({ ...long, multiplier: 16 })).toMatch(/… · ×16$/);
+    expect(api.listText(RULES[0])).toBe('Kick · every 4 · ×16'); // short text unchanged
+    // Cut at a comma or space, never inside a number or word.
+    expect(api.listText({ state: 'Snare', type: 'list', steps: [4, 12, 20, 28], multiplier: 16 })).toBe('Snare · step 5,13… · ×16');
+    expect(api.listText({ state: 'ClosedHat2', type: 'mod', n: 4, k: 2, multiplier: 0.13 })).toBe('ClosedHat2… · ×0.13');
+    expect(api.listText({ state: 'ClosedHat2', type: 'list', steps: [11], multiplier: 0.33 })).toBe('ClosedHat2 · step… · ×0.33');
+  });
+
   it('describes rules in 1-based steps', () => {
     expect(api.describe(RULES[0])).toBe('Kick · every 4 · ×16');
     expect(api.describe(RULES[1])).toBe('Snare · step 5,13 · ×8');

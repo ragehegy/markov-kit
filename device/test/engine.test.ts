@@ -83,6 +83,17 @@ describe('step-weight rules', () => {
     expect(JSON.stringify(m)).toBe(frozen);
   });
 
+  it('"never" holds when the chances only lead to forbidden notes: the rules pick among the rest', () => {
+    const { api } = loadMaxJs();
+    const row = [1, 0, 0, 0, 0]; // after this note: always Kick
+    const rules = api.resolveRules([api.parseRuleText('Kick step % 4 == 0 x0').rule], states);
+    const adj = api.applyStepRules(row, rules, 4);
+    expect(adj[0]).toBe(0); // never Kick here
+    expect(adj.reduce((a: number, b: number) => a + b, 0)).toBeCloseTo(1);
+    const seq = api.generateSequence([row, row, row, row, row], 0, 64, 7, rules);
+    for (let t = 4; t < 64; t += 4) expect(seq[t]).not.toBe(0);
+  });
+
   it('boost raises frequency on matching steps', () => {
     const { api } = loadMaxJs();
     const rules = api.resolveRules([api.parseRuleText('Snare step % 2 == 0 x8').rule], states);
