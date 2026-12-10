@@ -405,16 +405,26 @@ function resolveRules(rules, states) {
  * multiply together), renormalized to sum 1.
  */
 function applyStepRules(row, resolved, t) {
+  var adjusted = rulesOnStep(row, resolved, t);
+  if (adjusted === null) return row;
+  if (rowSum(adjusted) > 0) return normalizeRow(adjusted);
+  // The chances after this note lead only to notes that are "never" here: keep the rules and
+  // pick among the notes they allow. If they allow none (every note "never", e.g. the note
+  // that owned the step was removed), the rules are ignored on this step: the chance table
+  // decides, not a uniform coin toss.
+  var allowed = rulesOnStep(row.map(function () { return 1; }), resolved, t);
+  return rowSum(allowed) > 0 ? normalizeRow(allowed) : row;
+}
+
+/** A copy of `row` with the multipliers of the rules on step t, or null if none matches. */
+function rulesOnStep(row, resolved, t) {
   var adjusted = null;
   for (var r = 0; r < resolved.length; r++) {
     if (!ruleMatchesStep(resolved[r].rule, t)) continue;
     if (adjusted === null) adjusted = row.slice();
     adjusted[resolved[r].index] = adjusted[resolved[r].index] * resolved[r].rule.multiplier;
   }
-  if (adjusted === null) return row;
-  // Rules that leave nothing to play (every note "never", e.g. the note that owned the step
-  // was removed) are ignored on this step: the chance table decides, not a uniform coin toss.
-  return rowSum(adjusted) > 0 ? normalizeRow(adjusted) : row;
+  return adjusted;
 }
 
 /**
