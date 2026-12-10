@@ -125,12 +125,37 @@ function withDependencies(doc, files) {
   return { ...doc, patcher: { ...doc.patcher, dependency_cache } };
 }
 
+const CLOCK_PACK = 'pack 0 0 0 0 0. 0 0';
+const CLOCK_PACK_RAW = `${CLOCK_PACK} 0.`;
+const TRANSPORT_RAW_OUTLET = 7; // [transport] outlet 7: song position in raw ticks
+
+/**
+ * Pure: [transport]'s raw ticks (outlet 7) go into the clock [pack] as its 8th item, so the
+ * device's pos message carries the true song position across time signature changes.
+ * Idempotent: a patch already wired is returned as it is.
+ */
+export function withRawTicks(doc) {
+  const boxes = doc.patcher.boxes;
+  const pack = boxes.find((b) => b.box.text === CLOCK_PACK || b.box.text === CLOCK_PACK_RAW);
+  const transport = boxes.find((b) => b.box.text === 'transport');
+  if (!pack || !transport) throw new Error('build-device: clock [transport] -> [pack] not found');
+  const packId = pack.box.id;
+  const transportId = transport.box.id;
+  const wired = doc.patcher.lines.some(
+    (l) => l.patchline.source[0] === transportId && l.patchline.source[1] === TRANSPORT_RAW_OUTLET && l.patchline.destination[0] === packId,
+  );
+  const nextBoxes = boxes.map((b) => (b.box.id === packId ? { box: { ...b.box, text: CLOCK_PACK_RAW, numinlets: 8 } } : b));
+  const line = { patchline: { destination: [packId, 7], source: [transportId, TRANSPORT_RAW_OUTLET] } };
+  const lines = wired ? doc.patcher.lines : [...doc.patcher.lines, line];
+  return { ...doc, patcher: { ...doc.patcher, boxes: nextBoxes, lines } };
+}
+
 /** Pure: frozen device bytes + markov.js source (+ view scripts) -> new device bytes and a report. */
 export function buildDevice(deviceBytes, jsSource, viewSources = readViewSources()) {
   const model = parseAmxd(deviceBytes);
   if (!model.frozen) throw new Error('build-device: the device must be frozen (it embeds markov.js)');
   const version = versionOf(jsSource);
-  const laidOut = applyLayout(readPatcher(model));
+  const laidOut = applyLayout(withRawTicks(readPatcher(model)));
   const { patcher, report } = applyUiText(withDependencies(laidOut.doc, Object.keys(viewSources)), version, jsSource);
   const withViews = Object.entries(viewSources).reduce(
     (m, [name, src]) => withTextFile(m, name, Buffer.from(src, 'utf8')),

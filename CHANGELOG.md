@@ -12,8 +12,8 @@ versions: [Semantic Versioning](https://semver.org).
   Before, the pattern was counted from bar 1 of the song, so a mid-song start could land in the
   middle of it, and Play right after a Stop on step 1 skipped step 1. The device now reads
   Live's own Play and Stop, so a late first clock tick still plays step 1. A loop back while
-  playing starts the pattern again. A late or slightly early tick no longer skips or repeats a
-  step.
+  playing starts the pattern again from the loop start's bar. A late or slightly early tick no
+  longer skips or repeats a step, and time signature changes no longer restart or skip it.
 
 ## [0.2.0] - 2026-12-09
 

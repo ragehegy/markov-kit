@@ -118,7 +118,7 @@ its note-off.
                            out0 (left)                ─► [message 1] ─► [metro 16n @quantize 16n @active 1] in0
 js out3 ─────────────────────────────────────────────────► [metro] in0   (interval / quantize)
 [metro] out0 ─► [transport] in0
-[transport] out0..out4 ─► [pack 0 0 0 0 0. 0 0] in0..in4
+[transport] out0..out4 ─► [pack 0 0 0 0 0. 0 0 0.] in0..in4, out7 ─► in7
 [transport] out5 (time sig list) ─► [unpack 0 0] ─► pack in5, in6
 [pack] out0 ─► [prepend pos] ─► js in0
 ```
@@ -131,7 +131,7 @@ js out3 ────────────────────────
    **VERIFIED:** `metro 16n @quantize 16n @active 1` (plus the `1` message above)
    runs with Live's transport and keeps the step counter in time.
 3. `[transport]` (9 outlets): a bang makes it output the current song position. Wire
-   outlets 0..4 directly, and outlet 5 through `[unpack 0 0]`, into `[pack 0 0 0 0 0. 0 0]` (note the float `0.` for tempo):
+   outlets 0..4 directly, and outlet 5 through `[unpack 0 0]`, and outlet 7 (raw ticks), into `[pack 0 0 0 0 0. 0 0 0.]` (note the floats for tempo and raw ticks):
 
    | transport outlet | meaning (expected) | pack inlet |
    |---|---|---|
@@ -142,22 +142,24 @@ js out3 ────────────────────────
    | 4 | tempo (BPM, float) | 4 |
    | 5 | time sig list `num den` | `[unpack 0 0]` left ─► 5, right ─► 6 |
    | 6 | transport state (0/1) | unused |
-   | 7 | raw ticks | unused |
+   | 7 | raw ticks (song position, right across meter changes) | 7 (added by `npm run build:device`) |
    | 8 | clocksource list | unused |
 
    Confirmed in Max 8 (Live 11). transport fires right to left, so bars, the hot
    pack inlet, arrives last.
-4. js turns the song position into a step number counted from the bar where
-   playback started (a tick up to a quarter step early still counts as its step;
-   a repeat within half a step is ignored). Stop and Play come from a `LiveAPI`
-   observer on `live_set is_playing` inside the js (no patcher objects): Stop
-   clears the clock, Play records `current_song_time`, and the first tick then
-   plays the step where Play really started, even if that tick is late or reports
-   a stale position. A jump back while playing (loop wrap, Play again) starts the
-   pattern over at the bar it lands in; ticks that keep coming, a stall or a jump
-   ahead keep the same grid. Changing Rate or Reset while playing keeps playing
-   in place. The pattern index is `step % steps`, so every Play starts at step 1
-   and the pattern stays in time with Live's bars.
+4. js takes the song position from the raw ticks and the bar line from
+   bars/beats/units, so time signature changes can't move it. The step is counted
+   from the bar where playback started: a late tick plays its own step, a tick up
+   to a quarter step early plays the step it is about to be, a repeat plays nothing.
+   Stop and Play come from a `LiveAPI` observer on `live_set is_playing` inside the
+   js (its call at set-up is ignored): Stop clears the clock, Play records
+   `current_song_time`. The first tick after Play starts at the tick's own bar and
+   step, unless it is a step or more late (it plays the step Play started on) or
+   stale (from before the Play). A jump back while playing (loop wrap, Play again)
+   starts the pattern over at the bar it lands in; a stall or a jump ahead keeps
+   the grid. Changing Rate or Reset while playing keeps playing in place. The
+   pattern index is `step % steps`. Known limit: a loop one step long plays its
+   step once (every pass looks like a repeat).
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`
 straight to `js in0`. A bang advances an internal counter. Send `reset` (for

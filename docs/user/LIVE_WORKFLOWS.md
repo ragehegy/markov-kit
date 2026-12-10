@@ -9,7 +9,8 @@ clips.
 - Every time you press Play, the pattern starts at step 1 on the bar where playback starts,
   and repeats every **Steps** steps from there in time with Live's bars. Play from the song
   start, from a marker mid-song or after Stop: you hear step 1 first. When the song loops back
-  while playing, the pattern starts again at the loop start. Jumping ahead while playing
+  while playing, the pattern starts again from the loop start's bar (step 1 if the loop
+  starts on a bar line). Jumping ahead while playing
   keeps the pattern going on the same grid.
 - Start playback inside a bar (say on beat 3) and you hear the step that belongs on that beat
   of a pattern that started at the bar line.
