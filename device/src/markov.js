@@ -402,7 +402,9 @@ function resolveRules(rules, states) {
  * Read-only on `row`. If no rule matches step t, returns `row` itself (so the
  * no-rules path is bit-identical to the web prototype). Otherwise returns a
  * NEW row with matching entries multiplied (several rules on one state
- * multiply together), renormalized to sum 1.
+ * multiply together), renormalized to sum 1. If that leaves nothing to play:
+ * the rules applied to a flat row (pick among the notes not "never"), or, when
+ * every note is "never", `row` itself (the chance table decides).
  */
 function applyStepRules(row, resolved, t) {
   var adjusted = rulesOnStep(row, resolved, t);
