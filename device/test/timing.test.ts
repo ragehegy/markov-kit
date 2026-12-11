@@ -793,6 +793,43 @@ describe('clock: review round 8', () => {
     expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 9, 10, 11]);
   });
 
+  it('a finer Rate right after a tick a little early loses no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    g.rate(4);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [0, 480, 960, 1440, 1860]); // bar 2's tick 60 ticks early: step 4
+    g.rate(16);
+    ticksAt(g, [1860, 2040, 2160]); // 1/16 steps 17, 18
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 17, 18]);
+  });
+
+  it('two Rate changes between ticks after an early tick replay no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    g.rate(4);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [0, 480, 960, 1440, 1820]); // 100 ticks early: step 4
+    g.rate(32);
+    g.rate(4);
+    ticksAt(g, [1820, 1920, 2400]);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('Reset (init) right after an early tick replays no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [...Array(16).keys()].map((i) => i * S).concat([1915])); // step 16, 5 ticks early
+    g.init();
+    outlets.length = 0;
+    ticksAt(g, [1915, 1920, 2040]);
+    expect(steps(outlets)).toEqual([1]); // step 17 of the 16-step pattern Reset makes
+  });
+
   it('a count-in with the Play callback 150 ms late at Rate 1/4: bar 1 is step 1', () => {
     const { g, outlets } = device();
     g.rate(4);
