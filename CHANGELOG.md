@@ -22,6 +22,13 @@ versions: [Semantic Versioning](https://semver.org).
   "never" share the step; if every note is "never", the chance table decides.
 - **The rule list keeps each rule's strength in view.** A long step list is cut in the middle,
   so "×16" or "never" stays at the end of the line.
+- **Play starts the pattern from step 1.** Pressing Play (from the song start, a marker
+  mid-song, or again after Stop) now always starts at step 1 on the bar where playback starts.
+  Before, the pattern was counted from bar 1 of the song, so a mid-song start could land in the
+  middle of it, and Play right after a Stop on step 1 skipped step 1. The device now reads
+  Live's own Play and Stop, so a late first clock tick still plays step 1. A loop back while
+  playing starts the pattern again from the loop start's bar. A late or slightly early tick no
+  longer skips or repeats a step, and time signature changes no longer restart or skip it.
 
 ## [0.2.0] - 2026-12-09
 

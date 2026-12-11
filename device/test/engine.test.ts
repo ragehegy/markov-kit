@@ -253,11 +253,11 @@ describe('device glue', () => {
     expect(api.VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('pos clock plays notes, dedupes, phase-locks to song position', () => {
+  it('pos clock plays notes, dedupes, first tick counts from its bar', () => {
     const { g, outlets } = loadMaxJs();
     g.loaded();
     outlets.length = 0;
-    // bar 2, beat 1, 0 ticks at 4/4, 16ths => abs step 16 => idx 0 of 16
+    // bar 2, beat 1, 0 ticks at 4/4, 16ths: the first tick is a Play, counted from bar 2 => step 0
     g.pos(2, 1, 0, 480, 120, 4, 4);
     g.pos(2, 1, 1, 480, 120, 4, 4); // jitter, same step: ignored
     const steps = outlets.filter((o) => o.n === 2 && o.args[0] === 'step');
