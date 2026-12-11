@@ -94,6 +94,19 @@ function describe(rule) {
   return rule.state + " · " + where + " · " + strength;
 }
 
+/** describe() cut to MAX_TEXT: a long step list is cut, the note and the strength stay. */
+function listText(rule) {
+  var s = describe(rule);
+  if (s.length <= MAX_TEXT) return s;
+  var tail = s.slice(s.lastIndexOf(" · "));
+  var limit = Math.max(0, MAX_TEXT - tail.length - 1);
+  var head = s.slice(0, limit);
+  // Cut at a comma or space, never inside a step number or word; drop trailing separators.
+  if (s.charAt(limit) !== "," && s.charAt(limit) !== " ") head = head.slice(0, Math.max(head.lastIndexOf(","), head.lastIndexOf(" ")) + 1);
+  head = head.replace(/[\s,·]+$/, "");
+  return head + "…" + tail;
+}
+
 /** The 0-based steps (< steps) a rule fires on. */
 function ruleSteps(rule, steps) {
   if (rule.type !== "mod") return rule.steps.slice();
@@ -191,8 +204,7 @@ function drawList(g, v) {
     if (i === v.selected) box(g, COLORS.selected, [0, y, LIST_W, ROW]);
     var d = v.drums[drumIndex(v.drums, rule.state)];
     box(g, d ? d.color : COLORS.dim, [2, y + 4, 6, 6]);
-    var s = describe(rule);
-    if (s.length > MAX_TEXT) s = s.slice(0, MAX_TEXT - 1) + "…";
+    var s = listText(rule);
     g.select_font_face(i === v.selected ? FONT_BOLD : FONT);
     label(g, i === v.selected ? [1, 1, 1, 1] : COLORS.text, 11, y + ROW - 4, s);
   }
@@ -403,6 +415,7 @@ function ondrag(x, y, but) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     describe: describe,
+    listText: listText,
     posToWeight: posToWeight,
     weightToPos: weightToPos,
     strengthText: strengthText,

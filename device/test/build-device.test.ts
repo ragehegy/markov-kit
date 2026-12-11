@@ -20,20 +20,6 @@ describe('build-device', () => {
   const { bytes, report } = buildDevice(DEVICE, JS);
   const boxes = boxesOf(bytes);
 
-  it("wires [transport]'s raw ticks into the clock's pos message, once", () => {
-    const doc = readPatcher(parseAmxd(bytes));
-    const pack = doc.patcher.boxes.find((b: Box) => String(b.box.text).startsWith('pack 0 0 0 0 0. 0 0'));
-    const transport = doc.patcher.boxes.find((b: Box) => b.box.text === 'transport');
-    expect(pack.box.text).toBe('pack 0 0 0 0 0. 0 0 0.');
-    expect(pack.box.numinlets).toBe(8);
-    const raw = doc.patcher.lines.filter(
-      (l: any) => l.patchline.source[0] === transport.box.id && l.patchline.source[1] === 7,
-    );
-    expect(raw.map((l: any) => l.patchline.destination)).toEqual([[pack.box.id, 7]]);
-    const again = boxesOf(buildDevice(bytes, JS).bytes); // building a built device changes nothing here
-    expect(again.filter((b) => String(b.box.text).startsWith('pack 0 0 0 0 0.')).map((b) => b.box.text)).toEqual(['pack 0 0 0 0 0. 0 0 0.']);
-  });
-
   it('labels every live.* control and reports none missing', () => {
     expect(report.missing).toEqual([]);
     expect(report.controls).toBe(Object.keys(CONTROLS).length);

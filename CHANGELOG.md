@@ -5,8 +5,23 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Six groove presets** next to DnB groove: **House**, **Trap**, **Jungle break**,
+  **Lo-fi beat**, **Breakbeat** and **Half-time**. Each one is a starting groove, locked to a
+  seed so it plays the same every time: press **New** for a variation, or open the Rules tab
+  to see what holds the groove in place.
+
 ### Fixed
 
+- **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every
+  rule for that note (auto-map renames already kept them).
+- **"Never" rules hold when nothing else is left.** Where the rules ruled out every note the
+  chance table allows on a step, the device used to pick any note at random, even one marked
+  "never" (seen after removing the note that owned the step). Now the notes not marked
+  "never" share the step; if every note is "never", the chance table decides.
+- **The rule list keeps each rule's strength in view.** A long step list is cut in the middle,
+  so "×16" or "never" stays at the end of the line.
 - **Play starts the pattern from step 1.** Pressing Play (from the song start, a marker
   mid-song, or again after Stop) now always starts at step 1 on the bar where playback starts.
   Before, the pattern was counted from bar 1 of the song, so a mid-song start could land in the

@@ -402,16 +402,31 @@ function resolveRules(rules, states) {
  * Read-only on `row`. If no rule matches step t, returns `row` itself (so the
  * no-rules path is bit-identical to the web prototype). Otherwise returns a
  * NEW row with matching entries multiplied (several rules on one state
- * multiply together), renormalized to sum 1.
+ * multiply together), renormalized to sum 1. If that leaves nothing to play:
+ * the rules applied to a flat row (pick among the notes not "never"), or, when
+ * every note is "never", `row` itself (the chance table decides).
  */
 function applyStepRules(row, resolved, t) {
+  var adjusted = rulesOnStep(row, resolved, t);
+  if (adjusted === null) return row;
+  if (rowSum(adjusted) > 0) return normalizeRow(adjusted);
+  // The chances after this note lead only to notes that are "never" here: keep the rules and
+  // pick among the notes they allow. If they allow none (every note "never", e.g. the note
+  // that owned the step was removed), the rules are ignored on this step: the chance table
+  // decides, not a uniform coin toss.
+  var allowed = rulesOnStep(row.map(function () { return 1; }), resolved, t);
+  return rowSum(allowed) > 0 ? normalizeRow(allowed) : row;
+}
+
+/** A copy of `row` with the multipliers of the rules on step t, or null if none matches. */
+function rulesOnStep(row, resolved, t) {
   var adjusted = null;
   for (var r = 0; r < resolved.length; r++) {
     if (!ruleMatchesStep(resolved[r].rule, t)) continue;
     if (adjusted === null) adjusted = row.slice();
     adjusted[resolved[r].index] = adjusted[resolved[r].index] * resolved[r].rule.multiplier;
   }
-  return adjusted === null ? row : normalizeRow(adjusted);
+  return adjusted;
 }
 
 /**
@@ -523,6 +538,8 @@ function defaultDev() {
     lastTicks: -1, // song position (ticks) of the last clock tick; -1 = stopped
     originTicks: 0, // song position (ticks) of the bar where playback started
     playStartTicks: -1, // where Live says Play started (ticks), until the first tick
+    clockOffset: 0, // ticks added to the bars-based position after a time signature change
+    clockMeter: 0, // num * 100 + den of the last tick (0 = none yet)
     tickCount: -1,
     playedSinceRegen: false,
     ready: false,
@@ -2095,7 +2112,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastTicks < 0 ? -1 : clockPlain(dev.lastTicks, dev.originTicks, (CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playStartTicks: dev.playStartTicks, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: dev.lastTicks < 0 ? -1 : clockPlain(dev.lastTicks, dev.originTicks, (CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playStartTicks: dev.playStartTicks, clockOffset: dev.clockOffset, clockMeter: dev.clockMeter, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2338,7 +2355,9 @@ function statename(i) {
       return;
     }
   }
-  setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { name: name })) });
+  // Rules follow their note, as they do when auto-map renames it.
+  var renamed = withRenames(dev.states, dev.rules, [{ index: i, from: dev.states[i].name, to: name }]);
+  setDev({ states: renamed.states, rules: renamed.rules });
   store();
   refreshUI();
 }
@@ -2543,23 +2562,29 @@ function clearrules() {
 // ---- clock ------------------------------------------------------------------
 
 /**
- * pos bars beats units resolution tempo tsnum tsden rawticks   (from [transport])
- * rawticks is the song position in ticks from the start, which stays right across time
- * signature changes; bars/beats/units give where the current bar started. Without rawticks
- * (older patch, tests) the position is rebuilt from bars in the current meter.
+ * pos bars beats units resolution tempo tsnum tsden   (from [transport])
+ * The position is rebuilt from bars in the current meter. When the meter changes while
+ * playing, an offset keeps the count going (one step on from the last tick), so a time
+ * signature change neither restarts nor skips the pattern.
  */
-function pos(bars, beats, units, resolution, tempo, tsnum, tsden, rawticks) {
+function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
   var res = toNum(resolution, 480) || 480;
   var num = toNum(tsnum, 4) || 4;
   var den = toNum(tsden, 4) || 4;
   var bpm = toNum(tempo, 0);
   if (bpm > 0) setDev({ tempo: bpm });
   var beatTicks = (res * 4) / den;
+  var stepTicks = (res * 4) / dev.division;
   var inBar = (toNum(beats, 1) - 1) * beatTicks + toNum(units, 0);
-  var raw = toNum(rawticks, -1);
-  var total = raw >= 0 ? raw : (toNum(bars, 1) - 1) * num * beatTicks + inBar;
-  total = Math.max(0, total);
-  clockTick(total, total - inBar, num * beatTicks, (res * 4) / dev.division);
+  var raw = Math.max(0, (toNum(bars, 1) - 1) * num * beatTicks + inBar);
+  var meter = num * 100 + den;
+  if (dev.lastTicks >= 0 && dev.clockMeter > 0 && meter !== dev.clockMeter) {
+    setDev({ clockOffset: dev.lastTicks + stepTicks - raw });
+  }
+  setDev({ clockMeter: meter });
+  var total = raw + dev.clockOffset;
+  clockLog("pos", [bars, beats, units, res, bpm, num, den, total]);
+  clockTick(total, total - inBar, num * beatTicks, stepTicks);
 }
 pos.immediate = 1;
 
@@ -2599,16 +2624,18 @@ function clockTick(total, barStart, barTicks, stepTicks) {
  */
 function clockStart(total, barStart, barTicks, stepTicks) {
   var start = dev.lastTicks < 0 ? dev.playStartTicks : -1;
-  var stale = start >= 0 && (total < start - stepTicks / 2 || total > start + barTicks);
-  var late = start >= 0 && !stale && total >= start + stepTicks;
-  var at = late || stale ? start : total;
+  // Live's Play position, when it fits this tick: the tick is at most a bar after it (late)
+  // and not before it. Otherwise (no observer, or a position that doesn't match) the tick.
+  var usable = start >= 0 && total >= start - stepTicks / 2 && total <= start + barTicks;
+  var at = usable ? Math.min(start, total) : total;
   var tolerance = at === total ? CLOCK_EARLY * stepTicks : 0;
   var origin = barStart + Math.floor((at - barStart + tolerance) / barTicks) * barTicks;
   var step = Math.max(0, Math.floor((at - origin + tolerance) / stepTicks));
-  setDev({ lastTicks: stale ? start : total, originTicks: origin, playStartTicks: -1, lastAbsStep: -1 });
+  clockLog("start", [total, start, usable ? 1 : 0, origin, step]);
+  setDev({ lastTicks: total, originTicks: origin, playStartTicks: -1, lastAbsStep: -1 });
   playAbsStep(step);
   // A late first tick: the steps up to its own position are passed, not still to come.
-  if (late) setDev({ lastAbsStep: Math.max(step, clockPlain(total, origin, stepTicks)) });
+  if (at !== total) setDev({ lastAbsStep: Math.max(step, clockPlain(total, origin, stepTicks)) });
 }
 
 /**
@@ -2616,8 +2643,9 @@ function clockStart(total, barStart, barTicks, stepTicks) {
  * started from, in ticks (-1 if unknown). Stop clears the clock, so the next tick is a Play.
  */
 function transportChanged(on, startTicks) {
+  clockLog("transport", [on ? 1 : 0, startTicks]);
   if (!on) {
-    setDev({ lastTicks: -1, lastAbsStep: -1, playStartTicks: -1 });
+    setDev({ lastTicks: -1, lastAbsStep: -1, playStartTicks: -1, clockOffset: 0, clockMeter: 0 });
     return;
   }
   if (dev.lastTicks >= 0) return; // already playing
@@ -2648,6 +2676,19 @@ function unwatchTransport() {
   transportWatcher = null;
 }
 var CLOCK_RES = 480; // [transport] ticks per quarter note; Live's song time is in quarter notes
+
+// Diagnostics: a file path here makes the clock write every tick and decision to it.
+var CLOCK_LOG_PATH = "";
+
+function clockLog(kind, values) {
+  if (!CLOCK_LOG_PATH || typeof File === "undefined") return;
+  var f = new File(CLOCK_LOG_PATH, "readwrite");
+  if (!f.isopen) f = new File(CLOCK_LOG_PATH, "write"); // first line: create the file
+  if (!f.isopen) return;
+  f.position = f.eof;
+  f.writeline(new Date().getTime() + " " + kind + " " + values.join(" "));
+  f.close();
+}
 
 /** Fallback clock: plain bang per step from [metro] (counts from `reset`). */
 function bang() {
