@@ -714,6 +714,58 @@ describe('clock: review round 7', () => {
   });
 });
 
+describe('clock: review round 8', () => {
+  const play = (g: ReturnType<typeof device>['g']) => g.transportChanged(1);
+  /** 4/4 song ticks at 120 BPM; the wall clock moves with song time. */
+  const ticksAt = (g: ReturnType<typeof device>['g'], ts: number[]) => {
+    let last = ts[0];
+    for (const t of ts) {
+      clock.ms += ((t - last) / RES) * 500;
+      last = t;
+      g.pos(1 + Math.floor(t / BAR), 1 + Math.floor((t % BAR) / RES), t % RES, RES, 120, 4, 4);
+    }
+  };
+  const long = (g: ReturnType<typeof device>['g']) => {
+    g.steps(64);
+    g.regenerate();
+  };
+
+  it('an early tick a quarter step before a bar line, then the bar line tick: no extra step', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    const ts = [...Array(16).keys()].map((i) => i * S);
+    ticksAt(g, [...ts, 1890, 1920, 2040, 2160]);
+    expect(steps(outlets)).toEqual([...Array(19).keys()]);
+  });
+
+  it('Rate 1/32 to 1/8 just before a bar line: the old Rate\'s last tick adds no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    g.rate(32);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [...Array(31).keys()].map((i) => i * 60));
+    g.rate(8);
+    outlets.length = 0;
+    ticksAt(g, [1800, 1860, 1920, 2160, 2400]);
+    expect(steps(outlets)).toEqual([8, 9, 10]);
+  });
+
+  it('a count-in with the Play callback 150 ms late at Rate 1/4: bar 1 is step 1', () => {
+    const { g, outlets } = device();
+    g.rate(4);
+    play(g);
+    clock.ms += 2000 - 150;
+    for (let i = 0; i < 3; i++) {
+      g.pos(1, 1 + i, 0, RES, 120, 4, 4);
+      clock.ms += 500;
+    }
+    expect(steps(outlets)).toEqual([0, 1, 2]);
+  });
+});
+
 describe('note output', () => {
   function stepLengthMs(bpm: number, division = 16) {
     return (60000 / bpm) * (4 / division);

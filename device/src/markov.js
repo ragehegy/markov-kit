@@ -2628,7 +2628,7 @@ function clockShortBar(bar, barStart, inBar, stepTicks) {
 /** A tick a quarter step either side of a bar line (odd meters put it half a step on). */
 function clockNearBarLine(total, last, barStart, barTicks, stepTicks) {
   var near = CLOCK_EARLY * stepTicks;
-  if (last < barStart && total - barStart < near) return true; // just after this bar's line
+  if (last < barStart - near && total - barStart < near) return true; // just after this bar's line
   var end = barStart + barTicks;
   return last < end - near && end - total <= near; // just before the next bar's line
 }
@@ -2653,8 +2653,9 @@ function clockTick(total, barStart, barTicks, stepTicks, jumpBack) {
   if (plain > dev.lastAbsStep) step = plain;
   else if (early > dev.lastAbsStep) step = early;
   // A new tick off the grid: a bar line in an odd meter can be half a step on (give or take
-  // jitter); elsewhere a tick half a step on is an old Rate's last tick or a double bang.
-  else if (Math.abs(total - last) >= stepTicks * (clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
+  // jitter) unless the last tick already took that step early; elsewhere a tick half a step
+  // on is an old Rate's last tick or a double bang.
+  else if (Math.abs(total - last) >= stepTicks * (!dev.lastEarly && clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
   else return; // a repeat of the last tick
   setDev({ lastTicks: total, lastTickMs: clockNow(), lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
   playAbsStep(step);
@@ -2673,8 +2674,10 @@ function clockStart(total, barStart, barTicks, stepTicks) {
     var lateMs = clockNow() - dev.playMs;
     var barMs = (barTicks / stepTicks) * stepMs();
     late = lateMs <= CLOCK_SLACK_MS ? 0 : Math.floor(lateMs / stepMs() + CLOCK_EARLY);
-    // A bar or more (give or take a late callback) is a count-in, not a late tick: ignore.
-    if (late < 0 || lateMs + CLOCK_SLACK_MS >= barMs - Math.min(stepMs() / 2, 60)) late = 0;
+    // A bar or more (give or take a late callback: half a step, at most 60 ms in bars under
+    // two steps) is a count-in, not a late tick: ignore.
+    var allowMs = barTicks >= 2 * stepTicks ? stepMs() / 2 : Math.min(stepMs() / 2, 60);
+    if (late < 0 || lateMs + CLOCK_SLACK_MS >= barMs - allowMs) late = 0;
   }
   var origin = barStart;
   if (total - barStart + CLOCK_EARLY * stepTicks >= barTicks) origin = barStart + barTicks; // early, at the next bar line
