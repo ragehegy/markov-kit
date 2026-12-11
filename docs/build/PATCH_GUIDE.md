@@ -156,15 +156,24 @@ js out3 ────────────────────────
    plays nothing. Stop and Play come from a `LiveAPI` observer on `live_set
    is_playing` inside the js (its call at set-up is ignored): Stop clears the
    clock, Play notes the time. If the first tick after Play arrives a step or more
-   later than that, it plays the step Play started on (measured in time, not
-   position, so meter history can't mislead it). A jump back while playing (loop
+   later than that (and more than 30 ms, for observer and audio latency), it
+   plays the step Play started on (measured in time, not position, so meter
+   history can't mislead it). A first tick a whole bar or more after Play (a
+   count-in) is not late, and bars before 1 (a count-in) play nothing. A bar cut
+   short by a time signature marker inside it is caught by time: a next bar that
+   comes a step after a steady tick starts on that next step. A Play long after
+   the last tick starts over even if a stray tick came after Stop. A jump back while playing (loop
    wrap, Play again) starts the pattern over at the bar it lands in; a stall or a
    jump ahead keeps the grid. Changing Rate or Reset while playing keeps playing
    in place. The pattern index is `step % steps`.
 
    Known limits: a loop one step long plays its step once (every pass looks like a
    repeat); a first tick reporting a stale position plays that position's step
-   (the next real tick starts over). Set `CLOCK_LOG_PATH` in markov.js to a
+   (the next real tick starts over); a first tick late past a bar line with a
+   different meter takes the bar before as the current meter; a jump ahead over
+   meter changes counts the skipped bars in the current meter (it lands on the
+   bar grid); a Play callback that itself arrives late shortens the catch-up; a
+   stray tick after Stop plays its step. Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`
