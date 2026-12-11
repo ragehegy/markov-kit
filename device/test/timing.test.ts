@@ -781,6 +781,18 @@ describe('clock: review round 8', () => {
     }
   });
 
+  it('a Rate change right after a tick a little early loses no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    g.rate(4);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [0, 480, 960, 1440, 1915]); // bar 2's tick 5 ticks early: step 4
+    g.rate(8);
+    ticksAt(g, [1915, 2157, 2400, 2640]); // 1/8 steps 9, 10, 11
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 9, 10, 11]);
+  });
+
   it('a count-in with the Play callback 150 ms late at Rate 1/4: bar 1 is step 1', () => {
     const { g, outlets } = device();
     g.rate(4);

@@ -187,7 +187,7 @@ js out3 ────────────────────────
    after a bar cut half a step off the grid (an 8th short at Rate 1/4) loses a
    step; x/16 meters at Rate 1/4 (bar line a quarter step on) lose a step at
    each bar line; with a
-   count-in at Rate 1/16, a Play callback 95 ms or more late reads the first tick
+   count-in at Rate 1/16, a Play callback about 95 ms or more late (at 120 BPM) reads the first tick
    as late. Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.
 

@@ -2242,7 +2242,11 @@ function rate(v) {
     return;
   }
   // The step the last tick was, in the new size: the next tick plays the step it falls on.
-  var lastStep = dev.lastTicks < 0 ? -1 : clockPlain(dev.lastTicks, dev.originTicks, (CLOCK_RES * 4) / d);
+  // A last tick a little early counts as the step it was about to be (a quarter of the
+  // smaller step, old or new: a coarser step must not swallow a whole finer one).
+  var newTicks = (CLOCK_RES * 4) / d;
+  var tol = (CLOCK_EARLY * Math.min(newTicks, (CLOCK_RES * 4) / dev.division)) / newTicks;
+  var lastStep = dev.lastTicks < 0 ? -1 : Math.floor((dev.lastTicks - dev.originTicks) / newTicks + tol + 1e-9);
   setDev({ division: d, lastAbsStep: lastStep });
   retimeClock();
   clipChanged(); // the notes' timing changed: the clip is behind
@@ -2607,8 +2611,7 @@ var CLOCK_SLACK_MS = 30;
 
 /**
  * The next bar's first step (or its second, after a tick taken early just before the bar
- * line) right after a steady tick starts on the next step: the bar
- * before was cut short (a time signature marker inside a bar makes a fragmentary bar, which
+ * line) right after a steady tick starts on the next step: the bar before was cut short (a time signature marker inside a bar makes a fragmentary bar, which
  * Live still reports in the old meter). Only when far less time passed than the full bar
  * would take: ticks that stalled, or a Rate change near the bar line, keep the full bar.
  */
