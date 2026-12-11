@@ -165,7 +165,7 @@ js out3 ────────────────────────
    steady tick, far sooner than the full bar would take, starts on that next step.
    A tick within a quarter step of a bar line counts as a new step even when the
    bar line is half a step on (odd meters at coarse Rates), unless the tick before
-   it already took that step early. A Play long after
+   it came within a quarter step of the line (it took that step early). A Play long after
    the last tick starts over even if a stray tick came after Stop. A jump back while playing (loop
    wrap, Play again) starts the pattern over at the bar it lands in; a stall or a
    jump ahead keeps the grid. Changing Rate or Reset while playing keeps playing
@@ -185,7 +185,8 @@ js out3 ────────────────────────
    early in mid-bar is taken as a repeat (that one step is lost, the grid holds);
    Play mid-step with snap off can start a step later; an early tick at the line
    after a bar cut half a step off the grid (an 8th short at Rate 1/4) loses a
-   step; x/16 meters at Rate 1/4 need ticks exactly on the bar line; with a
+   step; x/16 meters at Rate 1/4 (bar line a quarter step on) lose a step at
+   each bar line; with a
    count-in at Rate 1/16, a Play callback 95 ms or more late reads the first tick
    as late. Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.

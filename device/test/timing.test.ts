@@ -753,6 +753,34 @@ describe('clock: review round 8', () => {
     expect(steps(outlets)).toEqual([8, 9, 10]);
   });
 
+  it('odd meters: a tick a little early before a bar line half a step on loses no step', () => {
+    for (const [num, den, rate] of [[7, 8, 4], [5, 8, 4], [3, 8, 4], [7, 16, 8]]) {
+      for (const early of [1, 2, 6]) {
+        const { g, outlets } = device();
+        long(g);
+        g.rate(rate);
+        outlets.length = 0;
+        play(g);
+        const beat = (RES * 4) / den;
+        const bar = num * beat;
+        const step = (RES * 4) / rate;
+        const ts: number[] = [];
+        for (let b = 0; b < 3; b++) {
+          for (let t = 0; t < bar; t += step) ts.push(b * bar + t - (t + step >= bar ? early : 0));
+        }
+        let last = 0;
+        for (const t of ts) {
+          clock.ms += ((t - last) / RES) * 500;
+          last = t;
+          const b = Math.floor(t / bar);
+          const inBar = t - b * bar;
+          g.pos(b + 1, 1 + Math.floor(inBar / beat), inBar % beat, RES, 120, num, den);
+        }
+        expect(steps(outlets), `${num}/${den} rate ${rate} early ${early}`).toEqual([...Array(ts.length).keys()]);
+      }
+    }
+  });
+
   it('a count-in with the Play callback 150 ms late at Rate 1/4: bar 1 is step 1', () => {
     const { g, outlets } = device();
     g.rate(4);

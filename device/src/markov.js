@@ -2653,9 +2653,8 @@ function clockTick(total, barStart, barTicks, stepTicks, jumpBack) {
   if (plain > dev.lastAbsStep) step = plain;
   else if (early > dev.lastAbsStep) step = early;
   // A new tick off the grid: a bar line in an odd meter can be half a step on (give or take
-  // jitter) unless the last tick already took that step early; elsewhere a tick half a step
-  // on is an old Rate's last tick or a double bang.
-  else if (Math.abs(total - last) >= stepTicks * (!dev.lastEarly && clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
+  // jitter); elsewhere a tick half a step on is an old Rate's last tick or a double bang.
+  else if (Math.abs(total - last) >= stepTicks * (clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
   else return; // a repeat of the last tick
   setDev({ lastTicks: total, lastTickMs: clockNow(), lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
   playAbsStep(step);
