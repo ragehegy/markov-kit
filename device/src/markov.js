@@ -2587,7 +2587,7 @@ function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
   if (dev.lastTicks >= 0 && bar === dev.frameBar) barStart = dev.frameBarStart;
   else if (dev.lastTicks >= 0 && bar > dev.frameBar) {
     barStart = dev.frameBarStart + dev.frameBarTicks + (bar - dev.frameBar - 1) * barTicks;
-    barStart = clockShortBar(bar, barStart, stepTicks);
+    barStart = clockShortBar(bar, barStart, inBar, stepTicks);
   }
   setDev({ frameBar: bar, frameBarStart: barStart, frameBarTicks: barTicks });
   clockLog("pos", [bars, beats, units, res, bpm, num, den, barStart + inBar]);
@@ -2599,19 +2599,24 @@ pos.immediate = 1;
 // only when the plain step would repeat the last one.
 var CLOCK_EARLY = 0.25;
 
-// A Play this soon after Live's is_playing callback is on time (observer and audio latency).
+// A first tick this soon after Live's is_playing callback is on time (observer and audio
+// latency). With steps this short or shorter (1/32 above 250 BPM) a tick one step late is
+// taken as on time: missing step 1 there is milder than shifting the grid on latency.
 var CLOCK_SLACK_MS = 30;
 
 /**
- * The next bar right after a steady tick starts on the next step: the bar before was cut
- * short (a time signature marker inside a bar makes a fragmentary bar, which Live still
- * reports in the old meter). Ticks that stalled for longer keep the full bar length.
+ * The next bar's first step right after a steady tick starts on the next step: the bar
+ * before was cut short (a time signature marker inside a bar makes a fragmentary bar, which
+ * Live still reports in the old meter). Only when far less time passed than the full bar
+ * would take: ticks that stalled, or a Rate change near the bar line, keep the full bar.
  */
-function clockShortBar(bar, barStart, stepTicks) {
+function clockShortBar(bar, barStart, inBar, stepTicks) {
   var next = dev.originTicks + (dev.lastAbsStep + 1) * stepTicks;
   if (bar !== dev.frameBar + 1 || dev.lastAbsStep < 0 || next >= barStart) return barStart;
+  if (inBar >= stepTicks || dev.lastTickMs < 0) return barStart; // not the bar's first step
   var gapSteps = (clockNow() - dev.lastTickMs) / stepMs();
-  if (dev.lastTickMs < 0 || gapSteps < 0 || gapSteps > 1.5) return barStart;
+  var fullSteps = (barStart - dev.lastTicks) / stepTicks;
+  if (gapSteps < 0 || gapSteps > 1.5 || gapSteps >= fullSteps - 0.5) return barStart;
   return next;
 }
 
@@ -2636,7 +2641,7 @@ function clockTick(total, barStart, barTicks, stepTicks, jumpBack) {
   else if (early > dev.lastAbsStep) step = early;
   // A new tick off the grid: a bar line in an odd meter can be half a step on; elsewhere a
   // tick half a step on is an old Rate's last tick or a double bang, not a new step.
-  else if (Math.abs(total - last) >= stepTicks * (total === barStart ? 0.5 : 0.75)) step = dev.lastAbsStep + 1;
+  else if (Math.abs(total - last) >= stepTicks * (total === barStart ? 0.5 : 0.6)) step = dev.lastAbsStep + 1;
   else return; // a repeat of the last tick
   setDev({ lastTicks: total, lastTickMs: clockNow() });
   playAbsStep(step);
@@ -2653,8 +2658,10 @@ function clockStart(total, barStart, barTicks, stepTicks) {
   var late = 0;
   if (dev.lastTicks < 0 && dev.playMs >= 0) {
     var lateMs = clockNow() - dev.playMs;
+    var barMs = (barTicks / stepTicks) * stepMs();
     late = lateMs <= CLOCK_SLACK_MS ? 0 : Math.floor(lateMs / stepMs() + CLOCK_EARLY);
-    if (late < 0 || late * stepTicks >= barTicks) late = 0; // not a late tick (or a count-in): ignore
+    // A bar or more (give or take a late callback) is a count-in, not a late tick: ignore.
+    if (late < 0 || lateMs + CLOCK_SLACK_MS >= barMs - stepMs() / 2) late = 0;
   }
   var origin = barStart;
   if (total - barStart + CLOCK_EARLY * stepTicks >= barTicks) origin = barStart + barTicks; // early, at the next bar line

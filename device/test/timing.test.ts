@@ -602,6 +602,62 @@ describe('clock: review round 5', () => {
   });
 });
 
+describe('clock: review round 6', () => {
+  const play = (g: ReturnType<typeof device>['g']) => g.transportChanged(1);
+  /** A 4/4 16th tick at 120 BPM, then the wall clock moves one step. */
+  const tick = (g: ReturnType<typeof device>['g'], bar: number, i: number) => {
+    g.pos(bar, 1 + Math.floor(i / 4), (i % 4) * S, RES, 120, 4, 4);
+    clock.ms += 125;
+  };
+  const long = (g: ReturnType<typeof device>['g']) => {
+    g.steps(64);
+    g.regenerate();
+  };
+
+  it('a tick 0.3 of a step early after an on-time one still plays its step', () => {
+    const { g, outlets } = device();
+    for (let i = 0; i < 8; i++) at(g, i === 5 ? 5 * S - 36 : i * S);
+    expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('a locate into the middle of the next bar keeps the bar grid', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    for (let i = 0; i < 16; i++) tick(g, 1, i);
+    for (let i = 0; i < 5; i++) tick(g, 2, i); // 2.2.1
+    tick(g, 3, 5); // locate to 3.2.2
+    tick(g, 3, 6);
+    expect(steps(outlets).slice(-2)).toEqual([37, 38]);
+  });
+
+  it('a Rate change near a bar line keeps the full bar', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    for (let i = 0; i < 16; i++) tick(g, 1, i);
+    for (let i = 0; i < 14; i++) tick(g, 2, i); // last 16th: 2.4.3
+    g.rate(8);
+    clock.ms += 250; // the first 1/8 tick, on the bar line 1.5 eighths on
+    g.pos(3, 1, 0, RES, 120, 4, 4);
+    clock.ms += 250;
+    g.pos(3, 1, 240, RES, 120, 4, 4);
+    expect(steps(outlets).slice(-2)).toEqual([16, 17]);
+  });
+
+  it('a count-in with a Play callback a little late: bar 1 is step 1', () => {
+    for (const lateMs of [20, 40]) {
+      const { g, outlets } = device();
+      play(g);
+      clock.ms += 2000 - lateMs; // one bar of count-in, minus the callback's delay
+      for (let i = 0; i < 3; i++) tick(g, 1, i);
+      expect(steps(outlets)).toEqual([0, 1, 2]);
+    }
+  });
+});
+
 describe('note output', () => {
   function stepLengthMs(bpm: number, division = 16) {
     return (60000 / bpm) * (4 / division);
