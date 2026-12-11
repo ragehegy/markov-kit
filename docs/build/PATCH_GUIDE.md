@@ -188,7 +188,8 @@ js out3 ────────────────────────
    step; x/16 meters at Rate 1/4 (bar line a quarter step on) lose a step at
    each bar line; with a
    count-in at Rate 1/16, a Play callback about 95 ms or more late (at 120 BPM) reads the first tick
-   as late. Set `CLOCK_LOG_PATH` in markov.js to a
+   as late; a change to a coarser Rate where the bar grid sits half a new step off
+   the step grid (after a bar cut an 8th short, say) can drop the first new step. Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`

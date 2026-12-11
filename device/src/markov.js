@@ -2637,8 +2637,8 @@ function clockNearBarLine(total, last, barStart, barTicks, stepTicks) {
 /**
  * The step the last tick was, counted in steps of `newTicks` (a Rate change or Reset while
  * playing): a last tick a little early counts as the step it was about to be, by as much
- * as it was early up to a quarter of the smaller step, the new one or the one the tick was counted in (a coarser step must
- * not swallow a whole finer one). -1 when stopped.
+ * as it was early up to a quarter of the smaller step, the new one or the one the tick was
+ * counted in (a coarser step must not swallow a whole finer one). -1 when stopped.
  */
 function clockLastStep(newTicks) {
   if (dev.lastTicks < 0) return -1;
@@ -2647,12 +2647,17 @@ function clockLastStep(newTicks) {
   return clockPlain(dev.lastTicks + lead, dev.originTicks, newTicks);
 }
 
-/** How many ticks `total` comes before the nearest grid point of its bar (or the next bar line). */
-function clockLead(total, barStart, barTicks, stepTicks) {
+/**
+ * How many ticks `total` comes before its nearest grid point: on the step grid from
+ * `origin` (the one steps are counted on), or on its bar's grid or the next bar line (odd
+ * meters put bar lines half a step off the step grid). The larger lead; 0 on time or late.
+ */
+function clockLead(total, origin, barStart, barTicks, stepTicks) {
+  var onGrid = origin + Math.round((total - origin) / stepTicks) * stepTicks;
   var near = barStart + Math.round((total - barStart) / stepTicks) * stepTicks;
   var end = barStart + barTicks;
   if (end - total < Math.abs(total - near)) near = end;
-  return Math.max(0, near - total);
+  return Math.max(0, onGrid - total, near - total);
 }
 
 /** Plain step index of song position `at`, counted from `origin`. */
@@ -2678,7 +2683,7 @@ function clockTick(total, barStart, barTicks, stepTicks, jumpBack) {
   // jitter); elsewhere a tick half a step on is an old Rate's last tick or a double bang.
   else if (Math.abs(total - last) >= stepTicks * (clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
   else return; // a repeat of the last tick
-  setDev({ lastTicks: total, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, barStart, barTicks, stepTicks), lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
+  setDev({ lastTicks: total, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, dev.originTicks, barStart, barTicks, stepTicks), lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
   playAbsStep(step);
 }
 
@@ -2708,7 +2713,7 @@ function clockStart(total, barStart, barTicks, stepTicks) {
     step = Math.floor((total - origin) / stepTicks + CLOCK_EARLY) - late;
   }
   clockLog("start", [total, barStart, late, origin, step]);
-  setDev({ lastTicks: total, originTicks: origin, playMs: -1, lastAbsStep: -1, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, barStart, barTicks, stepTicks), lastEarly: false });
+  setDev({ lastTicks: total, originTicks: origin, playMs: -1, lastAbsStep: -1, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, origin, barStart, barTicks, stepTicks), lastEarly: false });
   playAbsStep(Math.max(0, step));
   // A late first tick: the steps up to its own position are passed, not still to come.
   if (late > 0) setDev({ lastAbsStep: Math.max(step, clockPlain(total, origin, stepTicks)) });
