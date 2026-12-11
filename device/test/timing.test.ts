@@ -658,6 +658,62 @@ describe('clock: review round 6', () => {
   });
 });
 
+describe('clock: review round 7', () => {
+  const play = (g: ReturnType<typeof device>['g']) => g.transportChanged(1);
+  const long = (g: ReturnType<typeof device>['g']) => {
+    g.steps(64);
+    g.regenerate();
+  };
+
+  it('odd meter at Rate 1/4: a bar line tick a few ticks off still plays its step', () => {
+    for (const off of [2, 6, -2, -6]) {
+      const { g, outlets } = device();
+      long(g);
+      g.rate(4);
+      outlets.length = 0;
+      play(g);
+      const bar = 1680; // 7/8
+      const ticks = [0, 480, 960, 1440, bar + off, bar + 480, bar + 960, bar + 1440, 2 * bar + off, 2 * bar + 480];
+      let last = 0;
+      for (const t of ticks) {
+        clock.ms += ((t - last) / RES) * 500;
+        last = t;
+        const b = Math.floor(t / bar);
+        g.pos(b + 1, 1 + Math.floor((t - b * bar) / 240), (t - b * bar) % 240, RES, 120, 7, 8);
+      }
+      expect(steps(outlets), `off ${off}`).toEqual([...Array(10).keys()]);
+    }
+  });
+
+  it('an early tick at a bar cut one step short keeps one count', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    const ts: [number, number][] = [];
+    for (let i = 0; i < 16; i++) ts.push([1, i * S]);
+    for (let i = 0; i < 15; i++) ts.push([2, i * S]); // bar 2 is 15 steps long
+    ts.push([2, 15 * S - 24]); // bar 3's first tick, a fifth of a step early
+    ts.push([3, S], [3, 2 * S]);
+    for (const [b, t] of ts) {
+      g.pos(b, 1 + Math.floor(t / RES), t % RES, RES, 120, 4, 4);
+      clock.ms += 125;
+    }
+    expect(steps(outlets)).toEqual([...Array(34).keys()]);
+  });
+
+  it('3/8 at Rate 1/4: a first tick one step late still plays step 1 first', () => {
+    const { g, outlets } = device();
+    g.rate(4);
+    play(g);
+    clock.ms += 510;
+    g.pos(1, 3, 0, RES, 120, 3, 8); // one quarter into the bar
+    clock.ms += 500;
+    g.pos(2, 2, 0, RES, 120, 3, 8);
+    expect(steps(outlets)).toEqual([0, 2]);
+  });
+});
+
 describe('note output', () => {
   function stepLengthMs(bpm: number, division = 16) {
     return (60000 / bpm) * (4 / division);
