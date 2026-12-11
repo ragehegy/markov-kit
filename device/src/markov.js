@@ -2648,16 +2648,17 @@ function clockLastStep(newTicks) {
 }
 
 /**
- * How many ticks `total` comes before its nearest grid point: on the step grid from
- * `origin` (the one steps are counted on), or on its bar's grid or the next bar line (odd
- * meters put bar lines half a step off the step grid). The larger lead; 0 on time or late.
+ * How many ticks `total` comes before the grid point it is nearest: on the step grid from
+ * `origin` (the one steps are counted on), on its bar's grid, or the next bar line (odd
+ * meters put bar lines half a step off the step grid). 0 when on time or late.
  */
 function clockLead(total, origin, barStart, barTicks, stepTicks) {
-  var onGrid = origin + Math.round((total - origin) / stepTicks) * stepTicks;
-  var near = barStart + Math.round((total - barStart) / stepTicks) * stepTicks;
-  var end = barStart + barTicks;
-  if (end - total < Math.abs(total - near)) near = end;
-  return Math.max(0, onGrid - total, near - total);
+  var near = origin + Math.round((total - origin) / stepTicks) * stepTicks;
+  var points = [barStart + Math.round((total - barStart) / stepTicks) * stepTicks, barStart + barTicks];
+  for (var i = 0; i < points.length; i++) {
+    if (Math.abs(points[i] - total) < Math.abs(near - total)) near = points[i];
+  }
+  return Math.max(0, near - total);
 }
 
 /** Plain step index of song position `at`, counted from `origin`. */

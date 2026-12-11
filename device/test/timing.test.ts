@@ -840,6 +840,31 @@ describe('clock: review round 8', () => {
     expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 17, 18]);
   });
 
+  it('7/8: a finer Rate right after a tick late on the bar grid loses no step', () => {
+    for (const late of [0, 30, 90, 100]) {
+      const { g, outlets } = device();
+      long(g);
+      g.rate(4);
+      outlets.length = 0;
+      play(g);
+      const send = (ts: number[]) => {
+        let last = ts[0];
+        for (const t of ts) {
+          clock.ms += ((t - last) / RES) * 500;
+          last = t;
+          const b = Math.floor(t / 1680);
+          const inBar = t - b * 1680;
+          g.pos(b + 1, 1 + Math.floor(inBar / 240), inBar % 240, RES, 120, 7, 8);
+        }
+      };
+      send([0, 480, 960, 1440, 1680, 2160 + late]); // steps 0-5 (bar 2 on the bar grid)
+      g.rate(16);
+      outlets.length = 0;
+      send([2160 + late, 2280, 2400]);
+      expect(steps(outlets), `late ${late}`).toEqual([19, 20]);
+    }
+  });
+
   it('two Rate changes between ticks after an early tick replay no step', () => {
     const { g, outlets } = device();
     long(g);
