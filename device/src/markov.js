@@ -543,6 +543,7 @@ function defaultDev() {
     frameBarTicks: 0, // and its length
     lastTickMs: -1, // clock time of the last tick
     lastStepTicks: 0, // step size (ticks) the last tick was counted in; 0 = the Rate's
+    lastLead: 0, // ticks the last tick came before its nearest grid point (0 if on time or late)
     lastEarly: false, // the last tick was taken as the step it was about to be
     tickCount: -1,
     playedSinceRegen: false,
@@ -2116,7 +2117,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, lastLead: dev.lastLead, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2635,15 +2636,23 @@ function clockNearBarLine(total, last, barStart, barTicks, stepTicks) {
 
 /**
  * The step the last tick was, counted in steps of `newTicks` (a Rate change or Reset while
- * playing): a last tick a little early counts as the step it was about to be, by a quarter
- * of the smaller step, the new one or the one the tick was counted in (a coarser step must
+ * playing): a last tick a little early counts as the step it was about to be, by as much
+ * as it was early up to a quarter of the smaller step, the new one or the one the tick was counted in (a coarser step must
  * not swallow a whole finer one). -1 when stopped.
  */
 function clockLastStep(newTicks) {
   if (dev.lastTicks < 0) return -1;
   var oldTicks = dev.lastStepTicks > 0 ? dev.lastStepTicks : (CLOCK_RES * 4) / dev.division;
-  var tol = (CLOCK_EARLY * Math.min(newTicks, oldTicks)) / newTicks;
-  return Math.floor((dev.lastTicks - dev.originTicks) / newTicks + tol + 1e-9);
+  var lead = Math.min(dev.lastLead, CLOCK_EARLY * Math.min(newTicks, oldTicks)); // a late tick: none
+  return clockPlain(dev.lastTicks + lead, dev.originTicks, newTicks);
+}
+
+/** How many ticks `total` comes before the nearest grid point of its bar (or the next bar line). */
+function clockLead(total, barStart, barTicks, stepTicks) {
+  var near = barStart + Math.round((total - barStart) / stepTicks) * stepTicks;
+  var end = barStart + barTicks;
+  if (end - total < Math.abs(total - near)) near = end;
+  return Math.max(0, near - total);
 }
 
 /** Plain step index of song position `at`, counted from `origin`. */
@@ -2669,7 +2678,7 @@ function clockTick(total, barStart, barTicks, stepTicks, jumpBack) {
   // jitter); elsewhere a tick half a step on is an old Rate's last tick or a double bang.
   else if (Math.abs(total - last) >= stepTicks * (clockNearBarLine(total, last, barStart, barTicks, stepTicks) ? 0.25 : 0.6)) step = dev.lastAbsStep + 1;
   else return; // a repeat of the last tick
-  setDev({ lastTicks: total, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
+  setDev({ lastTicks: total, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, barStart, barTicks, stepTicks), lastEarly: plain <= dev.lastAbsStep && early > dev.lastAbsStep });
   playAbsStep(step);
 }
 
@@ -2699,7 +2708,7 @@ function clockStart(total, barStart, barTicks, stepTicks) {
     step = Math.floor((total - origin) / stepTicks + CLOCK_EARLY) - late;
   }
   clockLog("start", [total, barStart, late, origin, step]);
-  setDev({ lastTicks: total, originTicks: origin, playMs: -1, lastAbsStep: -1, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastEarly: false });
+  setDev({ lastTicks: total, originTicks: origin, playMs: -1, lastAbsStep: -1, lastTickMs: clockNow(), lastStepTicks: stepTicks, lastLead: clockLead(total, barStart, barTicks, stepTicks), lastEarly: false });
   playAbsStep(Math.max(0, step));
   // A late first tick: the steps up to its own position are passed, not still to come.
   if (late > 0) setDev({ lastAbsStep: Math.max(step, clockPlain(total, origin, stepTicks)) });

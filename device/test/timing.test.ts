@@ -805,6 +805,18 @@ describe('clock: review round 8', () => {
     expect(steps(outlets)).toEqual([0, 1, 2, 3, 4, 17, 18]);
   });
 
+  it('a finer Rate right after a late tick loses no step', () => {
+    const { g, outlets } = device();
+    long(g);
+    outlets.length = 0;
+    play(g);
+    ticksAt(g, [...Array(16).keys()].map((i) => i * S).concat([1965])); // step 16, 45 ticks late
+    g.rate(32);
+    outlets.length = 0;
+    ticksAt(g, [1965, 1980, 2040]); // 1/32 steps 33, 34
+    expect(steps(outlets)).toEqual([33 % 64, 34 % 64]);
+  });
+
   it('two Rate changes between ticks after an early tick replay no step', () => {
     const { g, outlets } = device();
     long(g);
