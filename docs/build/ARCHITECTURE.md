@@ -64,7 +64,8 @@ place, the same discipline as the prototype's reducer.
 
 * **Clock** = song position from `[transport]`, not a free counter, so the pattern
   stays in time with bars; each Play counts from the bar where playback started (Live's
-  `is_playing` and `current_song_time`, read by a `LiveAPI` observer in the js). A plain counter (`bang`/`reset`) is the fallback.
+  `is_playing`, read by a `LiveAPI` observer in the js; positions in one frame built from
+  Live's bar numbers). A plain counter (`bang`/`reset`) is the fallback.
 * **Unseeded** = a new random seed each time the pattern wraps. `Math.random` only
   picks seeds; every draw still goes through mulberry32.
 * **Rule step index** = 0-based index of the drawn step. Step 0 is never drawn.

@@ -147,24 +147,24 @@ js out3 ────────────────────────
 
    Confirmed in Max 8 (Live 11). transport fires right to left, so bars, the hot
    pack inlet, arrives last.
-4. js rebuilds the song position from bars/beats/units in the current meter; when
-   the meter changes while playing, an offset keeps the count going, so a time
-   signature change neither restarts nor skips the pattern. The step is counted
-   from the bar where playback started: a late tick plays its own step, a tick up
-   to a quarter step early plays the step it is about to be, a repeat plays nothing.
-   Stop and Play come from a `LiveAPI` observer on `live_set is_playing` inside the
-   js (its call at set-up is ignored): Stop clears the clock, Play records
-   `current_song_time`. The first tick after Play plays the step Play started on
-   when the tick is up to a bar late; a tick before that position or more than a
-   bar after it is used as it is. A jump back while playing (loop wrap, Play again)
-   starts the pattern over at the bar it lands in; a stall or a jump ahead keeps
-   the grid. Changing Rate or Reset while playing keeps playing in place. The
-   pattern index is `step % steps`.
+4. js builds the position in one frame from Live's bar numbers, which count true
+   bars whatever the meter: each bar starts where the one before it ended, so a
+   time signature change neither restarts nor skips the pattern. A lower bar
+   number, or an earlier point in the same bar, is a jump back. The step is
+   counted from the bar where playback started: a late tick plays its own step, a
+   tick up to a quarter step early plays the step it is about to be, a repeat
+   plays nothing. Stop and Play come from a `LiveAPI` observer on `live_set
+   is_playing` inside the js (its call at set-up is ignored): Stop clears the
+   clock, Play notes the time. If the first tick after Play arrives a step or more
+   later than that, it plays the step Play started on (measured in time, not
+   position, so meter history can't mislead it). A jump back while playing (loop
+   wrap, Play again) starts the pattern over at the bar it lands in; a stall or a
+   jump ahead keeps the grid. Changing Rate or Reset while playing keeps playing
+   in place. The pattern index is `step % steps`.
 
    Known limits: a loop one step long plays its step once (every pass looks like a
-   repeat); a Stop and Play both reported after the new Play's first ticks can
-   repeat a step; a first tick reporting a stale position plays that position's
-   step (the next real tick starts over). Set `CLOCK_LOG_PATH` in markov.js to a
+   repeat); a first tick reporting a stale position plays that position's step
+   (the next real tick starts over). Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`
