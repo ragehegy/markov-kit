@@ -161,8 +161,11 @@ js out3 ────────────────────────
    history can't mislead it). A first tick about a whole bar or more after Play
    (a count-in, allowing for a late callback) is not late, and bars before 1 (a count-in) play nothing. A bar cut
    short by a time signature marker inside it is caught by time: a next bar's
-   first step that comes a step after a steady tick, far sooner than the full bar
-   would take, starts on that next step. A Play long after
+   first step (or second, after a tick taken early) that comes a step after a
+   steady tick, far sooner than the full bar would take, starts on that next step.
+   A tick within a quarter step of a bar line counts as a new step even when the
+   bar line is half a step on (odd meters at coarse Rates), unless the tick before
+   it came within a quarter step of the line (it took that step early). A Play long after
    the last tick starts over even if a stray tick came after Stop. A jump back while playing (loop
    wrap, Play again) starts the pattern over at the bar it lands in; a stall or a
    jump ahead keeps the grid. Changing Rate or Reset while playing keeps playing
@@ -177,7 +180,16 @@ js out3 ────────────────────────
    stray tick after Stop plays its step; a locate exactly onto the next bar line
    from mid-bar (Global Quantization below 1 Bar) looks like a short bar and
    continues the count; at 1/32 above 250 BPM a first tick one step late is taken
-   as on time (30 ms latency allowance). Set `CLOCK_LOG_PATH` in markov.js to a
+   as on time (30 ms latency allowance); in a bar one step long (1/4 at Rate 1/4)
+   a first tick one step late reads as a count-in; a tick more than 0.4 of a step
+   early in mid-bar is taken as a repeat (that one step is lost, the grid holds);
+   Play mid-step with snap off can start a step later; an early tick at the line
+   after a bar cut half a step off the grid (an 8th short at Rate 1/4) loses a
+   step; x/16 meters at Rate 1/4 (bar line a quarter step on) lose a step at
+   each bar line; with a
+   count-in at Rate 1/16, a Play callback about 95 ms or more late (at 120 BPM) reads the first tick
+   as late; a change to a coarser Rate where the bar grid sits half a new step off
+   the step grid (after a bar cut an 8th short, say) can drop the first new step. Set `CLOCK_LOG_PATH` in markov.js to a
    file path to log every tick and decision when chasing a clock problem in Live.
 
 **Fallback clock** (if transport gives you trouble): connect `metro out0`

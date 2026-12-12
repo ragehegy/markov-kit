@@ -29,6 +29,8 @@ versions: [Semantic Versioning](https://semver.org).
   Live's own Play and Stop, so a late first clock tick still plays step 1. A loop back while
   playing starts the pattern again from the loop start's bar. A late or slightly early tick no
   longer skips or repeats a step, and time signature changes no longer restart or skip it.
+  In odd meters at coarse Rates (7/8 at 1/4, say), a bar line tick a little off the grid no
+  longer drops that step.
 
 ## [0.2.0] - 2026-12-09
 
