@@ -1154,6 +1154,29 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([0, 1]);
   });
 
+  it('count-in with Play in a short bar\'s last partial step: the first step is the bar line (3/8, 1/4)', () => {
+    const d = liveDevice(() => '3.3.2.0', { now: 7.25, start: 7.25 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 875; // the count-in bar (750 ms), then 125 ms to the bar line
+    d.g.pos(4, 1, 0, RES, 120, 3, 8);
+    clock.ms += 500;
+    d.g.pos(4, 3, 0, RES, 120, 3, 8);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a Rate change between Play and its first tick: the loop-end window uses the Rate now', () => {
+    const d = liveDevice(() => '4.4.3.48', { now: 15.6, start: 15.6, loop: 1, loopStart: 0, loopLength: 16 });
+    d.g.rate(32);
+    d.play();
+    d.g.rate(4);
+    clock.ms += 200;
+    d.g.pos(1, 1, 0, RES, 120, 4, 4); // wrapped to the loop start
+    clock.ms += 500;
+    d.g.pos(1, 2, 0, RES, 120, 4, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
   it('Stop clears the Play position', () => {
     const d = liveDevice(() => '1.1.1.0');
     d.play();
