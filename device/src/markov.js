@@ -2749,25 +2749,49 @@ function clockPlayAt() {
   } catch (e) {
     return null;
   }
-  var parts = String(raw instanceof Array ? raw.join(" ") : raw).replace(/[^0-9.\-]/g, "").split(".");
-  if (parts.length < 3) return null;
-  var at = [toInt(parts[0], 0), toInt(parts[1], 0), toInt(parts[2], 0)];
-  return at[0] >= 1 && at[1] >= 1 && at[2] >= 1 ? at : null;
+  clockLog("playAt", isArray(raw) ? raw : [raw]);
+  var at = clockParseSongTime(raw);
+  return at && at[0] >= 1 && at[1] >= 1 && at[2] >= 1 ? at : null;
+}
+
+/** True for an array, from this context or another (Max hands some in from outside). */
+function isArray(v) {
+  return Object.prototype.toString.call(v) === "[object Array]";
+}
+
+/** Live's beats song time as [bar, beat, sixteenth]: separate numbers, or "b.b.s.t" text. */
+function clockParseSongTime(raw) {
+  if (isArray(raw)) {
+    var nums = [];
+    for (var i = 0; i < raw.length; i++) {
+      if (typeof raw[i] === "number") nums.push(raw[i]);
+    }
+    if (nums.length >= 3 && nums.length === raw.length) return [toInt(nums[0], 0), toInt(nums[1], 0), toInt(nums[2], 0)];
+    raw = raw.join(" ");
+  }
+  var found = String(raw).match(/-?\d+\.\d+\.\d+/g);
+  if (!found) return null;
+  var parts = found[found.length - 1].split(".");
+  return [toInt(parts[0], 0), toInt(parts[1], 0), toInt(parts[2], 0)];
 }
 
 /**
  * The first tick after Play, checked against Live's position at Play moved on by the time
  * since: [transport] sometimes reports a stale position on the first tick (seen in Live:
- * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half off is taken to be at
- * the expected position. Returns [bar, inBar].
+ * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half ahead of where it
+ * should be is moved to where a real first tick would be. Returns [bar, inBar].
  */
 function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   if (dev.lastTicks >= 0 || dev.playMs < 0 || !dev.playAt) return [bar, inBar];
-  var elapsed = Math.max(0, clockNow() - dev.playMs) / stepMs() * stepTicks;
-  var expected = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4) + elapsed;
-  var off = (bar - dev.playAt[0]) * barTicks + inBar - expected;
-  if (Math.abs(off) <= Math.max(1.5 * stepTicks, 1.5 * (CLOCK_RES / 4))) return [bar, inBar];
-  var fixed = [dev.playAt[0], Math.round(expected)];
+  var lateMs = Math.max(0, clockNow() - dev.playMs);
+  var playIn = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4);
+  var off = (bar - dev.playAt[0]) * barTicks + inBar - playIn - (lateMs / stepMs()) * stepTicks;
+  // Only a tick ahead of Play is taken as stale: one behind it may be a loop wrap.
+  if (off <= Math.max(1.5 * stepTicks, 1.5 * (CLOCK_RES / 4))) return [bar, inBar];
+  // Where a real first tick would be: the first step at or after Play, plus the whole steps
+  // it is late by (as clockStart counts them, so it plays the step Play started on).
+  var late = lateMs <= CLOCK_SLACK_MS ? 0 : Math.floor(lateMs / stepMs() + CLOCK_EARLY);
+  var fixed = [dev.playAt[0], (Math.ceil(playIn / stepTicks - 1e-6) + late) * stepTicks];
   while (fixed[1] >= barTicks) fixed = [fixed[0] + 1, fixed[1] - barTicks];
   clockLog("stale", [bar, inBar, fixed[0], fixed[1]]);
   return fixed;

@@ -962,6 +962,75 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([0, 3]);
   });
 
+  it('reads the position when Max returns it as separate numbers', () => {
+    const d = liveDevice(() => [1, 1, 1, 0]);
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440);
+    clock.ms += 116;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('takes the last bars.beats.sixteenths in a reply with other numbers', () => {
+    const d = liveDevice(() => 'id 3 1.1.1.0');
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([0]);
+  });
+
+  it('latency at a fast Rate does not skip step 1 (1/32, 240 BPM, 29 ms)', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.g.rate(32);
+    d.play();
+    clock.ms += 29;
+    d.g.pos(1, 4, 0, RES, 240, 4, 4);
+    clock.ms += 31;
+    d.g.pos(1, 1, 60, RES, 240, 4, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('Play mid-step at a coarse Rate: the stale tick lands on the next step, as a real one would (5/8, 1/4)', () => {
+    const d = liveDevice(() => '1.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 6;
+    d.g.pos(1, 5, 0, RES, 120, 5, 8); // stale
+    clock.ms += 494;
+    d.g.pos(1, 3, 0, RES, 120, 5, 8); // 480: step 1
+    expect(steps(d.outlets)).toEqual([1]);
+  });
+
+  it('a first tick behind Play (loop wrap) is used as is', () => {
+    const d = liveDevice(() => '4.4.4.100');
+    d.g.rate(32);
+    d.play();
+    clock.ms += 20;
+    tick(d.g, 1, 0); // wrapped to the loop start
+    clock.ms += 62;
+    tick(d.g, 1, 60);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a late stale tick lands on the late step, carried into the next bar', () => {
+    const d = liveDevice(() => '1.4.4.0');
+    d.play();
+    clock.ms += 260; // 2 steps late
+    tick(d.g, 3, 960); // stale
+    clock.ms += 115;
+    tick(d.g, 2, 240);
+    expect(steps(d.outlets)).toEqual([15, 2]); // step 18 of a 16-step pattern
+  });
+
+  it('Stop clears the Play position', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.play();
+    d.stop();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+
   it('an unreadable Play position skips the check', () => {
     const d = liveDevice(() => 'nonsense');
     d.play();

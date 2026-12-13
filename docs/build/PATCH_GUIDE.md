@@ -158,7 +158,8 @@ js out3 ────────────────────────
    clock, Play notes the time and Live's position (`get_current_beats_song_time`).
    [transport] sometimes reports a stale position on the first tick after Play
    (seen in Live: 1.4.1 for a Play from 1.1.1): a first tick more than a step and
-   a half from Play's position moved on by the time since is taken to be there. If the first tick after Play arrives a step or more
+   a half ahead of Play's position moved on by the time since is moved to where a
+   real first tick would be (the first step at or after Play, plus whole late steps). If the first tick after Play arrives a step or more
    later than that (and more than 30 ms, for observer and audio latency), it
    plays the step Play started on (measured in time, not position, so meter
    history can't mislead it). A first tick about a whole bar or more after Play
@@ -176,7 +177,9 @@ js out3 ────────────────────────
 
    Known limits: a loop one step long plays its step once (every pass looks like a
    repeat); a stale first tick is caught only when the Play callback comes before
-   it (else it plays its step and the next real tick starts over); a first tick late past a bar line with a
+   it, it is ahead of Play, and by more than a step and a half (else it plays its
+   step and the next real tick starts over), and Play's position is read in the
+   first tick's meter; a first tick late past a bar line with a
    different meter takes the bar before as the current meter; a jump ahead over
    meter changes counts the skipped bars in the current meter (it lands on the
    bar grid); a Play callback that itself arrives late shortens the catch-up; a
