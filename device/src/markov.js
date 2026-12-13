@@ -2708,12 +2708,8 @@ function clockStart(total, barStart, barTicks, stepTicks) {
   var late = 0;
   if (dev.lastTicks < 0 && dev.playMs >= 0) {
     var lateMs = clockNow() - dev.playMs - dev.playGapMs;
-    var barMs = (barTicks / stepTicks) * stepMs();
     late = lateMs <= CLOCK_SLACK_MS ? 0 : Math.floor(lateMs / stepMs() + CLOCK_EARLY);
-    // A bar or more (give or take a late callback: half a step, at most 60 ms in bars under
-    // two steps) is a count-in, not a late tick: ignore.
-    var allowMs = barTicks >= 2 * stepTicks ? stepMs() / 2 : Math.min(stepMs() / 2, 60);
-    if (late < 0 || lateMs + CLOCK_SLACK_MS >= barMs - allowMs) late = 0;
+    if (late < 0 || clockCountIn(lateMs, barTicks, stepTicks)) late = 0;
   }
   var origin = barStart;
   if (total - barStart + CLOCK_EARLY * stepTicks >= barTicks) origin = barStart + barTicks; // early, at the next bar line
@@ -2736,7 +2732,7 @@ function clockStart(total, barStart, barTicks, stepTicks) {
 function transportChanged(on) {
   clockLog("transport", [on ? 1 : 0]);
   if (!on) {
-    setDev({ lastTicks: -1, lastAbsStep: -1, playMs: -1, playAt: null, playGapMs: 0 });
+    setDev({ lastTicks: -1, lastAbsStep: -1, playMs: -1, playAt: null, playGapMs: 0, playLoopWrap: true });
     return;
   }
   // Already playing (the callback came after the first tick): keep going. A tick older than
@@ -2818,6 +2814,17 @@ function clockParseSongTime(raw) {
  * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half ahead of where it
  * should be is moved to where a real first tick would be. Returns [bar, inBar].
  */
+/**
+ * A first tick `lateMs` after Play (from Play's first step) that is a bar or more late,
+ * give or take a late callback (half a step, at most 60 ms in bars under two steps), comes
+ * after a count-in: it is not late.
+ */
+function clockCountIn(lateMs, barTicks, stepTicks) {
+  var barMs = (barTicks / stepTicks) * stepMs();
+  var allowMs = barTicks >= 2 * stepTicks ? stepMs() / 2 : Math.min(stepMs() / 2, 60);
+  return lateMs + CLOCK_SLACK_MS >= barMs - allowMs;
+}
+
 function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   if (dev.lastTicks >= 0 || dev.playMs < 0) return [bar, inBar];
   if (!dev.playAt) {
@@ -2832,9 +2839,8 @@ function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   var off = (bar - dev.playAt[0]) * barTicks + inBar - first - (lateMs / stepMs()) * stepTicks;
   var limit = Math.max(1.5 * stepTicks, 1.5 * (CLOCK_RES / 4));
   // A tick far ahead of Play is stale; so is one far behind it, unless it may be a loop
-  // wrap or the first tick after a count-in (a bar or more after Play, as clockStart counts).
-  var sinceMs = clockNow() - dev.playMs;
-  var countIn = sinceMs + CLOCK_SLACK_MS >= (barTicks / stepTicks) * stepMs() - stepMs() / 2;
+  // wrap or the first tick after a count-in (as clockStart counts it).
+  var countIn = clockCountIn(clockNow() - dev.playMs - gapMs, barTicks, stepTicks);
   var behind = off < -limit && !dev.playLoopWrap && !countIn;
   if (off <= limit && !behind) return [bar, inBar];
   // Where a real first tick would be: Play's first step plus the whole steps it is late by

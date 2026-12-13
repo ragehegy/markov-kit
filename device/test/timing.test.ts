@@ -1124,6 +1124,36 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([3, 4]);
   });
 
+  it('a stale tick behind Play on a bar line is caught with the loop off', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 9 });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 0); // stale, on a bar line
+    clock.ms += 120;
+    tick(d.g, 3, 600);
+    expect(steps(d.outlets)).toEqual([4, 5]);
+  });
+
+  it('an unreadable loop counts as a possible wrap: a tick behind Play is used as is', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 9, loop: Number.NaN });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 0);
+    expect(steps(d.outlets)).toEqual([0]);
+  });
+
+  it('a short bar (1/4 at Rate 1/4): a stale tick behind Play is caught until clockStart reads a count-in', () => {
+    const d = liveDevice(() => '3.1.1.0', { now: 2, start: 2 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 300; // under the count-in mark (bar 500 ms, less 60 ms allowance and 30 ms slack)
+    d.g.pos(1, 1, 0, RES, 120, 1, 4); // stale
+    expect(steps(d.outlets)).toEqual([0]);
+    clock.ms += 200;
+    d.g.pos(4, 1, 0, RES, 120, 1, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
   it('Stop clears the Play position', () => {
     const d = liveDevice(() => '1.1.1.0');
     d.play();
