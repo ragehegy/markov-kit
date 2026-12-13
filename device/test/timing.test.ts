@@ -1177,6 +1177,26 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([0, 1]);
   });
 
+  it('the playhead a few ticks past Play at the callback (1.1.1.008, as logged): a stale tick still plays step 1', () => {
+    const d = liveDevice(() => '1.1.1.008', { now: 0.033, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('the playhead a few ticks past Play at the callback: a real first tick plays step 1', () => {
+    const d = liveDevice(() => [1, 1, 1, 8], { now: 0.033, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 0);
+    clock.ms += 125;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
   it('Stop clears the Play position', () => {
     const d = liveDevice(() => '1.1.1.0');
     d.play();

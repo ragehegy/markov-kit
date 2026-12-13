@@ -188,7 +188,9 @@ js out3 ────────────────────────
    and a half off, and not behind Play near a loop end or after a count-in (else it plays its step and the next real tick starts over),
    and Play's position is read in the first tick's meter; a locate between Play
    and its first tick to over a step and a half earlier is taken as stale; Live's
-   position ticks are read as 60 to a sixteenth (all values seen in Live logs); a first tick late past a bar line with a
+   position ticks are read as 60 to a sixteenth (all values seen in Live logs),
+   less how far the playhead moved on before the callback (`current_song_time` minus
+   `start_time`); a first tick late past a bar line with a
    different meter takes the bar before as the current meter; a jump ahead over
    meter changes counts the skipped bars in the current meter (it lands on the
    bar grid); a Play callback that itself arrives late shortens the catch-up; a

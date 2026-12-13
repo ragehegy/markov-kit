@@ -538,7 +538,7 @@ function defaultDev() {
     lastTicks: -1, // song position (ticks) of the last clock tick; -1 = stopped
     originTicks: 0, // song position (ticks) of the bar where playback started
     playMs: -1, // clock time of Live's Play, until the first tick
-    playAt: null, // Live's song position at Play: [bar, beat, sixteenth], or null if unknown
+    playAt: null, // Live's position at the Play callback: [bar, beat, sixteenth, ticks, beats since Play], or null
     playGapMs: 0, // time from Play to the first step at or after it (Play mid-step)
     playLoopBeats: null, // beats from Play to the loop end; -1: loop off or Play past it; null: unknown
     frameBar: 0, // Live's bar number of the last tick
@@ -2615,6 +2615,8 @@ var CLOCK_SLACK_MS = 30;
 // Live's playhead at the Play callback counts as Play's position only this close (in beats)
 // to where Play starts (start_time).
 var CLOCK_PLAY_BEATS = 0.25;
+// Ticks past a step that Live's position at Play may be off by from rounding.
+var CLOCK_PLAY_SLOP = 4;
 
 /**
  * The next bar's first step (or its second, after a tick taken early just before the bar
@@ -2757,7 +2759,9 @@ function clockPlayAt() {
   // position only when it is where Play starts.
   if (now === null || start === null || Math.abs(now - start) > CLOCK_PLAY_BEATS) return null;
   var at = clockParseSongTime(raw);
-  return at && at[0] >= 1 && at[1] >= 1 && at[2] >= 1 ? at : null;
+  if (!at || at[0] < 1 || at[1] < 1 || at[2] < 1) return null;
+  // The playhead may have moved on a little since Play (now - start, in beats).
+  return [at[0], at[1], at[2], at[3], Math.max(0, now - start)];
 }
 
 /**
@@ -2836,8 +2840,10 @@ function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   }
   // Live's ticks count 60 to a sixteenth (every value in the Live logs is under 60).
   var playIn = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4) + Math.min(59, dev.playAt[3] || 0) * (CLOCK_RES / 240);
+  playIn = Math.max(0, playIn - (dev.playAt[4] || 0) * CLOCK_RES); // back to where Play was
   // The first step at or after Play (each bar starts its own grid: at most the bar line).
-  var first = Math.min(barTicks, Math.ceil(playIn / stepTicks - 1e-6) * stepTicks);
+  // A few ticks of rounding (Live's ticks are 2 of ours) still count as on the step.
+  var first = Math.min(barTicks, Math.ceil((playIn - CLOCK_PLAY_SLOP) / stepTicks) * stepTicks);
   var gapMs = ((first - playIn) / stepTicks) * stepMs();
   setDev({ playGapMs: gapMs });
   var lateMs = Math.max(0, clockNow() - dev.playMs - gapMs);
