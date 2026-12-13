@@ -905,7 +905,15 @@ describe('clock: review round 8', () => {
 
 describe('clock: a stale first tick after Play (seen in Live)', () => {
   /** A device with a fake is_playing observer whose Live reports `at` as the song position. */
-  function liveDevice(at: () => unknown, beats: { now: number; start: number } = { now: 0, start: 0 }) {
+  type Song = { now: number; start: number; loop?: number; loopStart?: number; loopLength?: number };
+  function liveDevice(at: () => unknown, beats: Song = { now: 0, start: 0 }) {
+    const song: Record<string, number> = {
+      current_song_time: beats.now,
+      start_time: beats.start,
+      loop: beats.loop ?? 0,
+      loop_start: beats.loopStart ?? 0,
+      loop_length: beats.loopLength ?? 16,
+    };
     const watchers: { cb: (a: unknown[]) => void; property: string }[] = [];
     function LiveAPI(this: Record<string, unknown>, a: unknown, path?: string) {
       if (typeof a === 'function') {
@@ -914,7 +922,7 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
         Object.defineProperty(this, 'property', { set: (p: string) => (w.property = p), get: () => w.property });
       }
       this.path = path ?? a;
-      this.get = (p: string) => (p === 'current_song_time' ? [beats.now] : p === 'start_time' ? [beats.start] : []);
+      this.get = (p: string) => (p in song ? [song[p]] : []);
       this.getcount = () => 0;
       this.call = (fn: string) => (fn === 'get_current_beats_song_time' ? at() : undefined);
       this.id = 0;
@@ -1003,7 +1011,7 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
   });
 
   it('a first tick behind Play (loop wrap) is used as is', () => {
-    const d = liveDevice(() => '4.4.4.100');
+    const d = liveDevice(() => '4.4.4.100', { now: 15.97, start: 15.97, loop: 1, loopStart: 0, loopLength: 16 });
     d.g.rate(32);
     d.play();
     clock.ms += 20;
@@ -1083,6 +1091,37 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     clock.ms += 600;
     d.g.pos(3, 3, 0, RES, 100, 4, 4);
     expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('a loop start off the bar line: the wrapped first tick is used as is', () => {
+    const d = liveDevice(() => '2.1.4.10', { now: 4.77, start: 4.77, loop: 1, loopStart: 0.5, loopLength: 4.5 });
+    d.play();
+    clock.ms += 20;
+    tick(d.g, 1, 240); // wrapped to the loop start, 1.1.3
+    clock.ms += 105;
+    tick(d.g, 1, 360);
+    expect(steps(d.outlets)).toEqual([2, 3]);
+  });
+
+  it('a stale tick behind Play with the loop on but Play far from its end is caught', () => {
+    const d = liveDevice(() => '2.1.1.0', { now: 4, start: 4, loop: 1, loopStart: 0, loopLength: 32 });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 1440);
+    clock.ms += 120;
+    tick(d.g, 2, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('count-in from a start marker mid-bar: the first real tick is kept (1 bar, Rate 1/4)', () => {
+    const d = liveDevice(() => '3.3.2.0', { now: 9.25, start: 9.25 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 2375; // the count-in bar, then to Play's first step
+    d.g.pos(3, 4, 0, RES, 120, 4, 4);
+    clock.ms += 500;
+    d.g.pos(4, 1, 0, RES, 120, 4, 4);
+    expect(steps(d.outlets)).toEqual([3, 4]);
   });
 
   it('Stop clears the Play position', () => {
