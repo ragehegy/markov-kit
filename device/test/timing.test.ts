@@ -905,7 +905,7 @@ describe('clock: review round 8', () => {
 
 describe('clock: a stale first tick after Play (seen in Live)', () => {
   /** A device with a fake is_playing observer whose Live reports `at` as the song position. */
-  function liveDevice(at: () => unknown) {
+  function liveDevice(at: () => unknown, beats: { now: number; start: number } = { now: 0, start: 0 }) {
     const watchers: { cb: (a: unknown[]) => void; property: string }[] = [];
     function LiveAPI(this: Record<string, unknown>, a: unknown, path?: string) {
       if (typeof a === 'function') {
@@ -914,7 +914,7 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
         Object.defineProperty(this, 'property', { set: (p: string) => (w.property = p), get: () => w.property });
       }
       this.path = path ?? a;
-      this.get = () => [];
+      this.get = (p: string) => (p === 'current_song_time' ? [beats.now] : p === 'start_time' ? [beats.start] : []);
       this.getcount = () => 0;
       this.call = (fn: string) => (fn === 'get_current_beats_song_time' ? at() : undefined);
       this.id = 0;
@@ -996,7 +996,7 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     d.g.rate(4);
     d.play();
     clock.ms += 6;
-    d.g.pos(1, 5, 0, RES, 120, 5, 8); // stale
+    d.g.pos(2, 2, 0, RES, 120, 5, 8); // stale
     clock.ms += 494;
     d.g.pos(1, 3, 0, RES, 120, 5, 8); // 480: step 1
     expect(steps(d.outlets)).toEqual([1]);
@@ -1021,6 +1021,68 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     clock.ms += 115;
     tick(d.g, 2, 240);
     expect(steps(d.outlets)).toEqual([15, 2]); // step 18 of a 16-step pattern
+  });
+
+  it('a Play position from before Play (where Stop left it) is not trusted', () => {
+    // Seen in Live: the callback read 1.2.4 while Play started at 1.1.1.
+    const d = liveDevice(() => '1.2.4.19', { now: 1.75, start: 0 });
+    d.play();
+    clock.ms += 3;
+    tick(d.g, 1, 0);
+    clock.ms += 125;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('Play from a start marker after where Stop left the playhead: the real first tick is kept', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 16 });
+    d.play();
+    clock.ms += 3;
+    tick(d.g, 5, 0);
+    clock.ms += 125;
+    tick(d.g, 5, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('an unreadable start_time skips the check', () => {
+    const d = liveDevice(() => '1.1.1.0', { now: Number.NaN, start: 0 });
+    d.play();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+
+  it('a stale tick behind Play (1.4.1 for a Play from 2.1.1) is caught', () => {
+    const d = liveDevice(() => '2.1.1.0');
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 1440); // stale, behind Play
+    clock.ms += 120;
+    tick(d.g, 2, 120);
+    clock.ms += 125;
+    tick(d.g, 2, 240);
+    expect(steps(d.outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('Play mid-step at a coarse Rate counts lateness from the first step, not from Play (stale tick)', () => {
+    const d = liveDevice(() => '3.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 455; // 0.75 step at 100 BPM to the first step, plus latency
+    d.g.pos(3, 4, 0, RES, 100, 4, 4); // stale
+    clock.ms += 600;
+    d.g.pos(3, 3, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('Play mid-step at a coarse Rate: a real first tick plays the step after Play, then on', () => {
+    const d = liveDevice(() => '3.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 455;
+    d.g.pos(3, 2, 0, RES, 100, 4, 4);
+    clock.ms += 600;
+    d.g.pos(3, 3, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
   });
 
   it('Stop clears the Play position', () => {

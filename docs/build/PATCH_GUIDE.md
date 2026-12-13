@@ -155,11 +155,16 @@ js out3 ────────────────────────
    tick up to a quarter step early plays the step it is about to be, a repeat
    plays nothing. Stop and Play come from a `LiveAPI` observer on `live_set
    is_playing` inside the js (its call at set-up is ignored): Stop clears the
-   clock, Play notes the time and Live's position (`get_current_beats_song_time`).
-   [transport] sometimes reports a stale position on the first tick after Play
-   (seen in Live: 1.4.1 for a Play from 1.1.1): a first tick more than a step and
-   a half ahead of Play's position moved on by the time since is moved to where a
-   real first tick would be (the first step at or after Play, plus whole late steps). If the first tick after Play arrives a step or more
+   clock, Play notes the time and Live's position (`get_current_beats_song_time`),
+   trusted only when `current_song_time` is within a quarter beat of `start_time`
+   (the callback can still read where Stop left the playhead). [transport]
+   sometimes reports a stale position on the first tick after Play (seen in Live:
+   1.4.1 for a Play from 1.1.1): a first tick more than a step and a half ahead of
+   Play's first step (the first step at or after Play) moved on by the time since,
+   or that far behind it and not on a bar line (a loop wrap lands on one), is moved
+   to where a real first tick would be (Play's first step plus whole late steps).
+   Lateness is counted from Play's first step, so a Play mid-step at a coarse Rate
+   starts on the next step. If the first tick after Play arrives a step or more
    later than that (and more than 30 ms, for observer and audio latency), it
    plays the step Play started on (measured in time, not position, so meter
    history can't mislead it). A first tick about a whole bar or more after Play
@@ -177,9 +182,9 @@ js out3 ────────────────────────
 
    Known limits: a loop one step long plays its step once (every pass looks like a
    repeat); a stale first tick is caught only when the Play callback comes before
-   it, it is ahead of Play, and by more than a step and a half (else it plays its
-   step and the next real tick starts over), and Play's position is read in the
-   first tick's meter; a first tick late past a bar line with a
+   it, Live's position at Play is where Play starts, and it is more than a step
+   and a half off (else it plays its step and the next real tick starts over),
+   and Play's position is read in the first tick's meter; a first tick late past a bar line with a
    different meter takes the bar before as the current meter; a jump ahead over
    meter changes counts the skipped bars in the current meter (it lands on the
    bar grid); a Play callback that itself arrives late shortens the catch-up; a
@@ -189,7 +194,8 @@ js out3 ────────────────────────
    as on time (30 ms latency allowance); in a bar one step long (1/4 at Rate 1/4)
    a first tick one step late reads as a count-in; a tick more than 0.4 of a step
    early in mid-bar is taken as a repeat (that one step is lost, the grid holds);
-   Play mid-step with snap off can start a step later; an early tick at the line
+   Play mid-step with snap off can start a step later when Live's position at
+   Play is not known; an early tick at the line
    after a bar cut half a step off the grid (an 8th short at Rate 1/4) loses a
    step; x/16 meters at Rate 1/4 (bar line a quarter step on) lose a step at
    each bar line; with a
