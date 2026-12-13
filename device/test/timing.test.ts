@@ -1169,11 +1169,11 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     const d = liveDevice(() => '4.4.3.48', { now: 15.6, start: 15.6, loop: 1, loopStart: 0, loopLength: 16 });
     d.g.rate(32);
     d.play();
-    d.g.rate(4);
+    d.g.rate(8);
     clock.ms += 200;
     d.g.pos(1, 1, 0, RES, 120, 4, 4); // wrapped to the loop start
-    clock.ms += 500;
-    d.g.pos(1, 2, 0, RES, 120, 4, 4);
+    clock.ms += 250;
+    d.g.pos(1, 1, 240, RES, 120, 4, 4);
     expect(steps(d.outlets)).toEqual([0, 1]);
   });
 

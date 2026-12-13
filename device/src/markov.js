@@ -2792,28 +2792,25 @@ function isArray(v) {
   return Object.prototype.toString.call(v) === "[object Array]";
 }
 
-/** Live's beats song time as [bar, beat, sixteenth]: separate numbers, or "b.b.s.t" text. */
+/**
+ * Live's beats song time as [bar, beat, sixteenth, ticks]: separate numbers, or "b.b.s.t"
+ * text (ticks 0 when missing).
+ */
 function clockParseSongTime(raw) {
   if (isArray(raw)) {
     var nums = [];
     for (var i = 0; i < raw.length; i++) {
       if (typeof raw[i] === "number") nums.push(raw[i]);
     }
-    if (nums.length >= 3 && nums.length === raw.length) return [toInt(nums[0], 0), toInt(nums[1], 0), toInt(nums[2], 0)];
+    if (nums.length >= 3 && nums.length === raw.length) return [toInt(nums[0], 0), toInt(nums[1], 0), toInt(nums[2], 0), Math.max(0, toNum(nums[3], 0))];
     raw = raw.join(" ");
   }
-  var found = String(raw).match(/-?\d+\.\d+\.\d+/g);
+  var found = String(raw).match(/-?\d+\.\d+\.\d+(\.\d+)?/g);
   if (!found) return null;
   var parts = found[found.length - 1].split(".");
-  return [toInt(parts[0], 0), toInt(parts[1], 0), toInt(parts[2], 0)];
+  return [toInt(parts[0], 0), toInt(parts[1], 0), toInt(parts[2], 0), Math.max(0, toNum(parts[3], 0))];
 }
 
-/**
- * The first tick after Play, checked against Live's position at Play moved on by the time
- * since: [transport] sometimes reports a stale position on the first tick (seen in Live:
- * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half ahead of where it
- * should be is moved to where a real first tick would be. Returns [bar, inBar].
- */
 /**
  * A first tick `lateMs` after Play (from Play's first step) that is a bar or more late,
  * give or take a late callback (half a step, at most 60 ms in bars under two steps), comes
@@ -2825,13 +2822,20 @@ function clockCountIn(lateMs, barTicks, stepTicks) {
   return lateMs + CLOCK_SLACK_MS >= barMs - allowMs;
 }
 
+/**
+ * The first tick after Play, checked against Live's position at Play moved on by the time
+ * since: [transport] sometimes reports a stale position on the first tick (seen in Live:
+ * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half ahead of where it
+ * should be is moved to where a real first tick would be. Returns [bar, inBar].
+ */
 function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   if (dev.lastTicks >= 0 || dev.playMs < 0) return [bar, inBar];
   if (!dev.playAt) {
     setDev({ playGapMs: 0 });
     return [bar, inBar];
   }
-  var playIn = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4);
+  // Live's ticks count 60 to a sixteenth (every value in the Live logs is under 60).
+  var playIn = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4) + Math.min(59, dev.playAt[3] || 0) * (CLOCK_RES / 240);
   // The first step at or after Play (each bar starts its own grid: at most the bar line).
   var first = Math.min(barTicks, Math.ceil(playIn / stepTicks - 1e-6) * stepTicks);
   var gapMs = ((first - playIn) / stepTicks) * stepMs();
