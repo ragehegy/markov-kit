@@ -903,6 +903,73 @@ describe('clock: review round 8', () => {
   });
 });
 
+describe('clock: a stale first tick after Play (seen in Live)', () => {
+  /** A device with a fake is_playing observer whose Live reports `at` as the song position. */
+  function liveDevice(at: () => unknown) {
+    const watchers: { cb: (a: unknown[]) => void; property: string }[] = [];
+    function LiveAPI(this: Record<string, unknown>, a: unknown, path?: string) {
+      if (typeof a === 'function') {
+        const w = { cb: a as (x: unknown[]) => void, property: '' };
+        watchers.push(w);
+        Object.defineProperty(this, 'property', { set: (p: string) => (w.property = p), get: () => w.property });
+      }
+      this.path = path ?? a;
+      this.get = () => [];
+      this.getcount = () => 0;
+      this.call = (fn: string) => (fn === 'get_current_beats_song_time' ? at() : undefined);
+      this.id = 0;
+    }
+    const d = loadMaxJs({ globals: { LiveAPI, Date: FakeDate } });
+    d.g.loaded();
+    d.g.steps(16);
+    d.g.regenerate();
+    d.outlets.length = 0;
+    const w = watchers.find((x) => x.property === 'is_playing')!;
+    return { ...d, play: () => w.cb(['is_playing', 1]), stop: () => w.cb(['is_playing', 0]) };
+  }
+  const tick = (g: ReturnType<typeof device>['g'], bar: number, t: number) =>
+    g.pos(bar, 1 + Math.floor(t / RES), t % RES, RES, 120, 4, 4);
+
+  it('Play from 1.1.1, first tick reports 1.4.1, then 1.1.2: plays step 1 first (the log)', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 116;
+    tick(d.g, 1, 120);
+    clock.ms += 125;
+    tick(d.g, 1, 240);
+    expect(steps(d.outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('a first tick at the Play position is used as is', () => {
+    const d = liveDevice(() => ['5.3.1.0']);
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 5, 960);
+    clock.ms += 125;
+    tick(d.g, 5, 1080);
+    expect(steps(d.outlets)).toEqual([8, 9]);
+  });
+
+  it('a first tick late by its own time is not stale: the late catch-up still plays Play\'s step', () => {
+    const d = liveDevice(() => '5.1.1.0');
+    d.play();
+    clock.ms += 312; // 2.5 steps late
+    tick(d.g, 5, 300);
+    clock.ms += 63;
+    tick(d.g, 5, 360);
+    expect(steps(d.outlets)).toEqual([0, 3]);
+  });
+
+  it('an unreadable Play position skips the check', () => {
+    const d = liveDevice(() => 'nonsense');
+    d.play();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+});
+
 describe('note output', () => {
   function stepLengthMs(bpm: number, division = 16) {
     return (60000 / bpm) * (4 / division);

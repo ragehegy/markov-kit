@@ -538,6 +538,7 @@ function defaultDev() {
     lastTicks: -1, // song position (ticks) of the last clock tick; -1 = stopped
     originTicks: 0, // song position (ticks) of the bar where playback started
     playMs: -1, // clock time of Live's Play, until the first tick
+    playAt: null, // Live's song position at Play: [bar, beat, sixteenth], or null if unknown
     frameBar: 0, // Live's bar number of the last tick
     frameBarStart: 0, // where that bar starts in the clock's frame (ticks)
     frameBarTicks: 0, // and its length
@@ -2117,7 +2118,7 @@ function loaded() {
  * Playback state (ready, tempo, clock position) is kept so the device keeps playing.
  */
 function init() {
-  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, lastLead: dev.lastLead, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
+  var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, playAt: dev.playAt, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, lastLead: dev.lastLead, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2585,6 +2586,9 @@ function pos(bars, beats, units, resolution, tempo, tsnum, tsden) {
   var bar = toInt(bars, 1);
   if (bar < 1) return; // Live's count-in (bars before 1): the song has not started
   var inBar = Math.max(0, (toNum(beats, 1) - 1) * beatTicks + toNum(units, 0));
+  var at = clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks);
+  bar = at[0];
+  inBar = at[1];
   var barStart = 0; // stopped, or a jump back to an earlier bar: a fresh frame
   var jumpBack = dev.lastTicks >= 0 && bar < dev.frameBar;
   if (dev.lastTicks >= 0 && bar === dev.frameBar) barStart = dev.frameBarStart;
@@ -2727,13 +2731,46 @@ function clockStart(total, barStart, barTicks, stepTicks) {
 function transportChanged(on) {
   clockLog("transport", [on ? 1 : 0]);
   if (!on) {
-    setDev({ lastTicks: -1, lastAbsStep: -1, playMs: -1 });
+    setDev({ lastTicks: -1, lastAbsStep: -1, playMs: -1, playAt: null });
     return;
   }
   // Already playing (the callback came after the first tick): keep going. A tick older than
   // that is a stray one from before the Stop: start over.
   if (dev.lastTicks >= 0 && clockNow() - dev.lastTickMs < 2 * stepMs()) return;
-  setDev({ lastTicks: -1, lastAbsStep: -1, playMs: clockNow() });
+  setDev({ lastTicks: -1, lastAbsStep: -1, playMs: clockNow(), playAt: clockPlayAt() });
+}
+
+/** Live's song position now, as [bar, beat, sixteenth] (meter-aware), or null. */
+function clockPlayAt() {
+  if (!transportWatcher || typeof transportWatcher.call !== "function") return null;
+  var raw;
+  try {
+    raw = transportWatcher.call("get_current_beats_song_time");
+  } catch (e) {
+    return null;
+  }
+  var parts = String(raw instanceof Array ? raw.join(" ") : raw).replace(/[^0-9.\-]/g, "").split(".");
+  if (parts.length < 3) return null;
+  var at = [toInt(parts[0], 0), toInt(parts[1], 0), toInt(parts[2], 0)];
+  return at[0] >= 1 && at[1] >= 1 && at[2] >= 1 ? at : null;
+}
+
+/**
+ * The first tick after Play, checked against Live's position at Play moved on by the time
+ * since: [transport] sometimes reports a stale position on the first tick (seen in Live:
+ * 1.4.1 for a Play from 1.1.1). A tick more than a step and a half off is taken to be at
+ * the expected position. Returns [bar, inBar].
+ */
+function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
+  if (dev.lastTicks >= 0 || dev.playMs < 0 || !dev.playAt) return [bar, inBar];
+  var elapsed = Math.max(0, clockNow() - dev.playMs) / stepMs() * stepTicks;
+  var expected = (dev.playAt[1] - 1) * beatTicks + (dev.playAt[2] - 1) * (CLOCK_RES / 4) + elapsed;
+  var off = (bar - dev.playAt[0]) * barTicks + inBar - expected;
+  if (Math.abs(off) <= Math.max(1.5 * stepTicks, 1.5 * (CLOCK_RES / 4))) return [bar, inBar];
+  var fixed = [dev.playAt[0], Math.round(expected)];
+  while (fixed[1] >= barTicks) fixed = [fixed[0] + 1, fixed[1] - barTicks];
+  clockLog("stale", [bar, inBar, fixed[0], fixed[1]]);
+  return fixed;
 }
 
 function clockNow() {
