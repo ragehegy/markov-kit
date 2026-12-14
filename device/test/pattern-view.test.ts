@@ -89,6 +89,32 @@ describe('pattern view drawing', () => {
   });
 });
 
+describe('pattern view: note names', () => {
+  const named = (name: string) => model(16, [{ name, color: 0, cells: 'x'.repeat(16) }]);
+  const label = (g: ReturnType<typeof recorder>['g'], ops: ReturnType<typeof recorder>['ops'], name: string) => {
+    api.draw(g, named(name), -1, W, H);
+    return ops.find((o) => o.op === 'text' && o.args[0] === 4)!.args[2];
+  };
+
+  it('shows a six-letter name like KickTL in full', () => {
+    const { g, ops } = recorder();
+    expect(label(g, ops, 'KickTL')).toBe('KickTL');
+  });
+
+  it('cuts a long name to what fits the label column, measured in Max', () => {
+    const { g, ops } = recorder();
+    const measured = { ...g, text_measure: (s: string) => [s.length * 6, 9] };
+    const shown = label(measured, ops, 'ClosedHat');
+    expect(shown).toBe('Close');
+    expect(shown.length * 6).toBeLessThanOrEqual(api.layout(named('x'), -1, W, H).gridX - 4 - 2);
+  });
+
+  it('keeps at least one letter however narrow', () => {
+    const { g, ops } = recorder();
+    expect(label({ ...g, text_measure: () => [99, 9] }, ops, 'Kick')).toBe('K');
+  });
+});
+
 describe('pattern view: rule rings and clicks (Rules page)', () => {
   const view = () => FOUR;
   const ruleModel = (strong: boolean) => ({ ...view(), rule: { row: 1, steps: [4, 12], strong } });

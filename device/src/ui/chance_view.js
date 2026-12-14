@@ -113,6 +113,13 @@ function textWidth(g, s) {
   return s.length * 5;
 }
 
+/** The longest start of the name that fits maxW pixels (at least one letter). */
+function fitName(g, name, maxW) {
+  var s = String(name);
+  while (s.length > 1 && textWidth(g, s) > maxW) s = s.slice(0, -1);
+  return s;
+}
+
 function initial(row) {
   return row.isRest ? "–" : String(row.name).charAt(0);
 }
@@ -150,7 +157,7 @@ function draw(g, v, sel, w, h) {
     g.select_font_face(r === sel ? FONT_BOLD : FONT);
     setColor(g, r === sel ? COLORS.selected : COLORS.text);
     g.move_to(2, baseline);
-    g.show_text(String(row.name).slice(0, 5));
+    g.show_text(fitName(g, row.name, BAR_X - 4));
     g.select_font_face(FONT);
     var segs = segments(row.weights, barW);
     for (var j = 0; j < segs.length; j++) {

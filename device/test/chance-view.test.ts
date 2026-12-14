@@ -76,6 +76,16 @@ describe('chance view drawing', () => {
     expect(kick.color.slice(0, 3)).toEqual([1, 1, 1]);
     expect(ops.some((o) => o.op === 'text' && String(o.args[2]).startsWith('After Kick'))).toBe(true);
   });
+
+  it('shows a six-letter name like KickTL in full and cuts longer ones to fit', () => {
+    const { g, ops } = recorder();
+    const m = model();
+    const v = { rows: m.rows.map((r, i) => (i === 1 ? { ...r, name: 'KickTL' } : i === 2 ? { ...r, name: 'ClosedHat' } : r)) };
+    api.draw({ ...g, text_measure: (s: string) => [s.length * 5, 9] }, v, 0, W, H);
+    const names = ops.filter((o) => o.op === 'text' && o.args[0] === 2).map((o) => o.args[2]);
+    expect(names).toContain('KickTL');
+    expect(names).toContain('Closed');
+  });
 });
 
 describe('chance view mouse', () => {
