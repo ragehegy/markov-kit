@@ -1227,6 +1227,17 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([0, 1]);
   });
 
+  it('a true Play a few ticks past a step: a real first tick on the next step is not late (1/8, 100 BPM)', () => {
+    const d = liveDevice(() => [1, 1, 1, 32], { now: 0.125, start: 0 }); // 4 ticks past, read 75 ms on
+    d.g.rate(8);
+    d.play();
+    clock.ms += 220; // the step at 240 is 295 ms after Play, 220 after the callback
+    d.g.pos(1, 1, 240, RES, 100, 4, 4);
+    clock.ms += 300;
+    d.g.pos(1, 2, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
   it('Stop clears the Play position', () => {
     const d = liveDevice(() => '1.1.1.0');
     d.play();

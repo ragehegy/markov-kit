@@ -2846,7 +2846,7 @@ function clockFirstTickAt(bar, inBar, beatTicks, barTicks, stepTicks) {
   // The first step at or after Play (each bar starts its own grid: at most the bar line).
   // A few ticks of rounding (Live's ticks are 2 of ours) still count as on the step.
   var first = Math.min(barTicks, Math.ceil((playIn - CLOCK_PLAY_SLOP) / stepTicks) * stepTicks);
-  var gapMs = ((first - playIn) / stepTicks) * stepMs();
+  var gapMs = (Math.max(0, first - playIn) / stepTicks) * stepMs(); // none when slop moved first back
   setDev({ playGapMs: gapMs });
   var lateMs = Math.max(0, clockNow() - dev.playMs - gapMs);
   var off = (bar - dev.playAt[0]) * barTicks + inBar - first - (lateMs / stepMs()) * stepTicks;
