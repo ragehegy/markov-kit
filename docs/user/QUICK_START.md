@@ -81,8 +81,8 @@ rest and start note). Only one shows at a time.
 
 Seed Runner plays MIDI notes, so any instrument works. Put it in front of a synth instead of a
 Drum Rack, then open **Edit** > **Map** and set each note's **Note** to a pitch that suits the
-sound (for example C3, D#3, G3 and A#3). Rename the notes if you like. **Follow Rack** has nothing to follow without a Drum Rack, so the notes stay where you
-set them.
+sound (for example C3, D#3, G3 and A#3). Rename the notes if you like. **Follow Rack** has
+nothing to follow without a Drum Rack, so the notes stay where you set them.
 
 ## Next
 
