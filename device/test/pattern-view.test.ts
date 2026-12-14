@@ -110,7 +110,7 @@ describe('pattern view: note names', () => {
   });
 
   it('falls back to about 5 px a letter when Max gives no usable width', () => {
-    for (const bad of [undefined, [NaN, 9], []]) {
+    for (const bad of [undefined, [NaN, 9], [], ['12', 9]]) {
       const { g, ops } = recorder();
       expect(label({ ...g, text_measure: () => bad }, ops, 'KickTL')).toBe('KickTL');
     }

@@ -110,7 +110,7 @@ function segmentLabel(row, weights, k) {
 /** Text width: mgraphics measures it in Max; elsewhere about 5 px a character at 9 px. */
 function textWidth(g, s) {
   var m = g.text_measure ? g.text_measure(s) : null;
-  return m && isFinite(m[0]) ? m[0] : s.length * 5;
+  return m && typeof m[0] === "number" && isFinite(m[0]) ? m[0] : s.length * 5;
 }
 
 /** The longest start of the name that fits maxW pixels (at least one letter). */
