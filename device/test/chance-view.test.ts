@@ -80,11 +80,18 @@ describe('chance view drawing', () => {
   it('shows a six-letter name like KickTL in full and cuts longer ones to fit', () => {
     const { g, ops } = recorder();
     const m = model();
-    const v = { rows: m.rows.map((r, i) => (i === 1 ? { ...r, name: 'KickTL' } : i === 2 ? { ...r, name: 'ClosedHat' } : r)) };
+    const v = { rows: m.rows.map((r, i) => (i === 0 ? { ...r, name: 'KickTL' } : i === 2 ? { ...r, name: 'ClosedHat' } : r)) };
     api.draw({ ...g, text_measure: (s: string) => [s.length * 5, 9] }, v, 0, W, H);
     const names = ops.filter((o) => o.op === 'text' && o.args[0] === 2).map((o) => o.args[2]);
     expect(names).toContain('KickTL');
     expect(names).toContain('Closed');
+  });
+
+  it('fits names with the same rule as the pattern, at least one letter', () => {
+    const { g } = recorder();
+    expect(api.fitName({ ...g, text_measure: (s: string) => [s.length * 6, 9] }, 'ClosedHat', 34)).toBe('Close');
+    expect(api.fitName({ ...g, text_measure: () => [NaN, 9] }, 'KickTL', 34)).toBe('KickTL');
+    expect(api.fitName({ ...g, text_measure: () => [99, 9] }, 'Kick', 34)).toBe('K');
   });
 });
 

@@ -106,7 +106,14 @@ describe('pattern view: note names', () => {
     const measured = { ...g, text_measure: (s: string) => [s.length * 6, 9] };
     const shown = label(measured, ops, 'ClosedHat');
     expect(shown).toBe('Close');
-    expect(shown.length * 6).toBeLessThanOrEqual(api.layout(named('x'), -1, W, H).gridX - 4 - 2);
+    expect(shown.length * 6).toBeLessThanOrEqual(31); // LABEL_W - 3
+  });
+
+  it('falls back to about 5 px a letter when Max gives no usable width', () => {
+    for (const bad of [undefined, [NaN, 9], []]) {
+      const { g, ops } = recorder();
+      expect(label({ ...g, text_measure: () => bad }, ops, 'KickTL')).toBe('KickTL');
+    }
   });
 
   it('keeps at least one letter however narrow', () => {
