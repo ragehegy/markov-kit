@@ -19,7 +19,7 @@ outlets = 1;
 var SIDES_H = 11; // "Playing now ↓ · Plays next →" line (v0.2.0 design, 1a)
 var PLAYS_NEXT_X = 72; // after "Playing now ↓" (about 55 px at 8 px), so the two never touch
 var TOP = SIDES_H + 2;
-var NAME_W = 30;
+var NAME_W = 34; // room for six-letter names like "KickTL", bold too
 var BAR_X = NAME_W + 4;
 var GAP = 2;
 var MAX_ROW = 16;
@@ -109,8 +109,15 @@ function segmentLabel(row, weights, k) {
 
 /** Text width: mgraphics measures it in Max; elsewhere about 5 px a character at 9 px. */
 function textWidth(g, s) {
-  if (g.text_measure) return g.text_measure(s)[0];
-  return s.length * 5;
+  var m = g.text_measure ? g.text_measure(s) : null;
+  return m && typeof m[0] === "number" && isFinite(m[0]) ? m[0] : s.length * 5;
+}
+
+/** The longest start of the name that fits maxW pixels (at least one letter). */
+function fitName(g, name, maxW) {
+  var s = String(name);
+  while (s.length > 1 && textWidth(g, s) > maxW) s = s.slice(0, -1);
+  return s;
 }
 
 function initial(row) {
@@ -150,7 +157,7 @@ function draw(g, v, sel, w, h) {
     g.select_font_face(r === sel ? FONT_BOLD : FONT);
     setColor(g, r === sel ? COLORS.selected : COLORS.text);
     g.move_to(2, baseline);
-    g.show_text(String(row.name).slice(0, 5));
+    g.show_text(fitName(g, row.name, BAR_X - 4));
     g.select_font_face(FONT);
     var segs = segments(row.weights, barW);
     for (var j = 0; j < segs.length; j++) {
@@ -266,6 +273,7 @@ function ondrag(x, y, but) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    fitName: fitName,
     rowHeight: rowHeight,
     segments: segments,
     segmentAt: segmentAt,

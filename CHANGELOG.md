@@ -5,6 +5,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
 ### Added
 
 - **Using it with a synth:** a new Quick start section and FAQ entry. A few leftover "drum"
@@ -16,6 +18,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- **Note names show in full in the pattern.** A six-letter name like "KickTL" read "KickT";
+  the pattern and the Chance tab now show as much of each name as fits.
 - **The Seed label and the Rate menu show in full.** They read "See" and "1..." at Live's
   default size; now "Seed" and "1/16".
 - **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every

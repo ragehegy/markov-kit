@@ -43,7 +43,7 @@ var COLORS = {
 
 var PAD = 4;
 var HEADER = 9;
-var LABEL_W = 30;
+var LABEL_W = 34; // room for six-letter names like "KickTL"
 var GAP = 1;
 var MAX_ROW = 18;
 var MAX_SHOWN = 32;
@@ -121,6 +121,19 @@ function text(g, c, alpha, x, y, s) {
   g.show_text(s);
 }
 
+/** Text width: mgraphics measures it in Max; elsewhere about 5 px a character at 9 px. */
+function textWidth(g, s) {
+  var m = g.text_measure ? g.text_measure(s) : null;
+  return m && typeof m[0] === "number" && isFinite(m[0]) ? m[0] : s.length * 5;
+}
+
+/** The longest start of the name that fits maxW pixels (at least one letter). */
+function fitName(g, name, maxW) {
+  var s = String(name);
+  while (s.length > 1 && textWidth(g, s) > maxW) s = s.slice(0, -1);
+  return s;
+}
+
 function cellBase(step, head) {
   if (step === head) return COLORS.playhead;
   return step % 4 === 0 ? COLORS.beat : COLORS.empty;
@@ -129,7 +142,7 @@ function cellBase(step, head) {
 function drawRow(g, L, row, r, head, alpha) {
   var y = L.gridY + r * (L.rowH + GAP);
   var color = DRUM_COLORS[row.color % DRUM_COLORS.length];
-  text(g, color, alpha, PAD, y + Math.min(L.rowH, 12) - 2, String(row.name).slice(0, 5));
+  text(g, color, alpha, PAD, y + Math.min(L.rowH, 12) - 2, fitName(g, row.name, LABEL_W - 3));
   for (var i = 0; i < L.page.shown; i++) {
     var step = L.page.start + i;
     var x = L.gridX + i * (L.cellW + GAP);
@@ -233,5 +246,5 @@ function msg_int(i) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { layout: layout, pageFor: pageFor, cellAt: cellAt, draw: draw, DRUM_COLORS: DRUM_COLORS, COLORS: COLORS };
+  module.exports = { fitName: fitName, layout: layout, pageFor: pageFor, cellAt: cellAt, draw: draw, DRUM_COLORS: DRUM_COLORS, COLORS: COLORS };
 }
