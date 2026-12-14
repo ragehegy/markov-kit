@@ -44,8 +44,8 @@ export const CONTROLS = {
   Seeded: [8, 52, 68, 16],
   Regenerate: [8, 72, 40, 16],
   'Auto Regen': [52, 72, 24, 16],
-  Steps: [8, 103, 32, 16],
-  Rate: [44, 103, 32, 16],
+  Steps: [8, 103, 28, 16], // 3 digits (512) fit
+  Rate: [38, 103, 38, 16], // 38 wide so "1/16" shows in full, not "1..."
   Write: [8, 149, 40, 14],
   Clip: [52, 149, 24, 14],
   // Feel column (85-176)
@@ -196,9 +196,9 @@ export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [4, 33, 20, 14] },
-  { id: 'steps', page: null, text: 'Steps', rect: [6, 90, 34, 12], size: 8 },
-  { id: 'rate', page: null, text: 'Rate', rect: [42, 90, 34, 12], size: 8 },
+  { id: 'seed', page: null, text: 'Seed', rect: [0, 34, 24, 12], size: 8 }, // size 8 like Steps/Rate, so it shows in full
+  { id: 'steps', page: null, text: 'Steps', rect: [6, 90, 30, 12], size: 8 },
+  { id: 'rate', page: null, text: 'Rate', rect: [36, 90, 40, 12], size: 8 },
   // Clip output message line, filled and shown by markov.js in Clip mode
   { id: 'clipmsg', page: null, text: '', rect: [8, 125, 68, 20], size: 8 },
   // Chance page

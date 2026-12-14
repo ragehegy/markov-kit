@@ -27,13 +27,13 @@ Here's the factory Kick row:
 
 So after a kick: 5% another kick, 20% snare, 25% hats, 20% perc, 30% silence. Each row adds up
 to 1 (100%). If the numbers don't add up, the device scales the row for you; the
-balance between the numbers is what counts. **Even out** writes the scaled numbers back.
+balance between the numbers is what counts. **Normalize** writes the scaled numbers back.
 On the device, each row is one bar on the **Chance** tab: the Kick bar is this row, drawn as
 coloured segments as wide as each chance.
 
 ### Walking the chain
 
-Step 1 plays Kick (the **Start** drum). For step 2, roll the Kick die: say it lands on Snare.
+Step 1 plays Kick (the **Start** note). For step 2, roll the Kick die: say it lands on Snare.
 For step 3, roll the Snare die. And so on for every step. The pattern view shows the result.
 
 ## The seed: making randomness repeatable
@@ -50,14 +50,14 @@ working copy, adjusts it, and rolls:
 
 ```
 your matrix
-  -> Repeats      makes "same drum again" more or less likely (up to 8x)
+  -> Repeats      makes "same note again" more or less likely (up to 8x)
   -> Busy         makes the Rest state less or more likely (up to 8x)
-  -> Rules        boost or block chosen drums on chosen steps
+  -> Rules        boost or block chosen notes on chosen steps
   -> roll the die for this step
 ```
 
 Then, as a separate pass, **Rolls** decide which hits get extra roll hits. That pass uses its
-own dice, so moving a roll slider never changes which drums play.
+own dice, so moving a roll slider never changes which notes play.
 
 ## Why a Markov chain sounds musical
 

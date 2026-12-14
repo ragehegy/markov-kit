@@ -23,6 +23,11 @@ been tested; if you try another setup, please send a
 **Live Intro or Lite?**
 No. They can't run Max for Live devices.
 
+**Can I use it with a synth?**
+Yes. Put Seed Runner in front of any instrument and set each note's pitch on the **Map** tab
+([With a synth](QUICK_START.md#with-a-synth)). The default notes are named and pitched for a
+Drum Rack (Kick on C1, Snare on D1...), so with a synth you'll want to change them.
+
 ## No sound or wrong sound
 
 **I press play and hear nothing.**
@@ -39,10 +44,11 @@ after Seed Runner, the notes follow its pads by name: if no pad's name matches t
 keeps its own pitch and its Note shows dim. In the **Map** tab, check the **Note** column
 against your Drum Rack's pads, or press **Reset** to map the factory notes again.
 
-**It plays the wrong drums.**
+**It plays the wrong notes.**
 With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick
-to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, or you
-use another instrument, turn **Follow Rack** off and change each **Note** in the **Map** tab.
+to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, turn
+**Follow Rack** off and change each **Note** in the **Map** tab. With a synth, see
+[Can I use it with a synth?](#requirements).
 Hover a pad in the Drum Rack to see its note.
 
 ## The pattern
