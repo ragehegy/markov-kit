@@ -9,10 +9,11 @@ Get a groove out of Seed Runner in about two minutes.
 
 ## What you need
 
-- **Ableton Live 11 Suite**, or **Live 11 Standard with the Max for Live add-on**.
+- **Ableton Live 11 or newer**: Suite, or Standard with the Max for Live add-on.
   Live Intro and Lite can't run Max for Live devices.
-- **macOS or Windows.** Tested on Live 11 on macOS; tried on Live 12 Suite on Windows 11
-  (see [Compatibility](COMPATIBILITY.md)).
+- **macOS.** Tested on Live 11 on macOS. Windows: v0.1.2 was tried on Live 12 Suite on
+  Windows 11 (ARM, in Parallels) and worked; Windows on a regular PC isn't tested yet (see
+  [Compatibility](COMPATIBILITY.md)).
 - A **Drum Rack** works out of the box. A synth works too: see
   [With a synth](#with-a-synth).
 
@@ -34,7 +35,7 @@ Get a groove out of Seed Runner in about two minutes.
    always sit to the left of the instrument; Live puts it there for you.
 3. Seed Runner reads the Drum Rack's pad names and gives each note its pad: Kick goes to
    the kick, Snare to the snare, and so on. If a pad's name doesn't say what it is, see
-   [It plays the wrong drums](FAQ.md#no-sound-or-wrong-sound).
+   [It plays the wrong notes](FAQ.md#no-sound-or-wrong-sound).
 
 ![Seed Runner in front of a Drum Rack (Garage Kit), factory state](../assets/quick-start-device.png)
 
@@ -80,8 +81,7 @@ rest and start note). Only one shows at a time.
 
 Seed Runner plays MIDI notes, so any instrument works. Put it in front of a synth instead of a
 Drum Rack, then open **Edit** > **Map** and set each note's **Note** to a pitch that suits the
-sound (for example C3, D#3, G3 and A#3). Rename the notes if you like: rules follow the new
-names. **Follow Rack** has nothing to follow without a Drum Rack, so the notes stay where you
+sound (for example C3, D#3, G3 and A#3). Rename the notes if you like. **Follow Rack** has nothing to follow without a Drum Rack, so the notes stay where you
 set them.
 
 ## Next

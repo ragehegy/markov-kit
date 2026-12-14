@@ -7,6 +7,8 @@ versions: [Semantic Versioning](https://semver.org).
 
 ### Added
 
+- **Using it with a synth:** a new Quick start section and FAQ entry. A few leftover "drum"
+  words in the docs now say "note".
 - **Six groove presets** next to DnB groove: **House**, **Trap**, **Jungle break**,
   **Lo-fi beat**, **Breakbeat** and **Half-time**. Each one is a starting groove, locked to a
   seed so it plays the same every time: press **New** for a variation, or open the Rules tab
@@ -16,8 +18,6 @@ versions: [Semantic Versioning](https://semver.org).
 
 - **The Seed label and the Rate menu show in full.** They read "See" and "1..." at Live's
   default size; now "Seed" and "1/16".
-- **Docs say "note" where they said drum**, and the Quick start and FAQ say how to use Seed
-  Runner with a synth.
 - **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every
   rule for that note (auto-map renames already kept them).
 - **"Never" rules hold when nothing else is left.** Where the rules ruled out every note the

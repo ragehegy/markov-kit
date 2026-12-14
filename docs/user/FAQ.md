@@ -44,10 +44,11 @@ after Seed Runner, the notes follow its pads by name: if no pad's name matches t
 keeps its own pitch and its Note shows dim. In the **Map** tab, check the **Note** column
 against your Drum Rack's pads, or press **Reset** to map the factory notes again.
 
-**It plays the wrong drums.**
+**It plays the wrong notes.**
 With a Drum Rack after Seed Runner on the same track, the notes follow the pads by name (Kick
-to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, or you
-use another instrument, turn **Follow Rack** off and change each **Note** in the **Map** tab.
+to a pad named Kick, BD or Bassdrum, and so on). If a pad's name doesn't say what it is, turn
+**Follow Rack** off and change each **Note** in the **Map** tab. With a synth, see
+[Can I use it with a synth?](#requirements).
 Hover a pad in the Drum Rack to see its note.
 
 ## The pattern
