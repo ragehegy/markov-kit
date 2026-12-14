@@ -903,6 +903,357 @@ describe('clock: review round 8', () => {
   });
 });
 
+describe('clock: a stale first tick after Play (seen in Live)', () => {
+  /** A device with a fake is_playing observer whose Live reports `at` as the song position. */
+  type Song = { now: number; start: number; loop?: number; loopStart?: number; loopLength?: number };
+  function liveDevice(at: () => unknown, beats: Song = { now: 0, start: 0 }) {
+    const song: Record<string, number> = {
+      current_song_time: beats.now,
+      start_time: beats.start,
+      loop: beats.loop ?? 0,
+      loop_start: beats.loopStart ?? 0,
+      loop_length: beats.loopLength ?? 16,
+    };
+    const watchers: { cb: (a: unknown[]) => void; property: string }[] = [];
+    function LiveAPI(this: Record<string, unknown>, a: unknown, path?: string) {
+      if (typeof a === 'function') {
+        const w = { cb: a as (x: unknown[]) => void, property: '' };
+        watchers.push(w);
+        Object.defineProperty(this, 'property', { set: (p: string) => (w.property = p), get: () => w.property });
+      }
+      this.path = path ?? a;
+      this.get = (p: string) => (p in song ? [song[p]] : []);
+      this.getcount = () => 0;
+      this.call = (fn: string) => (fn === 'get_current_beats_song_time' ? at() : undefined);
+      this.id = 0;
+    }
+    const d = loadMaxJs({ globals: { LiveAPI, Date: FakeDate } });
+    d.g.loaded();
+    d.g.steps(16);
+    d.g.regenerate();
+    d.outlets.length = 0;
+    const w = watchers.find((x) => x.property === 'is_playing')!;
+    return { ...d, play: () => w.cb(['is_playing', 1]), stop: () => w.cb(['is_playing', 0]) };
+  }
+  const tick = (g: ReturnType<typeof device>['g'], bar: number, t: number) =>
+    g.pos(bar, 1 + Math.floor(t / RES), t % RES, RES, 120, 4, 4);
+
+  it('Play from 1.1.1, first tick reports 1.4.1, then 1.1.2: plays step 1 first (the log)', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 116;
+    tick(d.g, 1, 120);
+    clock.ms += 125;
+    tick(d.g, 1, 240);
+    expect(steps(d.outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('a first tick at the Play position is used as is', () => {
+    const d = liveDevice(() => ['5.3.1.0']);
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 5, 960);
+    clock.ms += 125;
+    tick(d.g, 5, 1080);
+    expect(steps(d.outlets)).toEqual([8, 9]);
+  });
+
+  it('a first tick late by its own time is not stale: the late catch-up still plays Play\'s step', () => {
+    const d = liveDevice(() => '5.1.1.0');
+    d.play();
+    clock.ms += 312; // 2.5 steps late
+    tick(d.g, 5, 300);
+    clock.ms += 63;
+    tick(d.g, 5, 360);
+    expect(steps(d.outlets)).toEqual([0, 3]);
+  });
+
+  it('reads the position when Max returns it as separate numbers', () => {
+    const d = liveDevice(() => [1, 1, 1, 0]);
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440);
+    clock.ms += 116;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('takes the last bars.beats.sixteenths in a reply with other numbers', () => {
+    const d = liveDevice(() => 'id 3 1.1.1.0');
+    d.play();
+    clock.ms += 6;
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([0]);
+  });
+
+  it('latency at a fast Rate does not skip step 1 (1/32, 240 BPM, 29 ms)', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.g.rate(32);
+    d.play();
+    clock.ms += 29;
+    d.g.pos(1, 4, 0, RES, 240, 4, 4);
+    clock.ms += 31;
+    d.g.pos(1, 1, 60, RES, 240, 4, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('Play mid-step at a coarse Rate: the stale tick lands on the next step, as a real one would (5/8, 1/4)', () => {
+    const d = liveDevice(() => '1.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 6;
+    d.g.pos(2, 2, 0, RES, 120, 5, 8); // stale
+    clock.ms += 494;
+    d.g.pos(1, 3, 0, RES, 120, 5, 8); // 480: step 1
+    expect(steps(d.outlets)).toEqual([1]);
+  });
+
+  it('a first tick behind Play (loop wrap) is used as is', () => {
+    const d = liveDevice(() => '4.4.4.100', { now: 15.97, start: 15.97, loop: 1, loopStart: 0, loopLength: 16 });
+    d.g.rate(32);
+    d.play();
+    clock.ms += 20;
+    tick(d.g, 1, 0); // wrapped to the loop start
+    clock.ms += 62;
+    tick(d.g, 1, 60);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a late stale tick lands on the late step, carried into the next bar', () => {
+    const d = liveDevice(() => '1.4.4.0');
+    d.play();
+    clock.ms += 260; // 2 steps late
+    tick(d.g, 3, 960); // stale
+    clock.ms += 115;
+    tick(d.g, 2, 240);
+    expect(steps(d.outlets)).toEqual([15, 2]); // step 18 of a 16-step pattern
+  });
+
+  it('a Play position from before Play (where Stop left it) is not trusted', () => {
+    // Seen in Live: the callback read 1.2.4 while Play started at 1.1.1.
+    const d = liveDevice(() => '1.2.4.19', { now: 1.75, start: 0 });
+    d.play();
+    clock.ms += 3;
+    tick(d.g, 1, 0);
+    clock.ms += 125;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('Play from a start marker after where Stop left the playhead: the real first tick is kept', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 16 });
+    d.play();
+    clock.ms += 3;
+    tick(d.g, 5, 0);
+    clock.ms += 125;
+    tick(d.g, 5, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('an unreadable start_time skips the check', () => {
+    const d = liveDevice(() => '1.1.1.0', { now: Number.NaN, start: 0 });
+    d.play();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+
+  it('a stale tick behind Play (1.4.1 for a Play from 2.1.1) is caught', () => {
+    const d = liveDevice(() => '2.1.1.0');
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 1440); // stale, behind Play
+    clock.ms += 120;
+    tick(d.g, 2, 120);
+    clock.ms += 125;
+    tick(d.g, 2, 240);
+    expect(steps(d.outlets)).toEqual([0, 1, 2]);
+  });
+
+  it('Play mid-step at a coarse Rate counts lateness from the first step, not from Play (stale tick)', () => {
+    const d = liveDevice(() => '3.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 455; // 0.75 step at 100 BPM to the first step, plus latency
+    d.g.pos(3, 4, 0, RES, 100, 4, 4); // stale
+    clock.ms += 600;
+    d.g.pos(3, 3, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('Play mid-step at a coarse Rate: a real first tick plays the step after Play, then on', () => {
+    const d = liveDevice(() => '3.1.2.0');
+    d.g.rate(4);
+    d.play();
+    clock.ms += 455;
+    d.g.pos(3, 2, 0, RES, 100, 4, 4);
+    clock.ms += 600;
+    d.g.pos(3, 3, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('a loop start off the bar line: the wrapped first tick is used as is', () => {
+    const d = liveDevice(() => '2.1.4.10', { now: 4.77, start: 4.77, loop: 1, loopStart: 0.5, loopLength: 4.5 });
+    d.play();
+    clock.ms += 20;
+    tick(d.g, 1, 240); // wrapped to the loop start, 1.1.3
+    clock.ms += 105;
+    tick(d.g, 1, 360);
+    expect(steps(d.outlets)).toEqual([2, 3]);
+  });
+
+  it('a stale tick behind Play with the loop on but Play far from its end is caught', () => {
+    const d = liveDevice(() => '2.1.1.0', { now: 4, start: 4, loop: 1, loopStart: 0, loopLength: 32 });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 1440);
+    clock.ms += 120;
+    tick(d.g, 2, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('count-in from a start marker mid-bar: the first real tick is kept (1 bar, Rate 1/4)', () => {
+    const d = liveDevice(() => '3.3.2.0', { now: 9.25, start: 9.25 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 2375; // the count-in bar, then to Play's first step
+    d.g.pos(3, 4, 0, RES, 120, 4, 4);
+    clock.ms += 500;
+    d.g.pos(4, 1, 0, RES, 120, 4, 4);
+    expect(steps(d.outlets)).toEqual([3, 4]);
+  });
+
+  it('a stale tick behind Play on a bar line is caught with the loop off', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 9 });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 0); // stale, on a bar line
+    clock.ms += 120;
+    tick(d.g, 3, 600);
+    expect(steps(d.outlets)).toEqual([4, 5]);
+  });
+
+  it('an unreadable loop counts as a possible wrap: a tick behind Play is used as is', () => {
+    const d = liveDevice(() => '3.2.1.0', { now: 9, start: 9, loop: Number.NaN });
+    d.play();
+    clock.ms += 5;
+    tick(d.g, 1, 0);
+    expect(steps(d.outlets)).toEqual([0]);
+  });
+
+  it('a short bar (1/4 at Rate 1/4): a stale tick behind Play is caught until clockStart reads a count-in', () => {
+    const d = liveDevice(() => '3.1.1.0', { now: 2, start: 2 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 300; // under the count-in mark (bar 500 ms, less 60 ms allowance and 30 ms slack)
+    d.g.pos(1, 1, 0, RES, 120, 1, 4); // stale
+    expect(steps(d.outlets)).toEqual([0]);
+    clock.ms += 200;
+    d.g.pos(4, 1, 0, RES, 120, 1, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('count-in with Play in a short bar\'s last partial step: the first step is the bar line (3/8, 1/4)', () => {
+    const d = liveDevice(() => '3.3.2.0', { now: 7.25, start: 7.25 });
+    d.g.rate(4);
+    d.play();
+    clock.ms += 875; // the count-in bar (750 ms), then 125 ms to the bar line
+    d.g.pos(4, 1, 0, RES, 120, 3, 8);
+    clock.ms += 500;
+    d.g.pos(4, 3, 0, RES, 120, 3, 8);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a Rate change between Play and its first tick: the loop-end window uses the Rate now', () => {
+    const d = liveDevice(() => '4.4.3.48', { now: 15.6, start: 15.6, loop: 1, loopStart: 0, loopLength: 16 });
+    d.g.rate(32);
+    d.play();
+    d.g.rate(8);
+    clock.ms += 200;
+    d.g.pos(1, 1, 0, RES, 120, 4, 4); // wrapped to the loop start
+    clock.ms += 250;
+    d.g.pos(1, 1, 240, RES, 120, 4, 4);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('the playhead a few ticks past Play at the callback (1.1.1.008, as logged): a stale tick still plays step 1', () => {
+    const d = liveDevice(() => '1.1.1.008', { now: 0.033, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('the playhead a few ticks past Play at the callback: a real first tick plays step 1', () => {
+    const d = liveDevice(() => [1, 1, 1, 8], { now: 0.033, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 0);
+    clock.ms += 125;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('an advance larger than Play\'s ticks clamps at the bar start: a stale tick plays step 1', () => {
+    const d = liveDevice(() => '1.1.1.024', { now: 0.1, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440);
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a Play 5 ticks past a step (beyond the rounding slop) starts on the next step', () => {
+    const d = liveDevice(() => [1, 1, 1, 2.5], { now: 0, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 240);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('a Play 4 ticks past a step (within the rounding slop) counts as on it', () => {
+    const d = liveDevice(() => [1, 1, 1, 2], { now: 0, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a true Play a few ticks past a step: a real first tick on the next step is not late (1/8, 100 BPM)', () => {
+    const d = liveDevice(() => [1, 1, 1, 32], { now: 0.125, start: 0 }); // 4 ticks past, read 75 ms on
+    d.g.rate(8);
+    d.play();
+    clock.ms += 220; // the step at 240 is 295 ms after Play, 220 after the callback
+    d.g.pos(1, 1, 240, RES, 100, 4, 4);
+    clock.ms += 300;
+    d.g.pos(1, 2, 0, RES, 100, 4, 4);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('Stop clears the Play position', () => {
+    const d = liveDevice(() => '1.1.1.0');
+    d.play();
+    d.stop();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+
+  it('an unreadable Play position skips the check', () => {
+    const d = liveDevice(() => 'nonsense');
+    d.play();
+    tick(d.g, 1, 1440);
+    expect(steps(d.outlets)).toEqual([12]);
+  });
+});
+
 describe('note output', () => {
   function stepLengthMs(bpm: number, division = 16) {
     return (60000 / bpm) * (4 / division);

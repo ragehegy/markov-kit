@@ -30,7 +30,9 @@ versions: [Semantic Versioning](https://semver.org).
   playing starts the pattern again from the loop start's bar. A late or slightly early tick no
   longer skips or repeats a step, and time signature changes no longer restart or skip it.
   In odd meters at coarse Rates (7/8 at 1/4, say), a bar line tick a little off the grid no
-  longer drops that step.
+  longer drops that step. Play no longer sometimes starts on a later step (Live can report a
+  stale position on the first clock tick after Play; the device now checks it against Live's
+  Play position).
 
 ## [0.2.0] - 2026-12-09
 
