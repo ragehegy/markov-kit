@@ -23,6 +23,11 @@ been tested; if you try another setup, please send a
 **Live Intro or Lite?**
 No. They can't run Max for Live devices.
 
+**Can I use it with a synth?**
+Yes. Put Seed Runner in front of any instrument and set each note's pitch on the **Map** tab
+([With a synth](QUICK_START.md#with-a-synth)). The default notes are named and pitched for a
+Drum Rack (Kick on C1, Snare on D1...), so with a synth you'll want to change them.
+
 ## No sound or wrong sound
 
 **I press play and hear nothing.**

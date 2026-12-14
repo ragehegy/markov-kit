@@ -11,8 +11,10 @@ Get a groove out of Seed Runner in about two minutes.
 
 - **Ableton Live 11 Suite**, or **Live 11 Standard with the Max for Live add-on**.
   Live Intro and Lite can't run Max for Live devices.
-- **macOS.** That's what v0.1.x is tested on. Live 12 and Windows aren't tested yet.
-- Any drum instrument. A **Drum Rack** works out of the box.
+- **macOS or Windows.** Tested on Live 11 on macOS; tried on Live 12 Suite on Windows 11
+  (see [Compatibility](COMPATIBILITY.md)).
+- A **Drum Rack** works out of the box. A synth works too: see
+  [With a synth](#with-a-synth).
 
 ## 1. Install
 
@@ -73,6 +75,14 @@ Most changes wait for you: **Apply** lights up orange and the pattern view dims.
 The editor (**Edit**) has four tabs: **Chance** (what's likely to play next), **Rolls**
 (extra hits), **Rules** (favour or block a note on chosen steps) and **Map** (names, pitches,
 rest and start note). Only one shows at a time.
+
+## With a synth
+
+Seed Runner plays MIDI notes, so any instrument works. Put it in front of a synth instead of a
+Drum Rack, then open **Edit** > **Map** and set each note's **Note** to a pitch that suits the
+sound (for example C3, D#3, G3 and A#3). Rename the notes if you like: rules follow the new
+names. **Follow Rack** has nothing to follow without a Drum Rack, so the notes stay where you
+set them.
 
 ## Next
 

@@ -14,6 +14,10 @@ versions: [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- **The Seed label and the Rate menu show in full.** They read "See" and "1..." at Live's
+  default size; now "Seed" and "1/16".
+- **Docs say "note" where they said drum**, and the Quick start and FAQ say how to use Seed
+  Runner with a synth.
 - **Renaming a note keeps its rules.** Typing a new name on the Map tab used to drop every
   rule for that note (auto-map renames already kept them).
 - **"Never" rules hold when nothing else is left.** Where the rules ruled out every note the
