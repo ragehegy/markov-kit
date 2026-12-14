@@ -190,7 +190,7 @@ js out3 ────────────────────────
    and its first tick to over a step and a half earlier is taken as stale; Live's
    position ticks are read as 60 to a sixteenth (all values seen in Live logs),
    less how far the playhead moved on before the callback (`current_song_time` minus
-   `start_time`); a first tick late past a bar line with a
+   `start_time`), and a Play within 4 ticks past a step counts as on it; a first tick late past a bar line with a
    different meter takes the bar before as the current meter; a jump ahead over
    meter changes counts the skipped bars in the current meter (it lands on the
    bar grid); a Play callback that itself arrives late shortens the catch-up; a

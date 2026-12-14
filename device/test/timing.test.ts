@@ -1197,6 +1197,36 @@ describe('clock: a stale first tick after Play (seen in Live)', () => {
     expect(steps(d.outlets)).toEqual([0, 1]);
   });
 
+  it('an advance larger than Play\'s ticks clamps at the bar start: a stale tick plays step 1', () => {
+    const d = liveDevice(() => '1.1.1.024', { now: 0.1, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440);
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
+  it('a Play 5 ticks past a step (beyond the rounding slop) starts on the next step', () => {
+    const d = liveDevice(() => [1, 1, 1, 2.5], { now: 0, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 240);
+    expect(steps(d.outlets)).toEqual([1, 2]);
+  });
+
+  it('a Play 4 ticks past a step (within the rounding slop) counts as on it', () => {
+    const d = liveDevice(() => [1, 1, 1, 2], { now: 0, start: 0 });
+    d.play();
+    clock.ms += 4;
+    tick(d.g, 1, 1440); // stale
+    clock.ms += 120;
+    tick(d.g, 1, 120);
+    expect(steps(d.outlets)).toEqual([0, 1]);
+  });
+
   it('Stop clears the Play position', () => {
     const d = liveDevice(() => '1.1.1.0');
     d.play();

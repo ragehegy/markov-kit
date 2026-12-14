@@ -2615,7 +2615,9 @@ var CLOCK_SLACK_MS = 30;
 // Live's playhead at the Play callback counts as Play's position only this close (in beats)
 // to where Play starts (start_time).
 var CLOCK_PLAY_BEATS = 0.25;
-// Ticks past a step that Live's position at Play may be off by from rounding.
+// Ticks past a step that Live's position at Play may be off by from rounding. A true Play
+// that few ticks past a step (a few ms) counts as on it: if its first tick then lands on the
+// next step, that tick reads as Play's step a step late.
 var CLOCK_PLAY_SLOP = 4;
 
 /**
