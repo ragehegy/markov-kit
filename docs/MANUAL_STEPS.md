@@ -40,6 +40,13 @@ After Claude builds it:
       and follows each new loop's seed; tick Lock and the groove stays.
       Checked by the owner on 2026-12-01: looks good.
 
+## v0.2.1 (2026-12-14)
+
+- [ ] Upload the new `docs/assets/social-preview.png` (says Seed Runner) in GitHub
+      **Settings > General > Social preview** (no API for it).
+- [ ] maxforlive.com: upload the v0.2.1 device and update the listing (Claude lists the
+      fields that change when the release is out).
+
 ## v0.1.3 (2026-12-06)
 
 - [x] GitHub Release v0.1.3 published 2026-12-06 with `Markov-Kit-v0.1.3.zip`.
