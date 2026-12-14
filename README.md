@@ -30,20 +30,20 @@ same groove, every time.
 - **Follows your Drum Rack:** each note finds the pad whose name matches (Kick, Snare, Hats...),
   and follows along when you swap the kit.
 
-**Status:** v0.2.0, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**, and
+**Status:** v0.2.1, tested on **Live 11 (Suite, or Standard + Max for Live) on macOS**, and
 tried on Live 12 Suite on Windows 11. See [Compatibility](docs/user/COMPATIBILITY.md).
 
-Seed Runner was called **Markov Kit** up to v0.1.3. What's new in v0.2.0: clip writing, notes that
-follow your Drum Rack, a DnB groove preset, removing any note, copying chances between
-devices, and clearer names on the device. Full list: [CHANGELOG](CHANGELOG.md).
+Seed Runner was called **Markov Kit** up to v0.1.3. What's new in v0.2.1: six more groove
+presets (House, Trap, Jungle break, Lo-fi beat, Breakbeat, Half-time), Play always starts the
+pattern at step 1, and names and labels on the device show in full. v0.2.0 brought clip
+writing, notes that follow your Drum Rack, removing any note and copying chances between
+devices. Full list: [CHANGELOG](CHANGELOG.md).
 
 ## Get it
 
 1. Download the zip from the **[latest release](https://github.com/ragehegy/markov-kit/releases/latest)**
-   and unzip it. It holds `Seed Runner.amxd` and the DnB groove preset (where to put them:
+   and unzip it. It holds `Seed Runner.amxd` and seven groove presets (where to put them:
    [Quick start](docs/user/QUICK_START.md#1-install)).
-   ([maxforlive.com](https://maxforlive.com/library/device/17588/markov-kit) still has the older
-   v0.1.2, called Markov Kit there.)
 2. Drag it onto a MIDI track, in front of a Drum Rack.
 3. Press play.
 
