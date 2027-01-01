@@ -44,7 +44,8 @@ out notes it wrote itself:
 - Live's **Undo** takes a write back. The device leaves the clip like that until the next change
   or **Write**.
 - A shorter clip is lengthened. A clip Write made shrinks again when the pattern gets shorter,
-  unless you changed its length by hand.
+  unless you changed its length by hand. A loop you shorten by hand stays until the pattern's
+  length changes or you press Write.
 
 The line above **Write** says where you are: "Press Write to start", "Live in" and the clip's
 name, or what went wrong: "Select a clip on this track", "No empty slot on this track" or

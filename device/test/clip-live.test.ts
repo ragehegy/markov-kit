@@ -427,3 +427,48 @@ describe('the message line', () => {
     expect(name.endsWith('…')).toBe(true);
   });
 });
+
+describe('found in the PR 21 review', () => {
+  it('a note that stays through a very long session is still the device\'s', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.steps(512);
+    d.g.regenerate();
+    d.g.write(1);
+    const perChange = pattern(d).notes.filter((n) => n.pitch === 36).length;
+    for (let i = 0; i * perChange < 21000; i++) d.g.statenote(0, i % 2 ? 36 : 61); // the other notes stay put
+    d.g.seed(777);
+    d.g.regenerate();
+    expect(shapes(clipAt(live).notes)).toEqual(shapes(pattern(d).notes));
+  });
+
+  it('a record without notes fits no clip: a user\'s clip there is never shortened', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    for (let i = 0; i < 5; i++) d.g.statenote(i, -1);
+    d.g.write(1); // the device makes an empty clip
+    const saved = d.api.serialize();
+    live.slots[0][0] = null;
+    live.clip([], 4);
+    const r = device(live, saved);
+    r.g.steps(8);
+    r.g.regenerate();
+    r.g.write(1);
+    expect(clipAt(live).loop_end).toBe(4);
+  });
+
+  it('a loop shortened by hand stays while the pattern changes, until its length does', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    clipAt(live).loop_end = 1;
+    d.g.velocity(44);
+    expect(clipAt(live).loop_end).toBe(1);
+    d.g.write(1); // Write makes room for the whole pattern
+    expect(clipAt(live).loop_end).toBe(4);
+    clipAt(live).loop_end = 1;
+    d.g.steps(32);
+    d.g.regenerate();
+    expect(clipAt(live).loop_end).toBe(8);
+  });
+});

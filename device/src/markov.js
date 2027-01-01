@@ -1828,18 +1828,18 @@ function claimNotes(claims, found, values, known) {
     claims.notes[found[i].note_id] = v;
     claimed.push(v);
   }
-  trimClaims(claims);
   return claimed;
 }
 
-/** Forgets the oldest note ids (lowest first) when there are too many. */
-function trimClaims(claims) {
+/** Forgets the oldest note ids (lowest first) when there are too many, never one in `inClip`. */
+function trimClaims(claims, inClip) {
   var ids = [];
   for (var id in claims.notes) ids.push(Number(id));
   if (ids.length <= CLIP_CLAIMS_MAX) return;
   ids.sort(function (a, b) { return b - a; });
   var kept = {};
   for (var i = 0; i < CLIP_CLAIMS_MAX / 2; i++) kept[ids[i]] = claims.notes[ids[i]];
+  for (var j = 0; j < inClip.length; j++) if (claims.notes[inClip[j]]) kept[inClip[j]] = claims.notes[inClip[j]];
   claims.notes = kept;
 }
 
@@ -1938,7 +1938,7 @@ function slotKey(path) {
  * values unchanged)? If so those notes are claimed: the device's from here on.
  */
 function claimSaved(clip, entry) {
-  if (entry.old) return false;
+  if (entry.old || !entry.notes.length) return false; // nothing to know the clip by
   var found = readAllNotes(clip);
   var index = indexValues(entry.notes);
   var hits = 0;
@@ -2221,7 +2221,8 @@ function planNotes(found, claims, notes, start) {
   return {
     add: add,
     remove: ownIds.filter(function (id, k) { return !keep[k]; }),
-    kept: own.filter(function (v, k) { return keep[k]; })
+    kept: own.filter(function (v, k) { return keep[k]; }),
+    keptIds: ownIds.filter(function (id, k) { return keep[k]; })
   };
 }
 
@@ -2245,13 +2246,15 @@ function addOwnNotes(clip, claims, values, found) {
 /**
  * Makes the clip long enough for a pattern of `length` beats after its start marker. A clip the
  * device made is also shortened to a shorter pattern, only while its loop and end are as the
- * device left them (a clip lengthened by hand keeps its length). Returns the device's span.
+ * device left them (a clip lengthened by hand keeps its length). With `keep`, nothing changes.
+ * Returns the device's span.
  */
-function fitClip(clip, claims, length, start, created) {
+function fitClip(clip, claims, length, start, created, keep) {
   var loopStart = Number(clip.get("loop_start"));
   var endSpan = Number(clip.get("end_marker")) - start;
   var loopSpan = Number(clip.get("loop_end")) - loopStart;
   var asLeft = near(loopSpan, endSpan) && isDeviceSpan(claims, loopSpan);
+  if (keep) return asLeft ? loopSpan : 0;
   var lengthened = endSpan < length || loopSpan < length;
   var shrunk = asLeft && created && !lengthened && length < loopSpan;
   if (endSpan < length) clip.set("end_marker", start + length);
@@ -2273,17 +2276,21 @@ function isDeviceSpan(claims, span) {
  * Brings `clip` to the pattern `out` (from clipNotes), from the clip's start marker; returns its
  * record. `before`: its record until now, or null. Only the device's own notes are removed, and
  * only those that differ: a clip that already holds the pattern is not touched (Redo stays).
+ * `following`: a live change, not a press of Write. The clip's length then changes only with the
+ * pattern's, so a loop shortened by hand stays.
  */
-function writeIntoClip(clip, out, before) {
+function writeIntoClip(clip, out, before, following) {
   var id = Number(clip.id);
   var claims = claimsOf(id);
   var start = Number(clip.get("start_marker"));
   var created = !!before && before.created;
-  var span = fitClip(clip, claims, out.length, start, created);
+  var sameLength = !!before && near(before.length, out.length) && near(before.start, start);
+  var span = fitClip(clip, claims, out.length, start, created, following && sameLength);
   var found = readAllNotes(clip);
   var plan = planNotes(found, claims, out.notes, start);
   if (plan.remove.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(plan.remove));
   var added = addOwnNotes(clip, claims, plan.add, found);
+  trimClaims(claims, plan.keptIds);
   return { hash: printHash(JSON.stringify(out)), length: out.length, start: start, deviceSpan: span, created: created, clipId: id, notes: plan.kept.concat(added), at: ++clipWrites };
 }
 
@@ -2339,7 +2346,7 @@ function writeToSlot(path) {
   var found = memoryAt(path, key, clipOut.slots);
   var before = Number(liveApi(path).get("has_clip")) === 0 ? createClip(path, out.length) : found.entry;
   var clip = liveApi(path + " clip");
-  var entry = writeIntoClip(clip, out, before);
+  var entry = writeIntoClip(clip, out, before, false);
   var slots = displaced(found.entry ? withoutSlot(clipOut.slots, found.from) : clipOut.slots, key);
   clipOut = withChanges(clipOut, {
     slots: rememberSlot(slots, key, entry), error: "", target: key, targetClip: entry.clipId,
@@ -2374,7 +2381,7 @@ function writeLive() {
     else {
       var key = slotKey(clip.unquotedpath);
       var found = memoryAt(String(clip.unquotedpath).replace(/ clip$/, ""), key, clipOut.slots);
-      var entry = writeIntoClip(clip, out, found.entry);
+      var entry = writeIntoClip(clip, out, found.entry, true);
       var slots = movedTo(clipOut.slots, key, found);
       clipOut = withChanges(clipOut, { slots: rememberSlot(slots, key, entry), error: "", live: withChanges(live, { print: print, key: key }) });
       storeSoon();
