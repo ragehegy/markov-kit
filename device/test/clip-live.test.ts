@@ -471,4 +471,17 @@ describe('found in the PR 21 review', () => {
     d.g.regenerate();
     expect(clipAt(live).loop_end).toBe(8);
   });
+
+  it("a device note Live cut short, because the user drew one over its end, is still the device's", () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const note = clipAt(live).notes[0];
+    live.addNotes(clipAt(live), [{ pitch: note.pitch, start_time: note.start_time + 0.05, duration: 0.1, velocity: 77 }]);
+    live.fire('notes');
+    d.g.velocity(50);
+    d.g.statenote(0, 61);
+    const left = clipAt(live).notes.filter((n) => n.pitch === note.pitch);
+    expect(left.map((n) => n.velocity)).toEqual([77]); // only the user's own
+  });
 });

@@ -1793,6 +1793,23 @@ function isOwnNote(n, claims) {
   return !!claim && plainNote(n) && sameValues(claim, noteValues(n));
 }
 
+/**
+ * For each of a clip's notes `found`: is it the device's? Also one Live cut short because the
+ * user drew a note of the same pitch over its end (it now ends where theirs starts).
+ */
+function ownFlags(found, claims) {
+  var starts = {};
+  for (var i = 0; i < found.length; i++) starts[timeKey(found[i].pitch, found[i].start_time)] = true;
+  return found.map(function (n) {
+    if (isOwnNote(n, claims)) return true;
+    var claim = claims.notes[n.note_id];
+    if (!claim || !(n.duration < claim[2]) || !isOwnNote(withChanges(n, { duration: claim[2] }), claims)) return false;
+    var end = n.start_time + n.duration;
+    for (var d = -1; d <= 1; d++) if (starts[timeKey(n.pitch, end + d * NOTE_TIME_EPSILON)]) return true;
+    return false;
+  });
+}
+
 function timeKey(pitch, t) { return pitch + "@" + Math.round(t / NOTE_TIME_EPSILON); }
 
 /** Notes ([pitch, time, length, velocity] lists) by pitch and time, for findValues. */
@@ -2049,7 +2066,9 @@ function refreshRecord(clipId) {
     var e = clipOut.slots[k];
     if (!clipId || e.clipId !== clipId) continue;
     var claims = claimsOf(clipId);
-    var own = readAllNotes(liveApi("id " + clipId)).filter(function (n) { return isOwnNote(n, claims); }).map(noteValues);
+    var found = readAllNotes(liveApi("id " + clipId));
+    var flags = ownFlags(found, claims);
+    var own = found.filter(function (n, i) { return flags[i]; }).map(noteValues);
     if (JSON.stringify(own) === JSON.stringify(e.notes)) return;
     clipOut = withChanges(clipOut, { slots: withChanges(clipOut.slots, {}) });
     clipOut.slots[k] = withChanges(e, { notes: own });
@@ -2201,9 +2220,10 @@ function planNotes(found, claims, notes, start) {
   var own = [];
   var ownIds = [];
   var users = {};
+  var flags = ownFlags(found, claims);
   for (var i = 0; i < found.length; i++) {
     var n = found[i];
-    if (isOwnNote(n, claims)) {
+    if (flags[i]) {
       own.push(noteValues(n));
       ownIds.push(n.note_id);
     } else if (users[n.pitch]) users[n.pitch].push(n);
