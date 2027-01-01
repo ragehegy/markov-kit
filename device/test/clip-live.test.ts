@@ -557,4 +557,17 @@ describe('found in the PR 21 review, round 3', () => {
     r.g.write(1);
     expect(shapes(clipAt(live, 1).notes)).toEqual(shapes(pattern(r).notes)); // no old notes left
   });
+
+  it("a clip dragged to another track doesn't take the record of this track's clip in that slot", () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    live.select(0, 1);
+    d.g.write(1);
+    const stays = clipAt(live, 0).id;
+    live.slots[1][0] = live.slots[0][1];
+    live.slots[0][1] = null;
+    live.select(0, 2);
+    expect(d.api.clipMemory()['0'].clipId).toBe(stays);
+  });
 });

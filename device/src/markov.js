@@ -2027,16 +2027,18 @@ function withoutSlot(slots, key) {
 /**
  * Files every record under the slot its clip is in now: a scene inserted or deleted above moves
  * clips, and a saved Set knows a clip only by its slot. A deleted clip's record stays where it
- * was (Undo may bring the clip back) unless another clip moved there.
+ * was (Undo may bring the clip back), as does one now on another track, unless another clip moved there.
  */
 function followSlots() {
   var moved = {};
   var gone = {};
   var changed = false;
+  var track = hasRecords() ? trackPath() : "";
   for (var k in clipOut.slots) {
     var e = clipOut.slots[k];
     var clip = e.clipId ? liveApi("id " + e.clipId) : null;
-    var now = clip && Number(clip.id) !== 0 ? slotKey(clip.unquotedpath) : "";
+    var path = clip && Number(clip.id) !== 0 ? String(clip.unquotedpath) : "";
+    var now = path.indexOf(track + " clip_slots ") === 0 ? slotKey(path) : ""; // not one dragged to another track
     if (now) moved[now] = e;
     else gone[k] = e;
     if (now && now !== k) changed = true;
@@ -2206,8 +2208,8 @@ function newestWrite(slots) {
 }
 
 /**
- * Saved records with this session's kept over them: its Writes (entries that know their clip's
- * id), and with `all` every entry. The CLIP_MEMORY_SLOTS most recent are kept.
+ * Saved records with this session's Writes (entries that know their clip's id) kept over them.
+ * The CLIP_MEMORY_SLOTS most recent are kept.
  */
 function withSessionWrites(saved, session) {
   var merged = {};
