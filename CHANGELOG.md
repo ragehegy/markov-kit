@@ -5,6 +5,34 @@ versions: [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **The clip follows the pattern.** With **Clip** on, press **Write** once. After that, every
+  change to the pattern goes into that clip by itself, also while it plays. The line above Write
+  shows the clip's name. Selecting another clip doesn't move the writing; press Write to move it.
+- **Your notes stay in the clip.** The device only takes out notes it wrote itself, also at the
+  pitches it uses. Before, a Write replaced every note at those pitches. A device note you edit
+  by hand is yours from then on.
+- **Rolls sit on the Map tab.** Each row has its **Roll %** knob; **Hits**, **Where** and
+  **Volume** are on the right. The Rolls tab is gone. Automation and MIDI mappings of the roll
+  controls keep working.
+
+### Changed
+
+- **Size and Edge are one button** on the Chance tab: orange for Size, blue for Edge.
+- **Deleting a note:** click its row on the Map tab, then **Delete**. This replaces the × on
+  each row. To rename a note, click its row, then its name.
+- All buttons have the same square shape without a border.
+- Turning **Clip** on again or opening a saved Set never writes by itself; it waits for **Write**.
+- A Set saved with the Rolls tab open now opens on Rules, and one saved on Rules opens on Map.
+  Nothing else in the Set changes.
+
+### Fixed
+
+- **Roll values stay visible.** The percent value used to vanish from the roll sliders, and
+  longer names broke into two lines.
+- **Rate and Steps show in full**, each on its own row, and so does a long seed.
+
 ## [0.2.1] - 2026-12-14
 
 ### Added

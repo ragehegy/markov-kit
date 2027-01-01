@@ -32,9 +32,19 @@ function svgGraphics() {
     rectangle: (x, y, w, h) => {
       path = { x, y, w, h };
     },
-    fill: () => parts.push(`<rect x="${path.x}" y="${path.y}" width="${path.w}" height="${path.h}" fill="${color}"/>`),
+    arc: (x, y, r, a, b) => {
+      const at = (t) => `${x + Math.cos(t) * r} ${y + Math.sin(t) * r}`;
+      path = { d: `M${at(a)}A${r} ${r} 0 ${b - a > Math.PI ? 1 : 0} 1 ${at(b)}` };
+    },
+    line_to: (x, y) => {
+      path = { d: `M${path.x} ${path.y}L${x} ${y}` };
+    },
+    ellipse: (x, y, w, h) => {
+      path = { x, y, w, h, r: w / 2 };
+    },
+    fill: () => parts.push(`<rect rx="${path.r ?? 0}" x="${path.x}" y="${path.y}" width="${path.w}" height="${path.h}" fill="${color}"/>`),
     stroke: () =>
-      parts.push(`<rect x="${path.x}" y="${path.y}" width="${path.w}" height="${path.h}" fill="none" stroke="${color}" stroke-width="${lineWidth}"/>`),
+      parts.push(path.d ? `<path d="${path.d}" fill="none" stroke="${color}" stroke-width="${lineWidth}"/>` : `<rect rx="${path.r ?? 0}" x="${path.x}" y="${path.y}" width="${path.w}" height="${path.h}" fill="none" stroke="${color}" stroke-width="${lineWidth}"/>`),
     set_line_width: (w) => {
       lineWidth = w;
     },
@@ -73,16 +83,16 @@ const CASES = [
   ['8 drums (7 rows, Rest hidden)', engineModel((m) => { m.numstates(8); m.regenerate(); }), 9],
 ];
 
-function chipsModel(setup) {
+function mapModel(setup) {
   const m = load('device/src/markov.js');
   m.loaded();
   setup(m);
-  return { colors: m.module.exports.drumColors() };
+  return m.module.exports.mapModel();
 }
 
-const CHIPS = [
-  ['Drum chips, default (Rest grey)', chipsModel(() => {})],
-  ['Drum chips, 8 drums', chipsModel((m) => m.numstates(8))],
+const MAPS = [
+  ['Map, default', mapModel(() => {})],
+  ['Map, 8 notes', mapModel((m) => m.numstates(8))],
 ];
 
 function chanceModel(setup) {
@@ -132,7 +142,7 @@ const html = `<!doctype html><meta charset="utf-8"><body style="background:#2f2f
 ${CASES.map(([title, model, head]) => `<h3 style="font-weight:500">${title}</h3>${render('pattern_view.js', model, head, 200, 157)}`).join('\n')}
 ${CHANCE.map(([title, model, sel]) => `<h3 style="font-weight:500">${title}</h3>${render('chance_view.js', model, sel, 268, 120)}`).join('\n')}
 ${RULES.map(([title, model]) => `<h3 style="font-weight:500">${title}</h3>${render('rules_view.js', model, -1, 268, 136)}`).join('\n')}
-${CHIPS.map(([title, model]) => `<h3 style="font-weight:500">${title}</h3>${render('drum_chips.js', model, -1, 10, 96)}`).join('\n')}
+${MAPS.map(([title, model]) => `<h3 style="font-weight:500">${title}</h3>${render('map_view.js', model, -1, 224, 136)}`).join('\n')}
 </body>`;
 writeFileSync(out, html);
-console.info(`preview: ${CASES.length + CHIPS.length + CHANCE.length + RULES.length} views -> ${out}`);
+console.info(`preview: ${CASES.length + MAPS.length + CHANCE.length + RULES.length} views -> ${out}`);

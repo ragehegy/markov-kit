@@ -9,15 +9,27 @@ export function recorder() {
   const ops: Op[] = [];
   let color: number[] = [0, 0, 0, 1];
   let path: unknown[] = [];
+  let round = false;
   const g = {
     set_source_rgba: (...c: number[]) => {
       color = c;
     },
     rectangle: (...a: unknown[]) => {
+      round = false;
       path = a;
     },
-    fill: () => ops.push({ op: 'fill', args: path, color }),
-    stroke: () => ops.push({ op: 'stroke', args: path, color }),
+    ellipse: (...a: unknown[]) => {
+      path = a;
+      round = true;
+    },
+    arc: (...a: unknown[]) => {
+      path = ['arc', ...a];
+    },
+    line_to: (...a: unknown[]) => {
+      path = ['line', ...a];
+    },
+    fill: () => ops.push({ op: round ? 'fillDot' : 'fill', args: path, color }),
+    stroke: () => ops.push({ op: round && typeof path[0] === 'number' ? 'strokeDot' : 'stroke', args: path, color }),
     set_line_width: () => {},
     select_font_face: () => {},
     set_font_size: () => {},

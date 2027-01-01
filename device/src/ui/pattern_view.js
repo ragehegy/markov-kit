@@ -2,8 +2,7 @@
  * pattern_view.js  --  the Pattern panel's step grid, drawn in a [jsui] (Max 8, ES5).
  *
  * Messages in:
- *   model <json>   whole view from markov.js: { steps, dirty, behind, rows: [{ name, color, cells }] }
- *                  behind: Clip mode and the clip lags the pattern: a 1 px accent frame
+ *   model <json>   whole view from markov.js: { steps, dirty, rows: [{ name, color, cells }] }
  *                  cells = one char per step: "x" hit, "r" hit with roll, "." none.
  *                  color = index into DRUM_COLORS. The rest drum is not sent.
  *                  rule (optional, Rules page only) = { row, steps: [0-based], strong }: the
@@ -51,7 +50,7 @@ var DIM = 0.5; // whole view at 50 % while edits wait
 var FONT = "Arial";
 var FONT_SIZE = 9;
 
-var view = { steps: 0, dirty: false, behind: false, rows: [] };
+var view = { steps: 0, dirty: false, rows: [] };
 var playhead = -1;
 
 // ---------------------------------------------------------------------------
@@ -198,12 +197,6 @@ function draw(g, v, head, w, h) {
   }
   for (var r = 0; r < v.rows.length; r++) drawRow(g, L, v.rows[r], r, head, alpha);
   drawRule(g, L, v.rule);
-  if (v.behind) {
-    g.set_source_rgba(COLORS.accent[0], COLORS.accent[1], COLORS.accent[2], 1);
-    g.set_line_width(1);
-    g.rectangle(0.5, 0.5, w - 1, h - 1);
-    g.stroke();
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -224,7 +217,7 @@ function paint() {
 function model(json) {
   try {
     var v = JSON.parse(arrayfromargs(arguments).join(" "));
-    view = { steps: v.steps || 0, dirty: !!v.dirty, behind: !!v.behind, rows: v.rows || [], rule: v.rule || null };
+    view = { steps: v.steps || 0, dirty: !!v.dirty, rows: v.rows || [], rule: v.rule || null };
   } catch (e) {
     post("pattern_view: bad model (" + e.message + ")\n");
     return;

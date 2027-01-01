@@ -9,6 +9,11 @@ function device(live: FakeLive) {
   return d;
 }
 
+/** The device knows the notes it wrote in the clip of this slot (its saved record fits the clip). */
+function knows(d: ReturnType<typeof loadMaxJs>, live: FakeLive, slot = 0) {
+  return d.api.clipMemory()[String(slot)]?.clipId === live.slots[0][slot]?.id;
+}
+
 const pitches = (live: FakeLive, t = 0, s = 0) => live.slots[t][s]!.notes.map((n) => n.pitch).sort((a, b) => a - b);
 
 describe('Write into a clip', () => {
@@ -21,26 +26,23 @@ describe('Write into a clip', () => {
     expect(clip.name).toBe(`Runner ${d.api.getDev().activeSeed}`);
     expect(clip.length).toBe(out.length);
     expect(clip.notes).toHaveLength(out.notes.length);
-    expect(d.api.clipStatus().text).toBe('New clip created');
+    expect(d.api.clipStatus().text).toBe(`Live in\n${clip.name}`);
   });
 
-  it('replaces only the drum pitches in an existing clip, inside the pattern length', () => {
+  it('adds to an existing clip: every note there stays', () => {
     const live = new FakeLive().clip(
       [
-        { pitch: 36, start_time: 0.5, duration: 0.25, velocity: 90 }, // old kick: replaced
-        { pitch: 60, start_time: 1, duration: 1, velocity: 90 }, // synth note: stays
+        { pitch: 36, start_time: 0.6, duration: 0.02, velocity: 90 }, // on a drum's pitch
+        { pitch: 60, start_time: 1, duration: 1, velocity: 90 },
       ],
       8,
     );
     const d = device(live);
     d.g.write(1);
-    const out = d.api.clipNotes(d.api.getDev());
     const clip = live.slots[0][0]!;
-    expect(clip.notes.filter((n) => n.pitch === 60)).toHaveLength(1);
-    expect(clip.notes.some((n) => n.note_id === 1)).toBe(false); // the old kick note itself is gone
-    expect(clip.notes).toHaveLength(out.notes.length + 1);
+    expect(clip.notes.filter((n) => n.note_id <= 2)).toHaveLength(2);
+    expect(clip.notes).toHaveLength(d.api.clipNotes(d.api.getDev()).notes.length + 2);
     expect(clip.name).toBe('mine');
-    expect(d.api.clipStatus().text).toBe('Written to clip');
   });
 
   it('keeps notes after the pattern length in a longer clip', () => {
@@ -55,7 +57,6 @@ describe('Write into a clip', () => {
     const d = device(live);
     d.g.write(1);
     expect(live.slots[0][0]!.length).toBe(d.api.clipNotes(d.api.getDev()).length);
-    expect(d.api.clipStatus().text).toBe('Clip lengthened');
   });
 
   it('writes nothing to a slot on another track', () => {
@@ -65,7 +66,7 @@ describe('Write into a clip', () => {
     d.g.write(1);
     expect(live.slots[1][0]).toBeNull();
     expect(live.slots[0][0]).toBeNull();
-    expect(d.api.clipStatus()).toEqual({ text: 'Select a clip on this track', kind: 'accent' });
+    expect(d.api.clipStatus()).toEqual({ text: 'Select a clip\non this track', kind: 'accent' });
   });
 
   it('with nothing selected, uses the first empty slot on this track', () => {
@@ -103,7 +104,6 @@ describe('Write into a clip', () => {
     const out = d.api.clipNotes(d.api.getDev());
     expect(out.length).toBeGreaterThan(2); // the clip really is shorter than the pattern
     d.g.write(1);
-    expect(d.api.clipStatus().text).toBe('Clip lengthened');
     const clip = live.slots[0][0]!;
     const drums = clip.notes.filter((n) => n.pitch !== 60);
     expect(drums).toHaveLength(out.notes.length);
@@ -169,17 +169,6 @@ describe('Write into a clip', () => {
     expect(live.calls.filter((c) => c === 'add_new_notes')).toHaveLength(1);
   });
 
-  it('changing Rate puts the clip behind', () => {
-    const live = new FakeLive();
-    const d = device(live);
-    d.g.write(1);
-    expect(d.api.clipWaiting()).toBe(false);
-    const before = d.outlets.length;
-    d.g.rate(8);
-    expect(d.api.clipWaiting()).toBe(true);
-    expect(d.outlets.slice(before).some((o) => o.n === 2 && o.args[0] === 'refresh')).toBe(true); // Write's look updates
-  });
-
   it('defers a Write in Max (a press from automation or Push is a Live notification)', () => {
     const live = new FakeLive();
     const tasks = fakeTasks();
@@ -211,19 +200,6 @@ describe('Write into a clip', () => {
     expect(notesOut()).toBeGreaterThan(0);
   });
 
-  it('message: Nothing written yet, then the outcome, then empty after a change', () => {
-    const live = new FakeLive();
-    const d = device(live);
-    expect(d.api.clipStatus()).toEqual({ text: 'Nothing written yet', kind: 'dim' });
-    expect(d.api.clipWaiting()).toBe(true);
-    d.g.write(1);
-    expect(d.api.clipStatus().kind).toBe('normal');
-    expect(d.api.clipWaiting()).toBe(false);
-    d.g.velocity(64);
-    expect(d.api.clipStatus().text).toBe('');
-    expect(d.api.clipWaiting()).toBe(true);
-  });
-
   it('ignores the button release (0)', () => {
     const live = new FakeLive();
     const d = device(live);
@@ -233,15 +209,16 @@ describe('Write into a clip', () => {
 });
 
 describe('Write: per clip, across reopen, in a rack', () => {
-  it('"up to date" follows the clip Write would go to', () => {
+  it('Write is outlined when another slot is selected', () => {
     const live = new FakeLive();
     const d = device(live);
     d.g.write(1);
     expect(d.api.clipWaiting()).toBe(false);
-    live.select(0, 1); // an empty slot: nothing of this pattern there
+    live.select(0, 1); // an empty slot: Write would make a clip there
     expect(d.api.clipWaiting()).toBe(true);
-    expect(d.api.clipStatus()).toEqual({ text: 'Nothing written yet', kind: 'dim' });
     live.select(0, 0);
+    expect(d.api.clipWaiting()).toBe(false);
+    live.select(1, 0); // another track: Write can't go there
     expect(d.api.clipWaiting()).toBe(false);
   });
 
@@ -281,7 +258,8 @@ describe('Write: per clip, across reopen, in a rack', () => {
     reopened.g.inlet = 0;
     reopened.g.loaded();
     reopened.g.clipmode(1);
-    expect(reopened.api.clipWaiting()).toBe(false); // same seed, same pattern: still up to date
+    expect(knows(reopened, live)).toBe(true);
+    expect(reopened.api.clipWaiting()).toBe(true); // but it waits for Write
     const drum = reopened.api.getDev().states.findIndex((s: { note: number }) => played.includes(s.note));
     const old = reopened.api.getDev().states[drum].note;
     reopened.g.statenote(drum, 61);
@@ -295,7 +273,6 @@ describe('Write: per clip, across reopen, in a rack', () => {
     const d = device(live);
     d.g.write(1);
     expect(live.slots[0][0]).not.toBeNull();
-    expect(d.api.clipStatus().text).toBe('New clip created');
   });
 
   it('with Lock off, the pattern stays put in Clip mode and changes again in Play mode', () => {
@@ -329,16 +306,28 @@ describe('Write memory only acts on the clip it wrote', () => {
     const d = device(live);
     d.g.write(1);
     const written = live.slots[0][0]!.notes.map((n) => ({ ...n }));
-    // another clip now sits in that slot, holding the same notes by coincidence
-    live.slots[0][0] = { ...live.slots[0][0]!, id: 999, name: 'Verse', notes: written.map((n, k) => ({ ...n, note_id: 5000 + k })) };
+    // another clip now sits in that slot; a few of its notes are the same by coincidence
+    const theirs = written.map((n, k) => ({ ...n, note_id: 5000 + k, velocity: k < 3 ? n.velocity : 12 }));
+    live.slots[0][0] = { ...live.slots[0][0]!, id: 999, name: 'Verse', notes: theirs };
     live.select(0, 0);
     expect(d.api.clipWaiting()).toBe(true);
-    expect(d.api.clipStatus().text).toBe('Nothing written yet');
-    d.g.rate(32); // a shorter pattern: with memory the old tail would go
+    d.g.rate(32);
     d.g.write(1);
-    const out = d.api.clipNotes(d.api.getDev());
-    const keptTail = live.slots[0][0]!.notes.filter((n) => n.note_id >= 5000 && n.start_time >= out.length);
-    expect(keptTail.length).toBe(written.filter((n) => n.start_time >= out.length).length);
+    expect(live.slots[0][0]!.notes.filter((n) => n.note_id >= 5000)).toEqual(theirs);
+  });
+
+  it('a clip deleted and brought back by Undo (a new id, the same notes) is known again', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    const clip = live.slots[0][0]!;
+    live.slots[0][0] = null;
+    live.fire('has_clip');
+    live.slots[0][0] = { ...clip, id: 999 };
+    live.fire('has_clip');
+    d.g.velocity(31);
+    d.g.write(1);
+    expect(live.slots[0][0]!.notes.every((n) => n.velocity === 31)).toBe(true);
   });
 
   it('a deleted clip no longer looks written', () => {
@@ -372,8 +361,6 @@ describe('Write memory only acts on the clip it wrote', () => {
       d.g.write(1);
     }
     const r = reopen(live, d.api.serialize());
-    live.select(0, 0);
-    expect(r.api.clipWaiting()).toBe(false);
     r.g.seed(4321); // two new Writes after reopening, into slots 0 and 1...
     live.select(0, 0);
     r.g.write(1);
@@ -402,7 +389,7 @@ describe('Write memory only acts on the clip it wrote', () => {
     const tail = d.api.serialize().slice(-20);
     expect(tail.every((x: unknown) => typeof x === 'number')).toBe(true);
     const r = reopen(live, d.api.serialize());
-    expect(r.api.clipWaiting()).toBe(false);
+    expect(knows(r, live)).toBe(true);
   });
 });
 
@@ -442,7 +429,7 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     expect(live.slots[0][0]!.notes.filter((n) => n.start_time >= out.length).length).toBe(0);
   });
 
-  it('memory from another Set does not make a clip it never wrote look up to date', () => {
+  it('a preset that brings another Set\'s record leaves no old notes in this one\'s clip', () => {
     const a = new FakeLive();
     const da = device(a);
     da.g.steps(32);
@@ -455,15 +442,17 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     restore(db, preset);
     db.g.steps(32);
     db.g.regenerate();
-    expect(db.api.clipWaiting()).toBe(true);
     db.g.write(1);
-    expect(b.slots[0][0]!.length).toBe(8); // lengthened as for any clip; not shrunk later
+    expect(b.slots[0][0]!.length).toBe(8); // lengthened as for any clip
+    expect(b.slots[0][0]!.notes).toHaveLength(db.api.clipNotes(db.api.getDev()).notes.length);
   });
 
   it('after reopening, a clip moved to another slot is not taken for the one written there', () => {
     const live = new FakeLive();
     const d = device(live);
     d.g.write(1); // slot 0: 16 steps
+    d.g.clipmode(0);
+    d.g.clipmode(1); // live writing ended: slot 0 stays as it is
     d.g.steps(32);
     d.g.regenerate();
     live.select(0, 1);
@@ -474,7 +463,8 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     const r = reopen(live, saved);
     for (const t of live.slots) t.splice(0, 0, null); // scene inserted at the top
     live.select(0, 1);
-    expect(r.api.clipWaiting()).toBe(true);
+    const e = r.api.clipMemory()['1'];
+    expect([e.clipId, e.length]).toEqual([live.slots[0][1]!.id, 4]); // its own record followed it
   });
 
   it('after reopening, the clip written is still known by its notes', () => {
@@ -485,16 +475,7 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     d.g.notifydeleted();
     live.slots[0][0]!.id += 1000;
     const r = reopen(live, saved);
-    expect(r.api.clipWaiting()).toBe(false);
     expect(r.api.clipMemory()['0'].clipId).toBe(live.slots[0][0]!.id);
-  });
-
-  it('an Undo that takes the notes out makes the clip look unwritten', () => {
-    const live = new FakeLive();
-    const d = device(live);
-    d.g.write(1);
-    live.slots[0][0]!.notes = [];
-    expect(d.api.clipWaiting()).toBe(true);
   });
 
   it('a clip lengthened by hand to a later pattern length is not shrunk', () => {
@@ -571,7 +552,7 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     for (const t of live.slots) t.splice(0, 0, null); // A moves to slot 1; slot 0 stays selected
     d.g.write(1); // a new clip in slot 0
     live.select(0, 1);
-    expect(d.api.clipWaiting()).toBe(false);
+    expect(knows(d, live, 0) && knows(d, live, 1)).toBe(true);
     expect(Object.keys(d.api.clipMemory()).sort()).toEqual(['0', '1']);
   });
 
@@ -600,7 +581,7 @@ describe('Write knows its clip by id this session, by its notes after a load', (
     r.g.loaded(); // no load window here: the data counts as arriving on a running device
     restore(r, saved);
     r.g.clipmode(1);
-    expect(r.api.clipWaiting()).toBe(false);
+    expect(knows(r, live)).toBe(true);
   });
 
   it('a clip with many notes is checked in one pass', () => {
@@ -641,16 +622,6 @@ describe('Write and a deleted device', () => {
 });
 
 describe('the Write look follows the clip', () => {
-  it('an Undo that takes the notes out updates the look without a new selection', () => {
-    const live = new FakeLive();
-    const d = device(live);
-    d.g.write(1);
-    expect(d.api.clipStatus().text).not.toBe('Nothing written yet');
-    live.slots[0][0]!.notes = [];
-    live.fire('notes');
-    expect(d.api.clipStatus().text).toBe('Nothing written yet');
-  });
-
   it('watches the clip in the target slot for edits and renames', () => {
     const live = new FakeLive();
     const d = device(live);

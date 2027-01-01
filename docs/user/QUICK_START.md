@@ -61,7 +61,7 @@ Try these one at a time while it plays:
 | Click **New** | A new random pattern. Its seed shows in the **Seed** box. |
 | Turn **Busy** left or right | Fewer or more hits (more or less silence). |
 | Turn **Repeats** right | Notes repeat themselves more, like runs of hats. |
-| Click **Edit**, then the **Rolls** tab, raise the **Snare** slider | Snare hits get quick extra hits after them. |
+| Click **Edit**, then the **Map** tab, turn up **Roll %** on the **Snare** row | Snare hits get quick extra hits after them. |
 | Change **Steps** to 12 or 32 | A shorter or longer loop. |
 
 Most changes wait for you: **Apply** lights up orange and the pattern view dims. Click
@@ -74,9 +74,9 @@ Most changes wait for you: **Apply** lights up orange and the pattern view dims.
   pattern back, as long as the other settings are the same.
 - Lost? **Edit** > **Map** > **Reset** goes back to the factory state.
 
-The editor (**Edit**) has four tabs: **Chance** (what's likely to play next), **Rolls**
-(extra hits), **Rules** (favour or block a note on chosen steps) and **Map** (names, pitches,
-rest and start note). Only one shows at a time.
+The editor (**Edit**) has three tabs: **Chance** (what's likely to play next), **Rules**
+(favour or block a note on chosen steps) and **Map** (names, pitches, rolls, rest and start
+note). Only one shows at a time.
 
 ## With a synth
 

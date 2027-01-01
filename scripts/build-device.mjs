@@ -16,7 +16,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { parseAmxd, patcherFile, readPatcher, serializeAmxd, withFile, withFileName, withPatcher, withTextFile } from './amxd.mjs';
+import { parseAmxd, patcherFile, readPatcher, serializeAmxd, withFile, withFileName, withPatcher, withTextFile, withoutTextFiles } from './amxd.mjs';
 import { JSUI_VIEWS } from '../device/src/ui-layout.mjs';
 import { CONTROLS, OBJECTS } from '../device/src/ui-text.mjs';
 import { applyLayout } from './device-layout.mjs';
@@ -115,11 +115,16 @@ function withProjectBootpath(dep) {
   return { ...dep, bootpath };
 }
 
+/** A view script an older build embedded and this one no longer has. */
+function isStaleView(name, files) {
+  return /\.js$/.test(name) && name !== 'markov.js' && !files.includes(name);
+}
+
 /** Adds each embedded script to the patch's dependency list (same folder as markov.js). */
 function withDependencies(doc, files) {
   const cache = doc.patcher.dependency_cache || [];
   const main = cache.find((d) => d.name === 'markov.js') || { bootpath: '', type: 'TEXT', implicit: 1 };
-  const others = cache.filter((d) => !files.includes(d.name));
+  const others = cache.filter((d) => !files.includes(d.name) && !isStaleView(d.name, files));
   const added = files.map((name) => ({ ...main, name }));
   const dependency_cache = [...others, ...added].map(withProjectBootpath);
   return { ...doc, patcher: { ...doc.patcher, dependency_cache } };
@@ -127,11 +132,12 @@ function withDependencies(doc, files) {
 
 /** Pure: frozen device bytes + markov.js source (+ view scripts) -> new device bytes and a report. */
 export function buildDevice(deviceBytes, jsSource, viewSources = readViewSources()) {
-  const model = parseAmxd(deviceBytes);
+  const views = Object.keys(viewSources);
+  const model = withoutTextFiles(parseAmxd(deviceBytes), (name) => isStaleView(name, views));
   if (!model.frozen) throw new Error('build-device: the device must be frozen (it embeds markov.js)');
   const version = versionOf(jsSource);
   const laidOut = applyLayout(readPatcher(model));
-  const { patcher, report } = applyUiText(withDependencies(laidOut.doc, Object.keys(viewSources)), version, jsSource);
+  const { patcher, report } = applyUiText(withDependencies(laidOut.doc, views), version, jsSource);
   const withViews = Object.entries(viewSources).reduce(
     (m, [name, src]) => withTextFile(m, name, Buffer.from(src, 'utf8')),
     withFile(model, 'markov.js', Buffer.from(jsSource, 'utf8')),

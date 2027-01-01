@@ -116,6 +116,11 @@ export function withPatcher(model, patcher) {
   return withFile(model, patcherFile(model).name, data);
 }
 
+/** Returns a new model without the embedded text files `isStale(name)` picks. */
+export function withoutTextFiles(model, isStale) {
+  return { ...model, files: model.files.filter((f) => f.type !== 'TEXT' || !isStale(f.name)) };
+}
+
 /** Returns a new model with one embedded file's bytes replaced (matched by name). */
 export function withFile(model, name, data) {
   let found = false;

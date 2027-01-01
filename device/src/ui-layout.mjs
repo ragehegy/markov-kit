@@ -5,8 +5,9 @@
 //   Core 0-176 (Generate 0-84, Feel 85-176) | Pattern 177-389 | Editor 389-670
 // Pattern and Edit fold out (toggles at the bottom of Feel); markov.js hides them, sends
 // the device width, and slides the editor left when Pattern is closed.
-// Editor: tab bar (Chance | Rolls | Rules | Map) over a 268 x 136 content area.
-// Every page is as designed; the Rules page is one drawn view (rules_view.js).
+// Editor: tab bar (Chance | Rules | Map) over a 268 x 136 content area.
+// The Rules page is one drawn view (rules_view.js); the Map page is a drawn table behind its
+// controls (map_view.js), whose rows markov.js spaces by the number of notes.
 
 /** Fold-out widths (core strip, Pattern panel, Editor). markov.js mirrors these. */
 export const PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
@@ -22,32 +23,33 @@ const EDIT_X = PANEL_WIDTHS.core + PANEL_WIDTHS.pattern; // 389, as laid out wit
 const X0 = EDIT_X + 7; // 396: editor content (1 px separator + 6 px padding)
 const TOP = 26; // content area starts under the tab bar
 
-// Rolls page
-const ROLL_PITCH = 22;
-
-// Map page
-const DR_TOP = TOP + 11;
-const DR_ROW = 14;
-const DR_BOX = 12; // toggles inside a row
-const DR_NAME_X = X0 + 12;
-const DR_NOTE_X = X0 + 86;
-const DR_NOTE_NAME_X = X0 + 112;
-const DR_REST_X = X0 + 140;
-const DR_START_X = X0 + 170;
-const DR_REMOVE_X = X0 + 186; // the × at the end of each row (v0.2.0 design, section 2)
+// Map page: a table (colour, name, note, roll, rest, start), a line, and the Rolls knobs.
+/** Where the rows start; markov.js gives each row min(20, 106 / notes) px. */
+export const MAP_TOP = TOP + 10;
+/** Columns as [x, width] from the page's left edge; map_view.js draws the same ones. */
+export const MAP_COLUMNS = { color: [0, 8], name: [12, 65], note: [81, 42], roll: [127, 42], rest: [173, 20], start: [197, 20] };
+const MAP_ROW = 13; // as laid out for 8 notes; markov.js spreads fewer notes out
+const MAP_FIELD = 11;
+const NOTE_BOX = 22; // the number; its note name is drawn beside it
+const ROLLS_X = X0 + 230; // right column
+const KNOB_PITCH = 40;
+const FOOTER_Y = 148;
+const mapX = (column) => X0 + MAP_COLUMNS[column][0];
+const mapRowY = (i) => MAP_TOP + i * MAP_ROW + 1;
+const knobRect = (i) => [ROLLS_X - 1, MAP_TOP + 14 + i * KNOB_PITCH, 42, 23];
 
 /** live.* controls by Long Name. */
 export const CONTROLS = {
   // Generate column (0-84), v0.2.0 handoff: docs/design/HANDOFF_V0_2_0.md section 2
-  'New Seed': [8, 6, 68, 22],
-  Seed: [24, 32, 52, 16], // 52 wide, not the handoff's 44: fits 8 digits (largest seed 16777215)
-  Seeded: [8, 52, 68, 16],
-  Regenerate: [8, 72, 40, 16],
-  'Auto Regen': [52, 72, 24, 16],
-  Steps: [8, 103, 28, 16], // 3 digits (512) fit
-  Rate: [38, 103, 38, 16], // 38 wide so "1/16" shows in full, not "1..."
+  'New Seed': [8, 6, 70, 22],
+  Seed: [30, 31, 48, 16], // Seed, Steps and Rate share one column: label left, field right
+  Seeded: [8, 50, 70, 16],
+  Regenerate: [8, 69, 40, 16],
+  'Auto Regen': [52, 69, 26, 16],
+  Steps: [30, 88, 48, 16],
+  Rate: [30, 107, 48, 16],
   Write: [8, 149, 40, 14],
-  Clip: [52, 149, 24, 14],
+  Clip: [52, 149, 26, 14],
   // Feel column (85-176)
   Density: [86, 6, 44, 48],
   Stickiness: [131, 6, 44, 48],
@@ -55,22 +57,23 @@ export const CONTROLS = {
   Velocity: [131, 72, 44, 48],
   Pattern: [86, 151, 43, 14],
   Edit: [132, 151, 43, 14],
-  // Chance page header: Plays after… | Size Edge | Normalize | Copy | Paste (v0.2.0 design)
+  // Chance page header: Plays after… | Size or Edge | Normalize | Copy | Paste
   Normalize: [X0 + 154, TOP, 48, 14],
-  // Rolls page (right column)
-  'Roll Count': [X0 + 212, TOP + 1, 30, 14],
-  'Roll Offset': [X0 + 180, TOP + 22, 44, 48],
-  'Roll Velocity': [X0 + 224, TOP + 22, 44, 48],
-  // Map page footer: Notes [count] | Follow Rack | Reset
-  States: [X0 + 34, 152, 28, 14],
-  'Follow Rack': [X0 + 66, 152, 56, 14],
-  Reset: [X0 + 126, 152, 44, 14],
+  // Map page, right column
+  'Roll Count': knobRect(0),
+  'Roll Offset': knobRect(1),
+  'Roll Velocity': knobRect(2),
+  // Map page footer: Notes [count] | Delete | Follow Rack | Reset
+  States: [X0 + 28, FOOTER_Y, 22, 14],
+  'Follow Rack': [X0 + 92, FOOTER_Y, 56, 14],
+  Reset: [X0 + 152, FOOTER_Y, 32, 14],
 };
-for (let i = 0; i < 8; i += 1) CONTROLS[`Roll ${i + 1}`] = [X0 + i * ROLL_PITCH + 3, TOP + 14, 16, 84];
+for (let i = 0; i < 8; i += 1) CONTROLS[`Roll ${i + 1}`] = [mapX('roll'), mapRowY(i), MAP_COLUMNS.roll[1], MAP_FIELD];
 
 /**
  * Controls whose object type changes to match the design: buttons and toggles become
- * live.text (labelled buttons), Velocity becomes a dial, rolls become sliders. Long Names
+ * live.text (labelled buttons), Velocity becomes a dial, the roll controls
+ * become dials. Long Names
  * stay the same, so automation and mappings keep working.
  */
 export const CONVERT = {
@@ -79,14 +82,23 @@ export const CONVERT = {
   Seeded: { maxclass: 'live.text', mode: 1, text: 'Lock' },
   'Auto Regen': { maxclass: 'live.text', mode: 1, text: 'Auto' },
   Velocity: { maxclass: 'live.dial' },
+  'Roll Count': { maxclass: 'live.dial', tiny: true },
+  'Roll Offset': { maxclass: 'live.dial', tiny: true },
+  'Roll Velocity': { maxclass: 'live.dial', tiny: true },
   Normalize: { maxclass: 'live.text', mode: 0, text: 'Normalize' },
   Reset: { maxclass: 'live.text', mode: 0, text: 'Reset' },
 };
-/** Roll sliders read 0 to 100 (whole numbers, "%d"); markov.js divides by 100. */
+// Roll %: Live's smallest dial is 23 px high, a Map row can be 13. So the knob and its number
+// are drawn by map_view.js, and an invisible live.numbox on top takes the mouse, typing, MIDI
+// mapping and automation.
+/**
+ * Roll chances run from 0 to 100; markov.js divides by 100. Unit style 5 is Live's percent: the
+ * custom "%d %%" of v0.2.1 showed "%" and no number.
+ */
 // Float, not int: a Set or preset saved before v0.2.0 holds 0-to-1 values, which an int slider
 // would round to 0 before markov.js can convert them (see convertLegacyRolls).
-export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 9, parameter_units: '%d %%' };
-for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.slider', valueof: ROLL_PERCENT };
+export const ROLL_PERCENT = { parameter_mmax: 100, parameter_type: 0, parameter_unitstyle: 5, parameter_units: '' };
+for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.numbox', clear: true, valueof: ROLL_PERCENT };
 
 /**
  * New live.text controls, wired through `prepend <message>` into markov.js: the fold-out
@@ -104,13 +116,12 @@ export const NEW_TOGGLES = [
 
 /**
  * Buttons that aren't Live parameters (nothing to automate or store): live.text with
- * parameter_enable 0, wired through `prepend <message>` into markov.js. The Remove button
- * has no fixed place: markov.js moves it into the row waiting to be removed.
+ * parameter_enable 0, wired through `prepend <message>` into markov.js.
  */
 export const ACTION_BUTTONS = [
   { varname: 'chance_copy', text: 'Copy', message: 'chancecopy', rect: [X0 + 203, TOP, 32, 14] },
   { varname: 'chance_paste', text: 'Paste', message: 'chancepaste', rect: [X0 + 236, TOP, 32, 14] },
-  { varname: 'map_remove', text: 'Remove', message: 'removeyes', rect: [DR_REST_X - 2, DR_TOP + 1, 44, 12], outline: true },
+  { varname: 'map_delete', text: 'Delete', message: 'deletenote', rect: [X0 + 54, FOOTER_Y, 34, 14] },
 ];
 
 /**
@@ -123,33 +134,47 @@ export const RULE_NUMBERS = [
   { varname: 'rule_k', message: 'rulefrom', rect: [RULE_EDITOR_X + 94, TOP + 38, 24, 14] },
 ];
 
-/** Roll sliders show the drum's name in a label below instead of "Roll 1". */
-export const HIDE_DIAL_NAME = Array.from({ length: 8 }, (_, i) => `Roll ${i + 1}`);
+/**
+ * Live draws a push button (live.text, mode 0) as a pill and a switch (mode 1) as a square.
+ * So that every button looks the same, each push button is drawn without a fill, on top of a
+ * square "face": a live.text in switch mode that shows no text and ignores the mouse.
+ * markov.js puts Apply's and Write's orange outline on the face.
+ */
+export const BUTTON_FACES = [
+  { varname: 'face_new', rect: CONTROLS['New Seed'], accentFill: true },
+  { varname: 'face_apply', rect: CONTROLS.Regenerate },
+  { varname: 'face_write', rect: CONTROLS.Write },
+  { varname: 'face_chance_normalize', rect: CONTROLS.Normalize },
+  { varname: 'face_map_reset', rect: CONTROLS.Reset },
+  ...ACTION_BUTTONS.map(({ varname, rect }) => ({ varname: `face_${varname}`, rect })),
+];
+
+/** Dials without their Long Name: a label or the row says what they are. */
+export const HIDE_DIAL_NAME = ['Roll Count', 'Roll Offset', 'Roll Velocity'];
 
 /** Other objects by Scripting Name. */
 export const OBJECTS = {};
 
 export function familyRect(varname) {
-  const m = /^(name|note|rest|lane)_(\d+)$/.exec(varname);
+  const m = /^(name|note|lane)_(\d+)$/.exec(varname);
   if (!m) return null;
   const i = Number(m[2]);
-  const y = DR_TOP + i * DR_ROW;
-  if (m[1] === 'name') return [DR_NAME_X, y, 72, DR_ROW];
-  if (m[1] === 'note') return [DR_NOTE_X, y, 26, DR_ROW];
-  if (m[1] === 'rest') return [DR_REST_X, y + 1, DR_BOX, DR_BOX];
+  if (m[1] === 'name') return [mapX('name'), mapRowY(i), MAP_COLUMNS.name[1], MAP_FIELD];
+  if (m[1] === 'note') return [mapX('note'), mapRowY(i), NOTE_BOX, MAP_FIELD];
   return [PATTERN_X, 18 + i * 16, 200, 15];
 }
 
 /** Objects taken out of the device view (kept in the patch): the status line (Apply's look carries
  * it), the text lanes and step box (the pattern view replaces them), and the Start number box and
- * its name (the Start radios replace them; the parameter stays for automation), and the typed-rule
- * entry and menu (the Rules view replaces them; markov.js still takes `rule <text>`). */
+ * its name (the Start dots replace them; the parameter stays for automation), the Rest boxes (the
+ * Rest dots replace them), and the typed-rule entry and menu (the Rules view replaces them; markov.js still takes `rule <text>`). */
 export const HIDE_FROM_VIEW = [
   /^sum_\d+$/,
   /^status$/,
   /^lane_\d+$/,
   /^step_num$/,
   /^start_name$/,
+  /^rest_\d+$/,
   /^cell_\d+_\d+$/,
   /^rule_entry$/,
   /^rules_menu$/,
@@ -158,11 +183,18 @@ export const HIDE_FROM_VIEW = [
 /** live.* controls taken out of view by Long Name (still parameters). */
 export const HIDE_CONTROLS = ['Start', 'Remove Rule', 'Clear Rules'];
 
-/** Font sizes set on existing objects (Map page rows use 8 px to fit 14 px rows). */
+/** Font sizes set on existing objects (Map page rows are as low as 13 px). */
 export const FONT_SIZES = [{ pattern: /^(name|note)_\d+$/, size: 8 }];
 
-/** Map page row pitch, shared with the colour chips view. */
-export const DRUM_ROW = DR_ROW;
+/** Map page name and note boxes: no fill, frame or triangle; map_view.js draws the field behind them. */
+export const MAP_FIELD_STYLE = {
+  pattern: /^(name|note)_\d+$/,
+  attributes: { bgcolor: [0, 0, 0, 0], textcolor: [0.824, 0.824, 0.824, 1], bordercolor: [0, 0, 0, 0], border: 0, rounded: 0, triangle: 0 },
+};
+
+/** Font sizes of live.* controls by Long Name: the largest seed (16777215) fits its box, 48 px
+ * wide (at 46 px Live drops the last digit). */
+export const CONTROL_FONT_SIZES = { Seed: 9 };
 
 /**
  * Drawn views: [jsui] objects whose script (device/src/ui/<file>) the build embeds in the device.
@@ -171,72 +203,68 @@ export const DRUM_ROW = DR_ROW;
 export const JSUI_VIEWS = [
   // Pattern grid: on the Rules page its clicks (patternclick ...) go into markov.js.
   { varname: 'pattern_view', file: 'pattern_view.js', rect: [PATTERN_X, 6, 200, 157], playhead: true, toDevice: true },
-  { varname: 'drum_chips', file: 'drum_chips.js', rect: [X0, DR_TOP, 10, 8 * DR_ROW], playhead: false },
   // Chance bars: its outlet (setrow ...) goes into markov.js.
   { varname: 'chance_view', file: 'chance_view.js', rect: [X0, TOP + 16, 268, 120], playhead: false, toDevice: true },
-  // Map page: the × at the end of each row; its outlet (removeask <i>) goes into markov.js.
-  { varname: 'remove_marks', file: 'remove_marks.js', rect: [DR_REMOVE_X, DR_TOP, 12, 8 * DR_ROW], playhead: false, toDevice: true },
+  // Map page: the table behind its controls; its clicks (selectnote, staterest, startslot) go into markov.js.
+  { varname: 'map_view', file: 'map_view.js', rect: [X0, TOP, 224, 136], playhead: false, toDevice: true },
   // Rules page: rule list and editor; its outlet (ruleadd, ruleedit ...) goes into markov.js.
   { varname: 'rules_view', file: 'rules_view.js', rect: [X0, TOP, 268, 136], playhead: false, toDevice: true },
 ];
-
-/** Start radios on the Map page: a toggle per drum, wired `prepend startslot <i>` into markov.js. */
-export const START_RADIOS = Array.from({ length: 8 }, (_, i) => ({
-  varname: `start_${i}`,
-  message: `startslot ${i}`,
-  rect: [DR_START_X, DR_TOP + i * DR_ROW + 1, DR_BOX, DR_BOX],
-}));
 
 /** Objects deleted from the patch: older layouts' labels, panels and headers. */
 export const REMOVE = [/^mkvl_/, /^mkvb_h_/, /^rule_hint$/];
 
 /**
- * Labels the build creates. page: null = always visible, else 'chance' | 'rolls' | 'rules' | 'map'.
+ * Labels the build creates. page: null = always visible, else 'chance' | 'rules' | 'map'.
  * Scripting names become ui_lbl_<id> or pg_<page>_lbl_<id> (markov.js shows/hides by prefix).
  */
 export const LABELS = [
   // Generate
-  { id: 'seed', page: null, text: 'Seed', rect: [0, 34, 24, 12], size: 8 }, // size 8 like Steps/Rate, so it shows in full
-  { id: 'steps', page: null, text: 'Steps', rect: [6, 90, 30, 12], size: 8 },
-  { id: 'rate', page: null, text: 'Rate', rect: [36, 90, 40, 12], size: 8 },
-  // Clip output message line, filled and shown by markov.js in Clip mode
-  { id: 'clipmsg', page: null, text: '', rect: [8, 125, 68, 20], size: 8 },
+  { id: 'seed', page: null, text: 'Seed', rect: [2, 33, 28, 12], size: 8 },
+  { id: 'steps', page: null, text: 'Steps', rect: [2, 90, 28, 12], size: 8 },
+  { id: 'rate', page: null, text: 'Rate', rect: [2, 109, 28, 12], size: 8 },
+  // Clip output message (two lines), filled and shown by markov.js in Clip mode
+  { id: 'clipmsg', page: null, text: '', rect: [4, 125, 78, 22], size: 8 },
   // Chance page
   { id: 'title', page: 'chance', text: 'Plays after\u2026', rect: [X0, TOP + 1, 70, 12] },
-  // Rolls page
-  { id: 'hits', page: 'rolls', text: 'Hits', rect: [X0 + 180, TOP + 2, 30, 12] },
-  { id: 'rollpct', page: 'rolls', text: 'Roll chance %', rect: [X0, TOP + 1, 100, 12], size: 8 },
   // Map page
-  { id: 'name', page: 'map', text: 'Name', rect: [DR_NAME_X, TOP, 70, 11], size: 8 },
-  { id: 'note', page: 'map', text: 'Note', rect: [DR_NOTE_X, TOP, 50, 11], size: 8 },
-  { id: 'rest', page: 'map', text: 'Rest', rect: [DR_REST_X - 3, TOP, 26, 11], size: 8 },
-  { id: 'start', page: 'map', text: 'Start', rect: [DR_START_X - 4, TOP, 30, 11], size: 8 },
-  { id: 'count', page: 'map', text: 'Notes', rect: [X0, 152, 34, 14] },
+  { id: 'name', page: 'map', text: 'Name', rect: [mapX('name') - 3, TOP - 1, 60, 11], size: 8 },
+  { id: 'note', page: 'map', text: 'Note', rect: [mapX('note') - 3, TOP - 1, 44, 11], size: 8 },
+  { id: 'roll', page: 'map', text: 'Roll %', rect: [mapX('roll') - 3, TOP - 1, 44, 11], size: 8 },
+  { id: 'rest', page: 'map', text: 'Rest', rect: [mapX('rest') - 2, TOP - 1, 26, 11], size: 8 },
+  { id: 'start', page: 'map', text: 'Start', rect: [mapX('start') - 3, TOP - 1, 28, 11], size: 8 },
+  { id: 'count', page: 'map', text: 'Notes', rect: [X0 - 3, FOOTER_Y, 32, 14] },
+  { id: 'rolls', page: 'map', text: 'Rolls', rect: [ROLLS_X, TOP - 1, 38, 11], size: 8, center: true },
+  ...['Hits', 'Where', 'Volume'].map((text, i) => ({ id: text.toLowerCase(), page: 'map', text, rect: [ROLLS_X - 2, MAP_TOP + 2 + i * KNOB_PITCH, 42, 12], size: 8, center: true })),
 ];
 
-/** Labels markov.js fills in (chance headers, roll names, note names, version). */
-export const NAME_LABELS = [
-  ...Array.from({ length: 8 }, (_, i) => ({ varname: `roll_name_${i}`, rect: [X0 + i * ROLL_PITCH, TOP + 100, ROLL_PITCH, 12] })),
-  ...Array.from({ length: 8 }, (_, i) => ({ varname: `note_name_${i}`, rect: [DR_NOTE_NAME_X, DR_TOP + i * DR_ROW, 26, DR_ROW], size: 8 })),
-  { varname: 'version_label', rect: [X0 + 228, 154, 40, 12], size: 8 },
-];
+/** Labels markov.js fills in. */
+export const NAME_LABELS = [{ varname: 'version_label', rect: [X0 + 185, FOOTER_Y + 1, 38, 12], size: 8 }];
 
-/** The Page tab (Chance / Rolls / Rules / Map) and its cord into markov.js. */
-/** Chance page Size | Edge switch: stored, not automatable; its value goes straight to the view. */
-export const CHANCE_MODE_TAB = {
+/** Light blue of Live's dials: the Edge side of the Size / Edge button. */
+const EDGE_BLUE = [0.286, 0.776, 0.867, 1];
+
+/**
+ * Chance page: one button that reads Size (orange) or Edge (blue); a click switches. Stored,
+ * not automatable; its value goes straight to the view.
+ */
+export const CHANCE_MODE = {
   varname: 'chance_mode',
   longName: 'Chance Mode',
+  text: 'Size',
+  texton: 'Edge',
   items: ['Size', 'Edge'],
-  lines: 1,
-  rect: [X0 + 73, TOP, 80, 14],
+  rect: [X0 + 114, TOP, 36, 14],
+  colors: { off: [1, 0.612, 0.227, 1], on: EDGE_BLUE, text: [0.1, 0.1, 0.1, 1] },
   target: 'chance_view',
 };
 
+/** The Page tab (Chance / Rules / Map) and its cord into markov.js. */
 export const PAGE_TAB = {
   varname: 'page_tab',
   prependVarname: 'page_prepend',
   longName: 'Page',
-  items: ['Chance', 'Rolls', 'Rules', 'Map'],
+  items: ['Chance', 'Rules', 'Map'],
   lines: 1,
   rect: [X0, 6, 268, 16],
 };

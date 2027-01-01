@@ -13,47 +13,29 @@ function setup() {
   return { ...d, find, long };
 }
 
-describe('editor tabs: Chance, Rolls, Rules, Drums', () => {
-  it('Drums page (3) shows the drum rows, chips, Start radios, count, Reset and version', () => {
+describe('editor tabs: Chance, Rules, Map', () => {
+  it('Map page (2) shows the table, its boxes, the count, Reset and version', () => {
     const { g, find, long } = setup();
-    g.page(3);
-    for (const v of ['name_0', 'note_0', 'note_name_0', 'rest_0', 'start_0', 'drum_chips', 'version_label']) expect(find(v).hidden, v).toBe(false);
-    expect(long('States').hidden).toBe(false);
-    expect(long('Reset').hidden).toBe(false);
+    g.page(2);
+    for (const v of ['note_0', 'map_view', 'version_label']) expect(find(v).hidden, v).toBe(false);
+    for (const n of ['States', 'Reset', 'Roll 1', 'Roll Count'].filter((l) => long(l))) expect(long(n).hidden, n).toBe(false);
     expect(find('cell_0_0').hidden).toBe(true);
-  });
-
-  it('Rolls page hides the roll slider and name of the Rest drum', () => {
-    const { g, find, long } = setup();
-    g.page(1);
-    expect(long('Roll 4').hidden).toBe(false); // Perc
-    expect(long('Roll 5').hidden).toBe(true); // Rest (slot 4)
-    expect(find('roll_name_4').hidden).toBe(true);
-    g.staterest(4, 0); // no rest any more: its slider comes back
-    expect(long('Roll 5').hidden).toBe(false);
   });
 });
 
-describe('Drums page behaviour', () => {
-  it('Start radios: one on, clicking another moves the start drum and the Start parameter', () => {
-    const { g, api, find, long } = setup();
-    expect(find('start_0').value).toBe(1);
-    expect(find('start_1').value).toBe(0);
+describe('Map page behaviour', () => {
+  it('a Start dot moves the start note and the Start parameter', () => {
+    const { g, api, long } = setup();
     g.startslot(2);
     expect(api.getDev().startIndex).toBe(2);
     expect(long('Start').value).toBe(3); // 1-based parameter, set without output
-    expect(find('start_2').value).toBe(1);
-    expect(find('start_0').value).toBe(0);
+    expect(api.mapModel().rows.map((r: { start: boolean }) => r.start)).toEqual([false, false, true, false, false]);
   });
 
-  it('shows note names next to the numbers, "off" for silent drums', () => {
-    const { g, find } = setup();
-    expect(find('note_name_0').text).toBe('C1'); // 36
-    expect(find('note_name_1').text).toBe('D1'); // 38
-    expect(find('note_name_2').text).toBe('F#1'); // 42
-    expect(find('note_name_4').text).toBe('off'); // Rest, -1
+  it('a changed note shows its new name', () => {
+    const { g, api } = setup();
     g.statenote(3, 60);
-    expect(find('note_name_3').text).toBe('C3');
+    expect(api.mapModel().rows[3].noteName).toBe('C3');
   });
 
   it('caps note names at 10 characters', () => {
@@ -69,14 +51,12 @@ describe('Drums page behaviour', () => {
 });
 
 describe('drum colours', () => {
-  it('chips and roll sliders use the same hues as the pattern view; Rest is grey', () => {
-    const { find, long, api } = setup();
+  it('the Map and the pattern view use the same hues; Rest is grey', () => {
+    const { api } = setup();
     const view = loadJsui('pattern_view.js').api;
     expect(api.DRUM_COLORS).toEqual(view.DRUM_COLORS);
-    const chips = JSON.parse(String(find('drum_chips').attrs.model?.[0]));
-    expect(chips.colors[0]).toEqual(view.DRUM_COLORS[0]);
-    expect(chips.colors[4]).toEqual(api.REST_COLOR);
-    expect(long('Roll 2').attrs.slidercolor?.slice(0, 3)).toEqual(view.DRUM_COLORS[1]);
+    expect(api.mapModel().rows[0].color).toEqual(view.DRUM_COLORS[0]);
+    expect(api.mapModel().rows[4].color).toEqual(api.REST_COLOR);
   });
 });
 
@@ -111,11 +91,11 @@ describe('Chance page', () => {
     expect(JSON.stringify(api.getDev().matrix)).toBe(before);
   });
 
-  it('the chance view and the Size | Edge tab belong to the Chance page', () => {
+  it('the chance view and the Size / Edge button belong to the Chance page', () => {
     const { g, find } = setup();
     expect(find('chance_view').hidden).toBe(false);
     expect(find('chance_mode').hidden).toBe(false);
-    g.page(3);
+    g.page(2);
     expect(find('chance_view').hidden).toBe(true);
     expect(find('chance_mode').hidden).toBe(true);
   });

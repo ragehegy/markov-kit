@@ -42,7 +42,7 @@ describe('fold-out panels', () => {
     g.edit(1);
     expect(find('page_tab').hidden).toBe(false);
     expect(find('cell_0_0').hidden).toBe(false);
-    expect(long('Roll 1').hidden).toBe(true); // Rolls page not selected
+    expect(long('Roll 1').hidden).toBe(true); // Map page not selected
   });
 
   it('the editor slides left when the pattern panel is closed, and back when it opens', () => {

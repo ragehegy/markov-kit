@@ -6,8 +6,10 @@ import {
   ACCENT,
   ACTION_BUTTONS,
   ACCENT_TEXT,
-  CHANCE_MODE_TAB,
+  BUTTON_FACES,
+  CHANCE_MODE,
   CONTROLS,
+  CONTROL_FONT_SIZES,
   CONVERT,
   DEVICE_WIDTH,
   FIELD_STYLE,
@@ -18,6 +20,7 @@ import {
   HIDE_FROM_VIEW,
   JSUI_VIEWS,
   LABELS,
+  MAP_FIELD_STYLE,
   NAME_LABELS,
   NEW_TOGGLES,
   OBJECTS,
@@ -25,7 +28,6 @@ import {
   PUSH_BANKS,
   REMOVE,
   RULE_NUMBERS,
-  START_RADIOS,
   WIDTH_ROUTE,
   familyRect,
 } from '../device/src/ui-layout.mjs';
@@ -39,8 +41,9 @@ export const GENERATED = [
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
   /^(clip_toggle|write_button|follow_rack)(_prepend)?$/,
-  /^(chance_copy|chance_paste|map_remove|rule_n|rule_k)(_prepend)?$/,
-  /^remove_marks$/,
+  /^(chance_copy|chance_paste|map_remove|map_delete|rule_n|rule_k)(_prepend)?$/,
+  /^face_/,
+  /^(remove_marks|map_view)$/,
   /^width_(defer|prepend)$/,
   /^pattern_view$/,
   /^drum_chips$/,
@@ -73,6 +76,7 @@ function comment(id, varname, text, rect, y, opts = {}) {
     box: {
       fontsize: opts.size ?? 9.0,
       ...(opts.bold ? { fontface: 1 } : {}),
+      ...(opts.center ? { textjustification: 1 } : {}),
       id,
       maxclass: 'comment',
       numinlets: 1,
@@ -86,12 +90,9 @@ function comment(id, varname, text, rect, y, opts = {}) {
   };
 }
 
+/** The Page tab: a stored-only live.tab (a view switch, not automatable). */
 function pageTab(id, y) {
-  return liveTab(id, PAGE_TAB, y);
-}
-
-/** A stored-only live.tab (a view switch, not automatable). */
-function liveTab(id, spec, y) {
+  const spec = PAGE_TAB;
   return {
     box: {
       id,
@@ -110,7 +111,7 @@ function liveTab(id, spec, y) {
           parameter_enum: spec.items,
           parameter_initial: [0],
           parameter_initial_enable: 1,
-          parameter_invisible: spec.automatable ? 0 : 1,
+          parameter_invisible: 1,
           parameter_longname: spec.longName,
           parameter_mmax: spec.items.length - 1,
           parameter_shortname: spec.longName,
@@ -173,7 +174,7 @@ function liveTextToggle(id, spec, rect, y) {
       presentation_rect: rect,
       saved_attribute_attributes: {
         valueof: {
-          parameter_enum: ['off', 'on'],
+          parameter_enum: spec.items ?? ['off', 'on'],
           parameter_initial: [spec.initial ?? 0],
           parameter_initial_enable: 1,
           parameter_invisible: spec.automatable ? 0 : 1,
@@ -184,13 +185,53 @@ function liveTextToggle(id, spec, rect, y) {
         },
       },
       text: spec.text,
-      texton: spec.text,
+      texton: spec.texton ?? spec.text,
+      ...(spec.mode === 0 ? CLEAR : {}),
+      ...(spec.colors ? twoColors(spec.colors) : {}),
       varname: spec.varname,
     },
   };
 }
 
-/** A live.text button that is not a Live parameter (Copy, Paste, Remove). */
+const NONE = [0, 0, 0, 0];
+/** A push button without its own fill: the square face behind it shows. Its text lights up while pressed. */
+const CLEAR = { bgcolor: NONE, bgoncolor: NONE, activebgcolor: NONE, activebgoncolor: NONE, bordercolor: NONE, focusbordercolor: NONE, activetextoncolor: ACCENT };
+
+/** A live.numbox that only takes input; the view behind it draws the value. */
+const INVISIBLE_NUMBER = Object.fromEntries(
+  ['textcolor', 'activebgcolor', 'bordercolor', 'focusbordercolor', 'slidercolor', 'activeslidercolor', 'tricolor', 'activetricolor', 'tricolor2', 'activetricolor2', 'lcdbgcolor', 'lcdcolor', 'inactivelcdcolor'].map((name) => [name, NONE]),
+);
+
+/** A switch with its own fill on each side (Size orange, Edge blue). */
+function twoColors({ off, on, text }) {
+  return { bgcolor: off, activebgcolor: off, bgoncolor: on, activebgoncolor: on, textcolor: text, activetextcolor: text, textoncolor: text, activetextoncolor: text };
+}
+
+/** The square behind a push button: shows no text, ignores the mouse, is no parameter. */
+function buttonFace(id, spec, y) {
+  const fill = spec.accentFill ? { bgcolor: ACCENT, activebgcolor: ACCENT } : {};
+  return {
+    box: {
+      id,
+      ignoreclick: 1,
+      maxclass: 'live.text',
+      mode: 1,
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ['', ''],
+      parameter_enable: 0,
+      patching_rect: [PATCH_X, y, 44, 15],
+      presentation: 1,
+      presentation_rect: spec.rect,
+      text: ' ',
+      texton: ' ',
+      ...fill,
+      varname: spec.varname,
+    },
+  };
+}
+
+/** A live.text button that is not a Live parameter (Copy, Paste, Delete). */
 function actionButton(id, spec, y) {
   return {
     box: {
@@ -206,7 +247,7 @@ function actionButton(id, spec, y) {
       presentation_rect: spec.rect,
       text: spec.text,
       texton: spec.text,
-      ...(spec.outline ? { bordercolor: ACCENT, focusbordercolor: ACCENT, textcolor: ACCENT } : {}),
+      ...CLEAR,
       varname: spec.varname,
     },
   };
@@ -238,35 +279,19 @@ function numberBox(id, spec, y) {
   };
 }
 
-/** A plain Max toggle (not a Live parameter): the Start radios. */
-function toggleBox(id, spec, y) {
-  return {
-    box: {
-      id,
-      maxclass: 'toggle',
-      numinlets: 1,
-      numoutlets: 1,
-      outlettype: ['int'],
-      parameter_enable: 0,
-      patching_rect: [PATCH_X, y, 20, 20],
-      presentation: 1,
-      presentation_rect: spec.rect,
-      varname: spec.varname,
-    },
-  };
-}
-
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
-  if (conv.maxclass === 'live.slider') {
-    const valueof = { ...box.saved_attribute_attributes.valueof, ...(conv.valueof || {}) };
-    return { ...box, maxclass: 'live.slider', numoutlets: 2, outlettype: ['', 'float'], saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof } };
+  if (conv.maxclass === 'live.numbox') {
+    const valueof = { ...box.saved_attribute_attributes.valueof, ...conv.valueof };
+    const { showname: _name, ...rest } = box;
+    return { ...rest, ...INVISIBLE_NUMBER, maxclass: 'live.numbox', numoutlets: 2, outlettype: ['', 'float'], saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof } };
   }
   if (conv.maxclass === 'live.dial') {
-    const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof };
+    const valueof = { parameter_mmax: 127, ...box.saved_attribute_attributes.valueof, ...(conv.valueof || {}) };
     return {
       ...box,
       maxclass: 'live.dial',
+      ...(conv.tiny ? { appearance: 1 } : {}), // a small knob with its number beside it
       numoutlets: 2,
       outlettype: ['', 'float'],
       saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof },
@@ -281,10 +306,11 @@ function convertBox(box, conv) {
     outlettype: ['', ''],
     text: conv.text,
     texton: conv.text,
+    ...(conv.mode === 0 ? CLEAR : {}),
     ...(conv.fontsize ? { fontsize: conv.fontsize } : {}),
     ...(conv.bold ? { fontface: 1 } : {}),
     ...(conv.accentFill
-      ? { bgcolor: ACCENT, bgoncolor: ACCENT, activebgcolor: ACCENT, activebgoncolor: ACCENT, textcolor: ACCENT_TEXT, textoncolor: ACCENT_TEXT }
+      ? { textcolor: ACCENT_TEXT, textoncolor: ACCENT_TEXT, activetextcolor: ACCENT_TEXT, activetextoncolor: [1, 1, 1, 1] }
       : {}),
   };
 }
@@ -293,6 +319,7 @@ function jsuiBox(id, view, y) {
   return {
     box: {
       id,
+      border: 0,
       filename: view.file,
       maxclass: 'jsui',
       numinlets: 1,
@@ -334,6 +361,8 @@ function placeExisting(box, found) {
   if (matches(HIDE_FROM_VIEW, box.varname) || (long && HIDE_CONTROLS.includes(long))) next = { ...next, presentation: 0 };
   const font = FONT_SIZES.find((f) => f.pattern.test(box.varname || ''));
   if (font) next = { ...next, fontsize: font.size };
+  if (MAP_FIELD_STYLE.pattern.test(box.varname || '')) next = { ...next, ...MAP_FIELD_STYLE.attributes };
+  if (long && CONTROL_FONT_SIZES[long]) next = { ...next, fontsize: CONTROL_FONT_SIZES[long] };
   if (long && HIDE_DIAL_NAME.includes(long)) next = { ...next, showname: 0 };
   if (long && FIELD_STYLED.includes(long)) next = { ...next, ...FIELD_STYLE };
   return next;
@@ -374,13 +403,9 @@ export function applyLayout(doc) {
   const widthPrepend = newobj(newId(), 'width_prepend', 'prepend setwidth', (y += 30));
   const widthOutlet = WIDTH_ROUTE.selectors.indexOf('width');
   const views = JSUI_VIEWS.map((view) => ({ view, box: jsuiBox(newId(), view, (y += 170)) }));
-  const modeTab = liveTab(newId(), CHANCE_MODE_TAB, (y += 70));
-  const modeTarget = views.find(({ view }) => view.varname === CHANCE_MODE_TAB.target);
-  const radios = START_RADIOS.map((spec) => {
-    const toggle = toggleBox(newId(), spec, (y += 30));
-    const pre = newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30));
-    return { toggle, pre };
-  });
+  const modeButton = liveTextToggle(newId(), CHANCE_MODE, CHANCE_MODE.rect, (y += 70));
+  const modeTarget = views.find(({ view }) => view.varname === CHANCE_MODE.target);
+  const faces = BUTTON_FACES.map((spec) => buttonFace(newId(), spec, (y += 30)));
 
   const actions = [...ACTION_BUTTONS.map((spec) => ({ spec, box: actionButton(newId(), spec, (y += 30)) })), ...RULE_NUMBERS.map((spec) => ({ spec, box: numberBox(newId(), spec, (y += 30)) }))].map(
     ({ spec, box }) => ({ box, pre: newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30)) }),
@@ -395,14 +420,13 @@ export function applyLayout(doc) {
     line(widthDefer.box.id, widthPrepend.box.id),
     line(widthPrepend.box.id, thisDevice.box.id),
     ...views.filter(({ view }) => view.playhead).map(({ box }) => line(route.box.id, box.box.id, 0)),
-    ...radios.flatMap(({ toggle, pre }) => [line(toggle.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
     ...views.filter(({ view }) => view.toDevice).map(({ box }) => line(box.box.id, markov.box.id)),
-    ...(modeTarget ? [line(modeTab.box.id, modeTarget.box.box.id)] : []),
+    ...(modeTarget ? [line(modeButton.box.id, modeTarget.box.box.id)] : []),
     ...actions.flatMap(({ box, pre }) => [line(box.box.id, pre.box.id), line(pre.box.id, markov.box.id)]),
   ];
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
-  parameters[modeTab.box.id] = [CHANCE_MODE_TAB.longName, CHANCE_MODE_TAB.longName, 0];
+  parameters[modeButton.box.id] = [CHANCE_MODE.longName, CHANCE_MODE.longName, 0];
   for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
   parameters.parameterbanks = Object.fromEntries(
     PUSH_BANKS.map((bank, index) => [String(index), { index, name: bank.name, parameters: bank.parameters }]),
@@ -412,12 +436,28 @@ export function applyLayout(doc) {
     ...Object.keys(CONTROLS).filter((n) => !found.has(`control:${n}`)),
     ...Object.keys(OBJECTS).filter((n) => !found.has(`object:${n}`)),
   ];
+  // The first box is the front one. The drawn views fill what they cover, so everything that
+  // sits on a view comes before it (Every and from were hidden behind the Rules view), and
+  // the button faces come after their buttons.
+  const created = [
+    ...labels,
+    ...names,
+    tab,
+    prepend,
+    ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]),
+    widthDefer,
+    widthPrepend,
+    modeButton,
+    ...actions.flatMap(({ box, pre }) => [box, pre]),
+    ...faces,
+    ...views.map(({ box }) => box),
+  ];
   const patcher = {
     ...p,
     devicewidth: DEVICE_WIDTH,
-    boxes: [...kept, ...labels, ...names, tab, prepend, ...toggles.flatMap(({ toggle, pre }) => [toggle, pre]), widthDefer, widthPrepend, ...views.map(({ box }) => box), ...radios.flatMap(({ toggle, pre }) => [toggle, pre]), modeTab, ...actions.flatMap(({ box, pre }) => [box, pre])],
+    boxes: [...kept, ...created],
     lines,
     parameters,
   };
-  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: labels.length + names.length + 2 + toggles.length * 2 + 2 + views.length + radios.length * 2 + 1 + actions.length * 2, missing } };
+  return { doc: { ...doc, patcher }, report: { removed: doomed.size, created: created.length, missing } };
 }
