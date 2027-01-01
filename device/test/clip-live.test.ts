@@ -485,3 +485,20 @@ describe('found in the PR 21 review', () => {
     expect(left.map((n) => n.velocity)).toEqual([77]); // only the user's own
   });
 });
+
+describe('found in the PR 21 review, round 3', () => {
+  it('a clip lengthened by hand to a length the device once gave it is not shortened', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1); // 4 beats
+    d.g.steps(8);
+    d.g.regenerate(); // the clip shrinks to 2
+    expect(clipAt(live).loop_end).toBe(2);
+    Object.assign(clipAt(live), { loop_end: 4, end_marker: 4, length: 4 });
+    d.g.write(1);
+    expect(clipAt(live).loop_end).toBe(4);
+    d.g.steps(4);
+    d.g.regenerate();
+    expect(clipAt(live).loop_end).toBe(4);
+  });
+});

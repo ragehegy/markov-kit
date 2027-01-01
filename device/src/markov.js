@@ -2267,16 +2267,16 @@ function addOwnNotes(clip, claims, values, found) {
  * Makes the clip long enough for a pattern of `length` beats after its start marker. A clip the
  * device made is also shortened to a shorter pattern, only while its loop and end are as the
  * device left them (a clip lengthened by hand keeps its length). With `keep`, nothing changes.
- * Returns the device's span.
+ * `before`: the clip's record or null, `found`: its notes. Returns the device's span.
  */
-function fitClip(clip, claims, length, start, created, keep) {
+function fitClip(clip, claims, length, start, before, found, keep) {
   var loopStart = Number(clip.get("loop_start"));
   var endSpan = Number(clip.get("end_marker")) - start;
   var loopSpan = Number(clip.get("loop_end")) - loopStart;
-  var asLeft = near(loopSpan, endSpan) && isDeviceSpan(claims, loopSpan);
+  var asLeft = !!before && near(loopSpan, endSpan) && (near(before.deviceSpan, loopSpan) || undoneSpan(claims, loopSpan, start + before.length, found));
   if (keep) return asLeft ? loopSpan : 0;
   var lengthened = endSpan < length || loopSpan < length;
-  var shrunk = asLeft && created && !lengthened && length < loopSpan;
+  var shrunk = asLeft && before.created && !lengthened && length < loopSpan;
   if (endSpan < length) clip.set("end_marker", start + length);
   if (loopSpan < length || shrunk) clip.set("loop_end", loopStart + length); // loop first: the end may not pass it
   if (shrunk) clip.set("end_marker", start + length);
@@ -2287,9 +2287,14 @@ function fitClip(clip, claims, length, start, created, keep) {
   return loopNow;
 }
 
-function isDeviceSpan(claims, span) {
-  for (var s in claims.spans) if (near(Number(s), span)) return true;
-  return false;
+/**
+ * Did an Undo give the clip back a longer span the device once set? Then the device's notes past
+ * `end`, where the last pattern written ended, are back too. Without them the user set it.
+ */
+function undoneSpan(claims, span, end, found) {
+  var known = false;
+  for (var s in claims.spans) if (near(Number(s), span)) known = true;
+  return known && ownFlags(found, claims).some(function (own, i) { return own && found[i].start_time > end - NOTE_TIME_EPSILON; });
 }
 
 /**
@@ -2305,8 +2310,8 @@ function writeIntoClip(clip, out, before, following) {
   var start = Number(clip.get("start_marker"));
   var created = !!before && before.created;
   var sameLength = !!before && near(before.length, out.length) && near(before.start, start);
-  var span = fitClip(clip, claims, out.length, start, created, following && sameLength);
   var found = readAllNotes(clip);
+  var span = fitClip(clip, claims, out.length, start, before, found, following && sameLength);
   var plan = planNotes(found, claims, out.notes, start);
   if (plan.remove.length) clip.call.apply(clip, ["remove_notes_by_id"].concat(plan.remove));
   var added = addOwnNotes(clip, claims, plan.add, found);
@@ -2323,7 +2328,7 @@ function createClip(path, length) {
   fresh.set("name", "Runner " + dev.activeSeed);
   selectSlot(path);
   claimsOf(id).spans[length] = true;
-  return { created: true, clipId: id };
+  return { created: true, clipId: id, length: length, start: 0, deviceSpan: length };
 }
 
 var writeBox = {};
