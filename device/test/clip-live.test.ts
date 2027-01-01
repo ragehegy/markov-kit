@@ -501,4 +501,60 @@ describe('found in the PR 21 review, round 3', () => {
     d.g.regenerate();
     expect(clipAt(live).loop_end).toBe(4);
   });
+
+  it("a preset recalled on a running device doesn't make the user's matching notes the device's", () => {
+    const other = new FakeLive();
+    const source = device(other);
+    source.g.write(1);
+    const drawn = clipAt(other).notes.map(({ note_id: _id, ...n }) => n);
+    const live = new FakeLive().clip(drawn, 4);
+    const d = device(live, loadMaxJs().api.serialize());
+    restore(d, source.api.serialize()); // the preset was saved after that Write
+    d.g.numstates(2);
+    d.g.velocity(33);
+    d.g.write(1);
+    const left = clipAt(live).notes.filter((n) => n.velocity === 100);
+    expect(shapes(left)).toEqual(shapes(drawn));
+  });
+
+  it("a loop set by hand isn't the device's because the device moved only the end to match it", () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.autoregen(1);
+    d.g.write(1); // 4 beats
+    Object.assign(clipAt(live), { loop_end: 8, end_marker: 6, length: 8 });
+    d.g.steps(32); // 8 beats: only the end has to move
+    expect(clipAt(live)).toMatchObject({ loop_end: 8, end_marker: 8 });
+    d.g.steps(16);
+    expect(clipAt(live)).toMatchObject({ loop_end: 8, end_marker: 8 });
+  });
+
+  it('a clip lengthened by hand is not shortened after the pattern outgrew it', () => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.autoregen(1);
+    d.g.write(1); // 4 beats
+    Object.assign(clipAt(live), { loop_end: 6, end_marker: 6, length: 6 });
+    d.g.steps(32);
+    expect(clipAt(live)).toMatchObject({ loop_end: 8, end_marker: 8 });
+    d.g.steps(16);
+    expect(clipAt(live)).toMatchObject({ loop_end: 8, end_marker: 8 });
+  });
+
+  it.each([['on', 1], ['off', 0]])('a scene inserted above the clip, then saved and reopened with Clip %s: the clip is still known', (_name, clip) => {
+    const live = new FakeLive();
+    const d = device(live);
+    d.g.write(1);
+    d.g.clipmode(clip);
+    live.slots[0].unshift(null);
+    live.select(0, 0); // Live selects the new scene
+    const saved = d.api.serialize();
+    const moved = clipAt(live, 1);
+    Object.assign(moved, { id: moved.id + 1000, notes: moved.notes.map((n) => ({ ...n, note_id: n.note_id + 5000 })) }); // Live's ids are new in a reopened Set
+    const r = device(live, saved);
+    live.select(0, 1);
+    r.g.velocity(50);
+    r.g.write(1);
+    expect(shapes(clipAt(live, 1).notes)).toEqual(shapes(pattern(r).notes)); // no old notes left
+  });
 });

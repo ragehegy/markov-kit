@@ -251,7 +251,8 @@ class World {
   // per clip id: every note the device ever added there, by id, as it was added
   deviceNotes = new Map<number, Map<number, string>>();
   forgot = new Set<number>(); // clips from before a reopen: the record may not know every note
-  history: string[] = []; // the clips before each change, for Undo
+  history: { clips: string; lengthened: number[] }[] = []; // before each change, for Undo
+  idsBefore = new Map<number, Map<number, string>>(); // the device's notes as the last reopen found them
   userLengthened = new Set<number>();
   silent = false; // a clip was put over another and Live told nobody
   handNote = false; // a note set by hand since the last mapping
@@ -271,11 +272,12 @@ class World {
   get api() { return this.inst.d.api; }
   get dev() { return this.api.getDev(); }
 
-  /** The notes of `c` that saved `data` lists for some clip, value for value. */
+  /** The device's notes in `c` (`ids`) that a clip record in saved `data` covers. */
   savedShapes(data: unknown[] | null, c: FakeClip, ids: Map<number, string>): Map<number, string> {
     const memory = data ? Object.values((this.api.deserialize(data).clipMemory ?? {}) as Record<string, { notes: number[][] }>) : [];
-    const listed = (n: FakeClip['notes'][number]) => memory.some((m) => m.notes.some((v) => v[0] === n.pitch && Math.abs(v[1] - n.start_time) < 1e-3));
-    return new Map([...ids].filter(([id]) => c.notes.some((n) => n.note_id === id && listed(n))));
+    const same = (v: number[], n: FakeClip['notes'][number]) => v[0] === n.pitch && [n.start_time, n.duration, n.velocity].every((x, k) => Math.abs(v[k + 1] - x) < 1e-3);
+    const fits = memory.filter((m) => m.notes.filter((v) => c.notes.some((n) => same(v, n))).length * 2 >= m.notes.length); // as the device: half of them
+    return new Map([...ids].filter(([id]) => c.notes.some((n) => n.note_id === id && fits.some((m) => m.notes.some((v) => same(v, n))))));
   }
 
   safe(label: string, fn: () => void) {
@@ -394,7 +396,9 @@ class World {
       this.deviceNotes.set(now.id, known);
       const mapped = this.api.clipNotes(this.dev).pitches;
       for (const n of now.notes) {
-        if (was?.notes.some((m: any) => m.note_id === n.note_id)) continue;
+        const old = was?.notes.find((m: any) => m.note_id === n.note_id);
+        if (old && this.own(now.id, old)) known.set(n.note_id, noteShape(n)); // Live trimmed the device's own note
+        if (old) continue;
         known.set(n.note_id, noteShape(n));
         if (!mapped.includes(n.pitch)) this.fail('write.unmapped', `wrote pitch ${n.pitch}, not in the Map`);
       }
@@ -511,6 +515,7 @@ class World {
   }
 
   applyRecall(r: Recall, setLoad: boolean) {
+    if (setLoad && this.inst) this.adv(1000); // saving and reopening a Set takes longer than the device's 50 ms settle
     let data: unknown[] | null = null;
     if (r.data === 'current') data = this.api.serialize();
     else if (r.data !== 'none') data = r.data.slice();
@@ -522,6 +527,8 @@ class World {
         this.safe('notifydeleted (reopen)', () => oldInst.d.g.notifydeleted());
         oldInst.deleted = true;
         this.checkDeleted(oldInst, 'reopen');
+        this.history = []; // opening a Set empties Live's Undo
+        this.idsBefore = new Map();
         // Live gives every clip a new id in a reopened Set
         for (const t of this.live.slots) for (const c of t) if (c) {
           const oldId = c.id;
@@ -530,6 +537,7 @@ class World {
           // now). Otherwise they are the user's, unless the data's record fits them exactly.
           const ids = this.deviceNotes.get(oldId);
           if (ids) this.deviceNotes.set(c.id, r.data === 'current' ? ids : this.savedShapes(data, c, ids));
+          if (ids) this.idsBefore.set(c.id, ids);
           this.forgot.add(c.id);
           if (this.userLengthened.has(oldId)) this.userLengthened.add(c.id);
         }
@@ -538,6 +546,13 @@ class World {
       else if (r.order.includes('R')) this.live.devices = this.live.devices.filter((x) => x.kind !== 'rack');
       this.inst = this.newInstance();
       this.raw = Array(8).fill(0);
+    }
+    // Data that comes while the Set still loads is the Set's own, its clip record included.
+    if (!setLoad && data && this.g.loading()) {
+      for (const c of this.live.slots.flat()) {
+        const ids = c && this.idsBefore.get(c.id);
+        if (c && ids) this.deviceNotes.set(c.id, new Map([...this.savedShapes(data, c, ids), ...(this.deviceNotes.get(c.id) ?? [])]));
+      }
     }
     const savedStates = data ? (this.api.deserialize(data).states as any[] | undefined) : undefined;
     const savedMapped = data ? this.api.deserialize(data).notesMapped : false;
@@ -637,7 +652,7 @@ class World {
   apply(e: Ev) {
     const L = this.live;
     const clips = L.snapshot();
-    if (e.t !== 'undo' && clips !== this.history[this.history.length - 1]) this.history.push(clips);
+    if (e.t !== 'undo' && clips !== this.history[this.history.length - 1]?.clips) this.history.push({ clips, lengthened: [...this.userLengthened] });
     const clip0 = (s: number) => this.clipAt(0, s);
     switch (e.t) {
       case 'adv': this.adv(e.ms); break;
@@ -692,7 +707,10 @@ class World {
       case 'rename': { const c = clip0(e.slot); if (c) c.name = e.name; break; }
       case 'uadd': {
         const c = clip0(e.slot);
-        if (c) L.addNotes(c, [{ pitch: e.pitch, start_time: e.time + c.start_marker, duration: 0.2, velocity: 77 }]);
+        if (!c) break;
+        const owned = new Set(c.notes.filter((n) => this.own(c.id, n)).map((n) => n.note_id));
+        L.addNotes(c, [{ pitch: e.pitch, start_time: e.time + c.start_marker, duration: 0.2, velocity: 77 }]);
+        for (const n of c.notes) if (owned.has(n.note_id)) this.deviceNotes.get(c.id)!.set(n.note_id, noteShape(n)); // one it cut short is still the device's
         break;
       }
       case 'udel': {
@@ -715,10 +733,11 @@ class World {
       }
       case 'undo': {
         const back = this.history[this.history.length - e.n];
-        const sameScenes = back && JSON.parse(back)[0].length === L.slots[0].length;
+        const sameScenes = back && JSON.parse(back.clips)[0].length === L.slots[0].length;
         if (!sameScenes) break;
         this.history = this.history.slice(0, -e.n);
-        this.safe('undo', () => L.undoTo(back));
+        this.userLengthened = new Set(back.lengthened);
+        this.safe('undo', () => L.undoTo(back.clips));
         return;
       }
       case 'knob': this.safe(e.name, () => this.g[e.name](e.v)); break;

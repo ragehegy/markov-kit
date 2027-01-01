@@ -628,6 +628,7 @@ function structureChanged() {
 // ---------------------------------------------------------------------------
 
 var lastStored = "";
+var hadData = false; // saved data has arrived: what comes later is a preset or Undo, not the Set
 
 function serialize() {
   var out = [SERIAL_VERSION, dev.states.length];
@@ -2023,10 +2024,48 @@ function withoutSlot(slots, key) {
   return out;
 }
 
+/**
+ * Files every record under the slot its clip is in now: a scene inserted or deleted above moves
+ * clips, and a saved Set knows a clip only by its slot. A deleted clip's record stays where it
+ * was (Undo may bring the clip back) unless another clip moved there.
+ */
+function followSlots() {
+  var moved = {};
+  var gone = {};
+  var changed = false;
+  for (var k in clipOut.slots) {
+    var e = clipOut.slots[k];
+    var clip = e.clipId ? liveApi("id " + e.clipId) : null;
+    var now = clip && Number(clip.id) !== 0 ? slotKey(clip.unquotedpath) : "";
+    if (now) moved[now] = e;
+    else gone[k] = e;
+    if (now && now !== k) changed = true;
+  }
+  if (!changed) return;
+  for (var g in gone) if (!moved[g]) moved[g] = gone[g];
+  clipOut = withChanges(clipOut, { slots: moved });
+  storeSoon();
+}
+
+function hasRecords() {
+  for (var k in clipOut.slots) return true;
+  return false;
+}
+
+function followSlotsSafely() {
+  if (typeof LiveAPI === "undefined") return;
+  try {
+    followSlots();
+  } catch (err) {
+    post("Seed Runner: couldn't follow this track's clips: " + err.message + "\n");
+  }
+}
+
 /** Brings the target, the clip being written and their records up to date with Live. */
 function updateTarget() {
   if (typeof LiveAPI === "undefined") return;
   try {
+    followSlots();
     var live = currentLive();
     clipOut = withChanges(clipOut, { live: live });
     var t = clipTarget();
@@ -2080,9 +2119,9 @@ var settleBox = {};
 
 /** Live's selected slot, or a clip watched, changed: the Write look follows. */
 function selectionChanged() {
-  if (clipBusy || !dev.clipMode) return; // Clip going on looks again
+  if (clipBusy || (!dev.clipMode && !hasRecords())) return;
   runSoon(settleBox, function () {
-    if (!dev.clipMode) return;
+    if (!dev.clipMode) return followSlotsSafely(); // Clip going on looks at the rest again
     var before = clipLook();
     updateTarget();
     if (clipLook() !== before) outlet(OUT_DISPLAY, "refresh");
@@ -2170,10 +2209,10 @@ function newestWrite(slots) {
  * Saved records with this session's kept over them: its Writes (entries that know their clip's
  * id), and with `all` every entry. The CLIP_MEMORY_SLOTS most recent are kept.
  */
-function withSessionWrites(saved, session, all) {
+function withSessionWrites(saved, session) {
   var merged = {};
   for (var k in saved) merged[k] = saved[k];
-  for (var s in session) if (all || session[s].clipId) merged[s] = session[s];
+  for (var s in session) if (session[s].clipId) merged[s] = session[s];
   var keys = [];
   for (var m in merged) keys.push(m);
   keys.sort(function (a, b) { return merged[b].at - merged[a].at; });
@@ -2280,7 +2319,8 @@ function fitClip(clip, claims, length, start, before, found, keep) {
   if (endSpan < length) clip.set("end_marker", start + length);
   if (loopSpan < length || shrunk) clip.set("loop_end", loopStart + length); // loop first: the end may not pass it
   if (shrunk) clip.set("end_marker", start + length);
-  if (!lengthened && !shrunk) return asLeft ? loopSpan : 0;
+  if (!asLeft) return 0; // its length was set by hand
+  if (!lengthened && !shrunk) return loopSpan;
   var loopNow = Number(clip.get("loop_end")) - loopStart;
   if (!near(loopNow, Number(clip.get("end_marker")) - start)) return 0;
   claims.spans[loopNow] = true;
@@ -3294,10 +3334,14 @@ function list() {
   selectedNote = -1; // the rows may be other notes now; refreshUI shows it
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
   // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
-  // running device keeps it, and saved memory only fills slots the session knows nothing of
-  // (data that comes late in a Set load; a memory that doesn't fit its clip is never used).
-  clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
-  clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots, !loading()) });
+  // running device keeps it and ignores the preset's own (written to other clips, perhaps in
+  // another Set). A Set's own data, the first to come or while it loads, brings its memory: that
+  // fills the slots the session hasn't written.
+  if (loading() || !hadData) {
+    clipWrites = Math.max(clipWrites, newestWrite(res.clipMemory));
+    clipOut = withChanges(clipOut, { slots: withSessionWrites(res.clipMemory, clipOut.slots) });
+  }
+  hadData = true;
   mapRestored();
   dataLegacy = res.legacy;
   if (res.legacy) convertLegacyRolls();
