@@ -135,8 +135,11 @@ rolls of every note:
 note goes to the pad whose name matches: Kick finds "Kick 808", "BD" or "Bassdrum",
 Hats prefers a closed hat. A new device does this when it loads; a saved Set keeps its notes.
 Swapping the kit, adding or removing a pad, or dropping a new sample on a pad maps the notes
-again, and so does **Reset**. Notes you set by hand change when the kit changes, unless
-**Follow Rack** is off. Turning it back on maps every note again by name. The pattern
-itself never changes.
+again, and so does **Reset**. When you move a note to another pad on the Map tab, it takes that
+pad's name once you let go: Snare on the Clap pad becomes Clap, and its rules follow. A name you
+typed yourself stays, unless the pad is of the same kind. On an empty pad, without a Drum Rack or
+with **Follow Rack** off, the name doesn't change. Notes you set by hand change when the kit
+changes, unless **Follow Rack** is off. Turning it back on maps every note again by name. The
+pattern itself never changes.
 
 The device's version shows in the bottom-right corner of the Map tab.

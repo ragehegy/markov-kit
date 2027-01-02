@@ -487,7 +487,9 @@ class World {
   kitChange(label: string, mutate: () => void) {
     // the load window ends on the first mapping that finds filled pads, or after 10 s
     // (a restore settling in the same moment maps saved data its own way: see list())
-    const windowClosed = this.dev.ready && !this.api.inLoadWindow() && !this.deviceTasksPendingOfKind() && this.clock.now - this.lastRecallEnd >= 200;
+    // (a note moved by hand takes its pad's name when it is saved, 250 ms later: the names below
+    // are only known once that is done)
+    const windowClosed = this.dev.ready && !this.api.inLoadWindow() && !this.deviceTasksPendingOfKind() && this.clock.now - this.lastRecallEnd >= 200 && this.clock.now - this.lastHandNote > 250;
     const keyBefore = this.padKey();
     const states = this.dev.states.map((s: any) => ({ ...s }));
     this.heldWith.add(this.heldKey(keyBefore, states));
@@ -509,6 +511,7 @@ class World {
     }
     if (keyAfter !== keyBefore) this.handNote = false;
   }
+  lastHandNote = -1e9;
   heldWith = new Set<string>();
   heldKey(pads: string, states: any[]) {
     return `${pads.split('|').slice(1).join('|')}|${states.map((x) => `${x.name}:${x.note}:${x.isRest}`).join('|')}`;
@@ -774,7 +777,7 @@ class World {
       case 'rate': this.safe('rate', () => this.g.rate(e.v)); break;
       case 'seed': this.safe('seed', () => this.g.seed(e.v)); break;
       case 'lock': this.safe('seeded', () => this.g.seeded(e.v)); break;
-      case 'note': this.safe('statenote', () => this.g.statenote(e.i, e.v)); this.handNote = true; break;
+      case 'note': this.safe('statenote', () => this.g.statenote(e.i, e.v)); this.handNote = true; this.lastHandNote = this.clock.now; break;
       case 'nstates': this.safe('numstates', () => this.g.numstates(e.v)); break;
       case 'sname': this.safe('statename', () => this.g.statename(e.i, ...String(e.name).split(' '))); break;
       case 'rack': this.kitChange('swap kit', () => { L.swapKit(KITS[e.kit], 10 + this.rackIds++); }); break;

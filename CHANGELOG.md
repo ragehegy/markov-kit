@@ -13,6 +13,9 @@ versions: [Semantic Versioning](https://semver.org).
 - **Your notes stay in the clip.** The device only takes out notes it wrote itself, also at the
   pitches it uses. Before, a Write replaced every note at those pitches. A device note you edit
   by hand is yours from then on.
+- **A note takes the name of the pad you move it to**, once you let go, in one Undo step with the
+  move. Before, this happened only now and then, and only between pads of the same kind. A name
+  you typed stays, unless the pad is of its kind. Needs a Drum Rack and **Follow Rack** on.
 - **Rolls sit on the Map tab.** Each row has its **Roll %** knob; **Hits**, **Where** and
   **Volume** are on the right. The Rolls tab is gone. Automation and MIDI mappings of the roll
   controls keep working.

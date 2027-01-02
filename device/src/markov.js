@@ -793,14 +793,39 @@ function enforceOneRest(states) {
 
 var echoPending = false; // our own data sent to [pattr]; it comes back once (now or a bit later)
 
+var movedNotes = {}; // row -> pitch set by hand since the last save
+
+/**
+ * Names the notes moved by hand after their new pads, from the pads as last read (reading them
+ * again stops Live for a moment). Part of the save, so a drag names a note once, where it
+ * stops, and note and name are one Undo step. True if a name changed.
+ */
+function nameMovedNotes() {
+  var moved = movedNotes;
+  movedNotes = {};
+  if (!kit.signature || !followRackOn()) return false;
+  var named = false;
+  for (var k = 0; k < dev.states.length; k++) {
+    if (moved[k] !== dev.states[k].note) continue;
+    var renames = movedRename(dev.states, k, kit.pads);
+    if (!renames.length) continue;
+    setDev(withRenames(dev.states, dev.rules, renames));
+    named = true;
+  }
+  if (named) setDev({ unmatched: unmatchedNotes(dev.states, kit.pads) });
+  return named;
+}
+
 function store() {
   cancelSoon(restBox);
+  var named = nameMovedNotes();
   var data = serialize();
   lastStored = data.join(" ");
   dataLegacy = false;
   echoPending = true;
   if (kit.signature && dev.notesMapped) heldNotes = withHeld(heldNotes, notesKey(), "kept");
   outlet(OUT_STORE, data);
+  if (named) refreshUI();
 }
 
 var REST_STORE_MS = 250; // an edit is saved once the mouse rests
@@ -1427,6 +1452,42 @@ function nameFromPad(padName) {
   return out;
 }
 
+/** `base`, or with a number ("Clap2") while another note than k has that name. */
+function uniqueName(names, k, base) {
+  var name = base;
+  var n = 2;
+  while (names.some(function (other, j) { return j !== k && other.toLowerCase() === name.toLowerCase(); })) {
+    name = base.slice(0, MAX_NAME_LENGTH - String(n).length) + n++;
+  }
+  return name;
+}
+
+/** Is `name` what the device makes of `base` (see uniqueName)? */
+function madeFrom(name, base) {
+  var number = /[0-9]*$/.exec(name)[0];
+  return name === base || (number !== "" && name === base.slice(0, MAX_NAME_LENGTH - number.length) + number);
+}
+
+/** A default name or one of a pad: nobody typed it. */
+function isAutoName(name, pads) {
+  return DEFAULT_NAMES.some(function (d) { return madeFrom(name, d); }) ||
+    pads.some(function (pad) { return madeFrom(name, nameFromPad(pad.name)); });
+}
+
+/**
+ * Pure: the {from, to} rename for note k after its pitch was set by hand: it takes the name of
+ * its new pad. A typed name stays, unless the pad is of its kind (a "MySnare" on "Snare Room").
+ */
+function movedRename(states, k, pads) {
+  var s = states[k];
+  var pad = pads.filter(function (p) { return p.note === s.note; })[0];
+  if (s.isRest || !pad) return [];
+  if (!isAutoName(s.name, pads) && padScore(pad.name, aliasesOf(s.name)) === null) return [];
+  var base = nameFromPad(pad.name);
+  if (!base || madeFrom(s.name, base)) return [];
+  return [{ index: k, from: s.name, to: uniqueName(states.map(function (o) { return o.name; }), k, base) }];
+}
+
 /**
  * Pure: each mapped note takes its pad's name when the pad matches it ({from, to} pairs to
  * rename; Rest never). Names stay different from each other.
@@ -1441,11 +1502,7 @@ function padRenames(states, pads) {
     if (s.isRest || !pad || padScore(pad.name, aliasesOf(s.name)) === null) return;
     var base = nameFromPad(pad.name);
     if (!base || base === s.name) return;
-    var name = base;
-    var n = 2;
-    while (names.some(function (other, j) { return j !== k && other.toLowerCase() === name.toLowerCase(); })) {
-      name = base.slice(0, MAX_NAME_LENGTH - String(n).length) + n++;
-    }
+    var name = uniqueName(names, k, base);
     names[k] = name;
     out.push({ index: k, from: s.name, to: name });
   });
@@ -2662,6 +2719,7 @@ function init() {
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   freedSlots = {};
+  movedNotes = {};
   rollRaw = dev.rollParams.map(function (c) { return c * 100; }); // the sliders are set to these
   regenerateWith(dev.seed);
   store();
@@ -2946,6 +3004,7 @@ function statename(i) {
       return;
     }
   }
+  movedNotes = withoutKey(movedNotes, i); // a typed name wins over the pad's
   // Rules follow their note, as they do when auto-map renames it.
   var renamed = withRenames(dev.states, dev.rules, [{ index: i, from: dev.states[i].name, to: name }]);
   setDev({ states: renamed.states, rules: renamed.rules });
@@ -2959,6 +3018,8 @@ function statenote(i, v) {
   var note = clamp(toInt(v, 36), -1, 127);
   if (note === dev.states[i].note) return;
   setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { note: note })) });
+  movedNotes = withoutKey(movedNotes, i);
+  movedNotes[i] = note;
   storeWhenRested(); // note mapping does not change the sequence
   sendMapView(); // the view shows the number and its name
 }
@@ -3514,6 +3575,7 @@ function list() {
     return;
   }
   cancelSoon(restBox); // an edit still waiting to be saved is undone with the rest
+  movedNotes = {};
   restoredAt = new Date().getTime();
   lastStored = args.join(" ");
   setDev(withSlots({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped, slots: res.slots }));
@@ -3803,6 +3865,7 @@ function withoutNote(d, k) {
 }
 
 function removeNote(k) {
+  nameMovedNotes(); // the rows are about to shift
   var changes = withoutNote(dev, k);
   if (!changes) return;
   var startMoved = changes.startSlot !== dev.startSlot;

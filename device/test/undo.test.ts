@@ -447,3 +447,83 @@ describe('Live sends every control again on Undo', () => {
     expect(moves).toBeGreaterThan(0);
   });
 });
+
+describe('a note moved to another pad takes the name of that pad', () => {
+  const PADS = [[36, 'Kick'], [37, 'Rim'], [38, 'Snare'], [39, 'Clap'], [40, 'Snare Room'], [42, 'Hats'], [46, 'Open Hat']].map(([note, name]) => ({ note: note as number, name: name as string }));
+  const names = (d: ReturnType<typeof setup>) => d.api.getDev().states.map((s: { name: string }) => s.name);
+  const move = (d: ReturnType<typeof setup>, row: number, ...notes: number[]) => {
+    for (const n of notes) d.g.statenote(row, n);
+    d.tasks.flush();
+  };
+
+  it('a pad of the same kind, as in v0.2.1, and of another kind', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    expect(names(d)).toEqual(['Kick', 'Snare', 'Hats', 'Rim', 'Rest']);
+    move(d, 1, 39, 40);
+    expect(names(d)[1]).toBe('SnareRoom');
+    move(d, 1, 39);
+    expect(names(d)[1]).toBe('Clap');
+  });
+
+  it('once the mouse rests, in the same save: one Undo step that brings back note and name', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    d.g.rule('Snare', 'every', 4, 'x', 2);
+    const before = d.api.serialize();
+    const saves = d.stored().length;
+    const calls = d.live.calls.length;
+    for (const n of [39, 40, 41, 42, 43, 44, 45, 46]) d.g.statenote(1, n);
+    expect(names(d)[1]).toBe('Snare'); // not every pad on the way
+    d.tasks.flush();
+    expect(names(d)[1]).toBe('OpenHat');
+    expect(d.stored().length).toBe(saves + 1);
+    expect(d.live.calls.length).toBe(calls); // the pads are known: nothing is read from Live
+    const after = d.stored().pop()!;
+    d.restore(before);
+    expect([names(d)[1], d.api.getDev().states[1].note]).toEqual(['Snare', 38]);
+    d.restore(after);
+    expect([names(d)[1], d.api.getDev().states[1].note]).toEqual(['OpenHat', 46]);
+    expect(d.stored().length).toBe(saves + 1);
+  });
+
+  it('an empty pad, no Rack or Follow Rack off: the name stays', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    move(d, 1, 39, 41); // over Clap to an empty pad
+    expect(names(d)[1]).toBe('Snare');
+    d.g.followrack(0);
+    move(d, 1, 39);
+    expect(names(d)[1]).toBe('Snare');
+    const bare = setup();
+    move(bare, 1, 39);
+    expect(names(bare)[1]).toBe('Snare');
+  });
+
+  it('a name typed by hand stays, unless the pad is of its kind (as in v0.2.1)', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    d.g.statename(1, 'Boom');
+    move(d, 1, 39);
+    expect(names(d)[1]).toBe('Boom');
+    d.g.statenote(0, 39);
+    d.g.statename(0, 'Thud'); // typed before the drag was saved
+    d.tasks.flush();
+    expect(names(d)[0]).toBe('Thud');
+  });
+
+  it('two notes on one pad get different names, and rules follow', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    move(d, 0, 39);
+    move(d, 1, 39);
+    expect(names(d).slice(0, 2)).toEqual(['Clap', 'Clap2']);
+    move(d, 1, 46);
+    expect(names(d)[1]).toBe('OpenHat');
+  });
+
+  it('Rest keeps its name, and a row removed meanwhile is not named', () => {
+    const d = setup(new FakeLive().withRack(PADS));
+    move(d, 4, 39);
+    expect(names(d)[4]).toBe('Rest');
+    d.g.statenote(1, 39);
+    d.g.removenote(0);
+    d.tasks.flush();
+    expect(names(d)).toEqual(['Clap', 'Hats', 'Rim', 'Rest']);
+  });
+});
