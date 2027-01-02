@@ -59,7 +59,8 @@ function session(seed: number) {
     ['hits', () => d.g.rollcount(int(1, 4))],
     ['note', () => d.g.statenote(int(0, 3), int(36, 40))],
     ['count', () => d.g.numstates(int(2, 8))],
-    ['delete', () => { d.g.selectnote(int(0, 4)); d.g.deletenote(); }],
+    ['remove', () => d.g.removenote(int(0, 4))],
+    ['type', () => d.g.nexttype(int(0, 4))],
   ];
   const edits: [string, () => void][] = [
     ['draws a note', () => {

@@ -1,34 +1,36 @@
 /*
- * map_view.js  --  the Map page's table, drawn in a [jsui] (Max 8, ES5) behind the note
- * boxes, the selected row's name box and the (invisible) Roll number boxes.
- * One row per note: colour, name, note name, roll knob and number, Rest dot, Start dot.
+ * map_view.js  --  the Map page's table, drawn in a [jsui] (Max 8, ES5) behind the name boxes
+ * and the (invisible) note and Roll number boxes.
+ * One row per note: colour, name field, note number and name, roll knob and number, type
+ * (normal, Rest or Start) and a remove icon.
  *
  * Messages in:
- *   model <json>   { rows: [{ name, noteName, color, roll, rest, start }], selected, rowHeight }
+ *   model <json>   { rows: [{ note, noteName, color, roll, rest, start }], canRemove, rowHeight }
  *   roll <i> <0..100>   one note's roll changed
  * Out (into markov.js):
- *   selectnote <i>       a row was clicked
- *   staterest <i> <0|1>  its Rest dot was clicked
- *   startslot <i>        its Start dot was clicked
+ *   nexttype <i>     its type was clicked
+ *   removenote <i>   its remove icon was clicked
  */
 
 inlets = 1;
 outlets = 1;
 
 // Same numbers as MAP_COLUMNS in ui-layout.mjs (a test keeps them equal): [x, width].
-var COLUMNS = { color: [0, 8], name: [12, 65], note: [81, 42], roll: [127, 42], rest: [173, 20], start: [197, 20] };
+var COLUMNS = { color: [0, 8], name: [12, 67], note: [82, 42], roll: [127, 42], type: [172, 30], remove: [205, 12] };
 var HEADER = 10; // the column titles above the rows
-var ROWS_RIGHT = 217;
 var LINE_X = 223; // between the table and the Rolls knobs
-var NOTE_NUMBER_WIDTH = 22; // the number box covers this part of the note field
+var NOTE_NUMBER_WIDTH = 22; // then the note name
 var DOT = 8;
+var ICON = 6; // the remove icon's size
 var FONT = "Arial";
 
 var COLORS = {
   field: [0.161, 0.161, 0.161, 1],
   text: [0.824, 0.824, 0.824, 1],
   dim: [0.64, 0.64, 0.64, 1],
-  selected: [0.459, 0.459, 0.459, 1],
+  dark: [0.1, 0.1, 0.1, 1],
+  icon: [0.2, 0.2, 0.2, 1],
+  blue: [0.286, 0.776, 0.867, 1],
   accent: [1, 0.612, 0.227, 1],
   track: [0.16, 0.16, 0.16, 1],
   dial: [0.286, 0.776, 0.867, 1],
@@ -56,18 +58,42 @@ function label(g, color, x, middle, s) {
   g.show_text(s);
 }
 
-function dot(g, column, middle, on) {
-  var x = column[0] + (column[1] - DOT) / 2;
-  var y = middle - DOT / 2;
-  if (on) {
-    setColor(g, COLORS.accent);
-    g.ellipse(x, y, DOT, DOT);
-    g.fill();
-    return;
-  }
-  setColor(g, COLORS.dim);
-  g.set_line_width(1);
-  g.ellipse(x + 0.5, y + 0.5, DOT - 1, DOT - 1);
+/** Text in the middle of a column (show_text starts at the left). */
+function centred(g, color, column, middle, s, width) {
+  label(g, color, column[0] + (column[1] - width) / 2, middle, s);
+}
+
+/** What the row is: Rest and Start stand out, normal does not. */
+function typeOf(row) {
+  if (row.rest && row.start) return { text: "Rest+", width: 22, fill: COLORS.blue, color: COLORS.dark };
+  if (row.rest) return { text: "Rest", width: 18, fill: COLORS.blue, color: COLORS.dark };
+  if (row.start) return { text: "Start", width: 20, fill: COLORS.accent, color: COLORS.dark };
+  return { text: "Normal", width: 28, fill: COLORS.field, color: COLORS.dim };
+}
+
+function typeSwitch(g, row, middle, y, h) {
+  var type = typeOf(row);
+  box(g, type.fill, COLUMNS.type[0], y, COLUMNS.type[1], h);
+  g.set_font_size(8);
+  centred(g, type.color, COLUMNS.type, middle, type.text, type.width);
+  g.set_font_size(9);
+}
+
+function canRemove(v, r) {
+  return v.canRemove && !v.rows[r].rest;
+}
+
+/** The remove icon, brighter under the mouse; a row that can't go has none. */
+function removeIcon(g, middle, hover) {
+  var x = COLUMNS.remove[0] + (COLUMNS.remove[1] - ICON) / 2;
+  var y = middle - ICON / 2;
+  setColor(g, hover ? COLORS.needle : COLORS.icon);
+  g.set_line_width(1.5);
+  g.move_to(x, y);
+  g.line_to(x + ICON, y + ICON);
+  g.stroke();
+  g.move_to(x + ICON, y);
+  g.line_to(x, y + ICON);
   g.stroke();
 }
 
@@ -104,16 +130,16 @@ function drawRow(g, v, r) {
   var middle = top + v.rowHeight / 2;
   var h = fieldHeight(v.rowHeight);
   var y = top + Math.floor((v.rowHeight - h) / 2);
-  var isSelected = r === v.selected;
-  if (isSelected) box(g, COLORS.selected, 0, top, ROWS_RIGHT, v.rowHeight);
   box(g, row.color, COLUMNS.color[0], middle - DOT / 2, DOT, DOT);
-  box(g, COLORS.field, COLUMNS.name[0], y, COLUMNS.name[1], h);
-  if (!isSelected) label(g, COLORS.text, COLUMNS.name[0] + 3, middle, row.name); // else its name box is there
-  box(g, COLORS.field, COLUMNS.note[0], y, COLUMNS.note[1], h);
-  label(g, COLORS.dim, COLUMNS.note[0] + NOTE_NUMBER_WIDTH, middle, row.noteName);
-  if (!row.rest) knob(g, middle, v.rowHeight, row.roll || 0); // the rest never rolls
-  dot(g, COLUMNS.rest, middle, row.rest);
-  dot(g, COLUMNS.start, middle, row.start);
+  box(g, COLORS.field, COLUMNS.name[0], y, COLUMNS.name[1], h); // the name box is on it
+  if (!row.rest) { // the rest plays no note and never rolls
+    box(g, COLORS.field, COLUMNS.note[0], y, COLUMNS.note[1], h);
+    label(g, row.dim ? COLORS.dim : COLORS.text, COLUMNS.note[0] + 3, middle, String(row.note));
+    label(g, COLORS.dim, COLUMNS.note[0] + NOTE_NUMBER_WIDTH, middle, row.noteName);
+    knob(g, middle, v.rowHeight, row.roll || 0);
+  }
+  typeSwitch(g, row, middle, y, h);
+  if (canRemove(v, r)) removeIcon(g, middle, v.hover === r);
 }
 
 // No background: the device's own shows through, in any Live theme.
@@ -130,7 +156,14 @@ if (typeof mgraphics !== "undefined") {
   mgraphics.autofill = 0;
 }
 
-var view = { rows: [], selected: -1, rowHeight: 20 };
+var view = { rows: [], canRemove: false, rowHeight: 20, hover: -1 };
+
+/** Pure: the view with one thing changed. */
+function viewWith(name, value) {
+  var next = { rows: view.rows, canRemove: view.canRemove, rowHeight: view.rowHeight, hover: view.hover };
+  next[name] = value;
+  return next;
+}
 
 function paint() {
   var size = mgraphics.size;
@@ -140,7 +173,7 @@ function paint() {
 function model(json) {
   try {
     var v = JSON.parse(arrayfromargs(arguments).join(" "));
-    view = { rows: v.rows || [], selected: v.selected === undefined ? -1 : v.selected, rowHeight: v.rowHeight || 20 };
+    view = { rows: v.rows || [], canRemove: !!v.canRemove, rowHeight: v.rowHeight || 20, hover: -1 };
   } catch (e) {
     post("map_view: bad model (" + e.message + ")\n");
     return;
@@ -153,24 +186,42 @@ function roll(i, percent) {
   if (!view.rows[i]) return;
   var rows = view.rows.map(function (row, r) {
     if (r !== i) return row;
-    return { name: row.name, noteName: row.noteName, color: row.color, roll: percent, rest: row.rest, start: row.start };
+    return { note: row.note, noteName: row.noteName, dim: row.dim, color: row.color, roll: percent, rest: row.rest, start: row.start };
   });
-  view = { rows: rows, selected: view.selected, rowHeight: view.rowHeight };
+  view = viewWith("rows", rows);
   mgraphics.redraw();
 }
 
-/** Is x over a column, counting half the gap on each side? */
+/** Is x over a column, counting part of the gap on each side? */
 function over(column, x) {
-  return x >= column[0] - 2 && x < column[0] + column[1] + 2;
+  return x >= column[0] - 1 && x < column[0] + column[1] + 2;
+}
+
+function rowAt(y) {
+  var r = Math.floor((y - HEADER) / view.rowHeight);
+  return r >= 0 && r < view.rows.length ? r : -1;
 }
 
 function onclick(x, y) {
-  var r = Math.floor((y - HEADER) / view.rowHeight);
-  if (r < 0 || r >= view.rows.length || x < 0 || x >= ROWS_RIGHT + 2) return;
-  var wasRest = view.rows[r].rest; // the first message below can change the view
-  outlet(0, "selectnote", r);
-  if (over(COLUMNS.rest, x)) outlet(0, "staterest", r, wasRest ? 0 : 1);
-  else if (over(COLUMNS.start, x)) outlet(0, "startslot", r);
+  var r = rowAt(y);
+  if (r < 0) return;
+  if (over(COLUMNS.type, x)) outlet(0, "nexttype", r);
+  else if (over(COLUMNS.remove, x) && canRemove(view, r)) outlet(0, "removenote", r);
+}
+
+function setHover(r) {
+  if (r === view.hover) return;
+  view = viewWith("hover", r);
+  mgraphics.redraw();
+}
+
+function onidle(x, y) {
+  var r = rowAt(y);
+  setHover(r >= 0 && over(COLUMNS.remove, x) && canRemove(view, r) ? r : -1);
+}
+
+function onidleout() {
+  setHover(-1);
 }
 
 if (typeof module !== "undefined" && module.exports) {

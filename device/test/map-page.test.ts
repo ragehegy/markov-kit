@@ -1,4 +1,4 @@
-// The Map page: notes, rolls, rest and start in one table; select a row, then Delete.
+// The Map page: notes, rolls, type and remove icon in one table.
 import { describe, expect, it } from 'vitest';
 import * as layout from '../src/ui-layout.mjs';
 import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
@@ -76,69 +76,113 @@ describe('Map rows', () => {
     expect(model().rows.map((r: { roll: number }) => r.roll)).toEqual([0, 0, 0, 0, 0]);
     expect(model().rows[0].color).toEqual(api.DRUM_COLORS[0]);
     expect(model().rows[4].color).toEqual(api.REST_COLOR);
+    expect(model().rows.map((r: { note: number }) => r.note)).toEqual([36, 38, 42, 37, -1]);
+    expect(model().canRemove).toBe(true);
   });
 });
 
-describe('select a note, then Delete', () => {
-  it('a click selects; the selected row shows its name box', () => {
-    const { g, find, model } = setup();
-    expect(model().selected).toBe(-1);
-    expect(find('name_1').hidden).toBe(true);
-    g.selectnote(1);
-    expect(model().selected).toBe(1);
-    expect([0, 1, 2].map((i) => find(`name_${i}`).hidden)).toEqual([true, false, true]);
-  });
+describe('the remove icon', () => {
+  const at = (ms: number) => ({ Date: class { getTime() { return ms; } } });
 
-  it('Delete removes the selected note, then nothing is selected: a second click removes nothing', () => {
-    const { g, names, model } = setup();
-    g.selectnote(1);
-    g.deletenote();
+  it('one click removes the row; the second click of a double-click removes nothing', () => {
+    const { g, names } = setup();
+    Object.assign(g, at(10_000));
+    g.removenote(1);
     expect(names()).toEqual(['Kick', 'Hats', 'Perc', 'Rest']);
-    expect(model().selected).toBe(-1);
-    g.deletenote();
+    Object.assign(g, at(10_300));
+    g.removenote(1);
     expect(names()).toHaveLength(4);
+    Object.assign(g, at(10_600));
+    g.removenote(1);
+    expect(names()).toEqual(['Kick', 'Perc', 'Rest']);
   });
 
-  it('Delete is dim with nothing selected, with Rest selected, and with two notes left', () => {
-    const { g, find, names } = setup();
-    const active = () => [find('map_delete').attrs.active?.[0], find('face_map_delete').attrs.active?.[0]];
-    expect(active()).toEqual([0, 0]);
-    g.selectnote(0);
-    expect(active()).toEqual([1, 1]);
-    g.selectnote(4);
-    expect(active()).toEqual([0, 0]);
-    g.deletenote();
+  it('never removes the rest, a row that is not there, or one of the last two notes', () => {
+    const { g, names, model } = setup();
+    for (const i of [4, 7, -1]) g.removenote(i);
     expect(names()).toHaveLength(5);
     g.numstates(2);
-    g.selectnote(0);
-    expect(active()).toEqual([0, 0]);
-    g.deletenote();
+    expect(model().canRemove).toBe(false);
+    g.removenote(0);
     expect(names()).toHaveLength(2);
   });
+});
 
-  it('another tab, another note count, Reset and restored data clear the selection', () => {
-    const { g, api, model } = setup();
-    for (const change of [() => { g.page(0); g.page(MAP); }, () => g.numstates(6), () => g.init()]) {
-      g.selectnote(1);
-      change();
-      expect(model().selected).toBe(-1);
-    }
-    g.selectnote(1);
-    const other = api.serialize();
-    g.statename(0, 'Boom');
-    g.inlet = 1;
-    g.list(...other);
-    g.inlet = 0;
-    expect(model().selected).toBe(-1);
+describe('the type switch', () => {
+  const types = (d: ReturnType<typeof setup>) => d.model().rows.map((r: { rest: boolean; start: boolean }) => (r.rest ? 'R' : '') + (r.start ? 'S' : '') || '-').join(' ');
+
+  it('normal, Rest, Start, normal: a round gives both types back to the notes that had them', () => {
+    const d = setup();
+    expect(types(d)).toBe('S - - - R');
+    d.g.nexttype(1);
+    expect(types(d)).toBe('S R - - -');
+    d.g.nexttype(1);
+    expect(types(d)).toBe('- S - - R');
+    expect(d.long('Start').value).toBe(2); // the Start parameter follows, 1-based
+    d.g.nexttype(1);
+    expect(types(d)).toBe('S - - - R');
+    expect(d.long('Start').value).toBe(1);
   });
 
-  it('changing a note keeps its row selected', () => {
-    const { g, model } = setup();
-    g.selectnote(2);
-    g.statenote(2, 50);
-    g.startslot(2);
-    g.rollchance(2, 30);
-    expect(model().selected).toBe(2);
+  it('from Start, another note becomes Start: there is always one', () => {
+    const d = setup();
+    d.g.nexttype(0);
+    expect(types(d)).toBe('- S - - R');
+    d.g.nexttype(0);
+    expect(types(d)).toBe('R S - - -');
+    d.g.nexttype(0);
+    expect(types(d)).toBe('S - - - R');
+  });
+
+  it('from Rest: Start, normal, and back; there may be no rest', () => {
+    const d = setup();
+    d.g.nexttype(4);
+    expect(types(d)).toBe('- - - - S');
+    d.g.nexttype(4);
+    expect(types(d)).toBe('S - - - -');
+    d.g.nexttype(4);
+    expect(types(d)).toBe('S - - - R');
+  });
+
+  it('clicking another row starts from what is there', () => {
+    const d = setup();
+    d.g.nexttype(1); // Snare is the rest now
+    d.g.nexttype(2); // Hats takes it
+    expect(types(d)).toBe('S - R - -');
+    d.g.nexttype(2); // and gives it back to Snare, not to the old Rest row
+    expect(types(d)).toBe('- R S - -');
+  });
+
+  it('every row, from every start: one Start, at most one rest, and three clicks change nothing', () => {
+    for (let start = 1; start <= 5; start += 1) {
+      for (let row = 0; row < 5; row += 1) {
+        const d = setup();
+        d.g.start(start);
+        if (start === 5) d.g.staterest(1, 1); // Start on the rest row is a saved state of its own
+        const before = types(d);
+        for (let click = 0; click < 3; click += 1) {
+          d.g.nexttype(row);
+          expect(types(d).match(/S/g)).toHaveLength(1);
+          expect((types(d).match(/R/g) ?? []).length).toBeLessThanOrEqual(1);
+        }
+        expect(types(d), `start ${start}, row ${row}`).toBe(before);
+      }
+    }
+  });
+
+  it('with two notes it still leaves one Start', () => {
+    const d = setup();
+    d.g.numstates(2);
+    d.g.nexttype(0);
+    expect(types(d)).toBe('- S');
+  });
+
+  it('a row that is not there does nothing', () => {
+    const d = setup();
+    const before = types(d);
+    d.g.nexttype(-1);
+    d.g.nexttype(7);
+    expect(types(d)).toBe(before);
   });
 });
 
@@ -148,54 +192,66 @@ describe('map_view.js', () => {
     outlet: (_n: number, ...a: unknown[]) => sent.push(a),
     mgraphics: { init() {}, redraw() {}, size: [224, 136] },
   });
-  const rows = ['Kick', 'Snare', 'Rest'].map((name, i) => ({ name, noteName: 'C1', color: [1, 0, 0], rest: i === 2, start: i === 0 }));
-  const model = { rows, selected: 1, rowHeight: 20 };
+  const view = sandbox as Record<'onclick' | 'onidle' | 'roll', (x: number, y: number) => void> & { model(j: string): void; onidleout(): void };
+  const rows = ['C1', 'D1', 'off'].map((noteName, i) => ({ note: [36, 38, -1][i], noteName, color: [1, 0, 0], rest: i === 2, start: i === 0 }));
+  const load = (changes = {}) => view.model(JSON.stringify({ rows, canRemove: true, rowHeight: 20, ...changes }));
   const click = (x: number, y: number) => {
     sent.length = 0;
-    (sandbox as { onclick(x: number, y: number): void }).onclick(x, y);
+    view.onclick(x, y);
     return sent.slice();
   };
-  (sandbox as { model(j: string): void }).model(JSON.stringify(model));
-
-  it('a click on a row selects it; the dots set Rest and Start', () => {
-    expect(click(4, 15)).toEqual([['selectnote', 0]]);
-    expect(click(40, 35)).toEqual([['selectnote', 1]]);
-    expect(click(183, 35)).toEqual([['selectnote', 1], ['staterest', 1, 1]]);
-    expect(click(183, 55)).toEqual([['selectnote', 2], ['staterest', 2, 0]]);
-    expect(click(207, 35)).toEqual([['selectnote', 1], ['startslot', 1]]);
-  });
-
-  it('clicks above, below and beside the rows do nothing', () => {
-    expect(click(40, 4)).toEqual([]);
-    expect(click(40, 75)).toEqual([]);
-    expect(click(222, 35)).toEqual([]);
-  });
-
-  it('Rest and Start are dots: filled when on, an outline when off', () => {
+  const drawn = () => {
     const { g, ops } = recorder();
-    api.draw(g, model, 224, 136);
-    expect(ops.filter((o) => o.op === 'fillDot')).toHaveLength(2); // one rest, one start
-    expect(ops.filter((o) => o.op === 'strokeDot')).toHaveLength(4);
+    api.draw(g, api.view(), 224, 136);
+    return ops;
+  };
+  const text = () => drawn().filter((o) => o.op === 'text').map((o) => o.args[2]);
+  const icons = () => drawn().filter((o) => o.args[0] === 'line' && (o.args[1] as number) > 200);
+
+  it('a click on the type or the x is one message; nothing else is clickable', () => {
+    load();
+    expect(click(185, 35)).toEqual([['nexttype', 1]]);
+    expect(click(185, 55)).toEqual([['nexttype', 2]]);
+    expect(click(211, 35)).toEqual([['removenote', 1]]);
+    for (const [x, y] of [[4, 15], [40, 35], [185, 4], [185, 75], [222, 35]]) expect(click(x, y), `${x},${y}`).toEqual([]);
   });
 
-  it('draws a knob and its number per note, none for the rest, and follows a roll that moves', () => {
-    const numbers = () => {
-      const { g, ops } = recorder();
-      api.draw(g, api.view(), 224, 136);
-      return { text: ops.filter((o) => o.op === 'text').map((o) => o.args[2]), arcs: ops.filter((o) => o.args[0] === 'arc') };
-    };
-    expect(numbers().arcs).toHaveLength(2); // two tracks at 0
-    (sandbox as { roll(i: number, v: number): void }).roll(0, 35);
-    expect(numbers().text).toContain('35');
-    expect(numbers().arcs).toHaveLength(3);
+  it('the rest has no x, and no row has one with two notes left', () => {
+    load();
+    expect(icons()).toHaveLength(4); // two strokes each
+    expect(click(211, 55)).toEqual([]);
+    load({ canRemove: false });
+    expect(icons()).toHaveLength(0);
+    expect(click(211, 15)).toEqual([]);
   });
 
-  it('draws every name but the selected one (its name box is there)', () => {
-    const { g, ops } = recorder();
-    api.draw(g, model, 224, 136);
-    const text = ops.filter((o) => o.op === 'text').map((o) => o.args[2]);
-    expect(text).toContain('Kick');
-    expect(text).not.toContain('Snare');
+  it('the x lights up under the mouse', () => {
+    load();
+    const bright = () => icons().filter((o) => o.color![0] === 1).length;
+    expect(bright()).toBe(0);
+    view.onidle(211, 35);
+    expect(bright()).toBe(2);
+    view.onidle(100, 35);
+    expect(bright()).toBe(0);
+    view.onidle(211, 35);
+    view.onidleout();
+    expect(bright()).toBe(0);
+  });
+
+  it('shows each type by name, and the note with its name except on the rest', () => {
+    load();
+    expect(text()).toEqual(['36', 'C1', '0', 'Start', '38', 'D1', '0', 'Normal', 'Rest']);
+    load({ rows: [{ ...rows[2], start: true }] });
+    expect(text()).toEqual(['Rest+']);
+  });
+
+  it('draws a knob per note, none for the rest, and follows a roll that moves', () => {
+    load();
+    const arcs = () => drawn().filter((o) => o.args[0] === 'arc');
+    expect(arcs()).toHaveLength(2); // two tracks at 0
+    view.roll(0, 35);
+    expect(text()).toContain('35');
+    expect(arcs()).toHaveLength(3);
   });
 
   it('its columns are the layout columns', () => {

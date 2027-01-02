@@ -36,7 +36,7 @@ describe('page switching', () => {
     g.page(2);
     expect(find('rules_view').hidden).toBe(true);
     for (const n of ['Roll 1', 'States']) expect(long(n).hidden, n).toBe(false);
-    for (const v of ['map_view', 'map_delete', 'face_map_delete', 'pg_map_lbl_hits']) expect(find(v).hidden, v).toBe(false);
+    for (const v of ['map_view', 'name_0', 'note_0', 'pg_map_lbl_hits']) expect(find(v).hidden, v).toBe(false);
     for (const v of ['status', 'lane_0', 'ui_lbl_play']) expect(find(v).hidden).toBe(false);
     expect(long('Steps').hidden).toBe(false);
   });
@@ -47,7 +47,9 @@ describe('page switching', () => {
     expect(find('cell_0_5').hidden).toBe(true);
     expect(find('cell_5_0').hidden).toBe(true);
     g.page(2);
-    expect(find('note_4').hidden).toBe(false);
+    expect(find('note_3').hidden).toBe(false);
+    expect(find('note_4').hidden).toBe(true); // the rest plays no note
+    expect(find('name_4').hidden).toBe(false);
     expect(find('note_5').hidden).toBe(true);
     expect(find('name_5').hidden).toBe(true);
     expect(long('Roll 4').hidden).toBe(false);

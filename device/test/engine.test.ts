@@ -541,7 +541,8 @@ describe('roll conversion timing (heavy Sets, quick preset changes)', () => {
     t.g.loaded();
     t.tasks.flush();
     t.restore(t.old());
-    t.g.statenote(0, 40); // stores while the conversion is open; the echo is on its way
+    t.g.statenote(0, 40);
+    t.tasks.flushBelow(260); // stored while the conversion is open; the echo is on its way
     t.restore(t.api.serialize()); // the echo arrives
     t.g.rollchance(1, 0.4); // the old preset's Roll 2
     expect(t.api.getDev().rollChance[1]).toBeCloseTo(0.4);

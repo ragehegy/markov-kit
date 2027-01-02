@@ -617,7 +617,7 @@ function paramsChanged() {
 }
 
 function structureChanged() {
-  store();
+  storeWhenRested();
   paramsChanged();
 }
 
@@ -757,11 +757,43 @@ function enforceOneRest(states) {
 var echoPending = false; // our own data sent to [pattr]; it comes back once (now or a bit later)
 
 function store() {
+  cancelSoon(restBox);
   var data = serialize();
   lastStored = data.join(" ");
   dataLegacy = false;
   echoPending = true;
+  if (kit.signature && dev.notesMapped) heldNotes = withHeld(heldNotes, notesKey(), "kept");
   outlet(OUT_STORE, data);
+}
+
+var REST_STORE_MS = 250; // an edit is saved once the mouse rests
+var restBox = {};
+
+/**
+ * Saves an edit made with the mouse or by typing. Every save is a step in Live's Undo history,
+ * so a drag over twelve values is saved once, when it rests.
+ */
+function storeWhenRested() {
+  if (typeof Task === "undefined") return store();
+  cancelSoon(restBox);
+  runSoon(restBox, store, REST_STORE_MS);
+}
+
+var HELD_MAX = 500;
+var heldNotes = { size: 0, by: {} }; // what became of each set of notes with each kit, see mapRestored
+
+/** The notes and their names, with the kit they are mapped to. */
+function notesKey() {
+  var notes = dev.states.map(function (s) { return s.name + ":" + s.note + ":" + (s.isRest ? 1 : 0); });
+  return [dev.notesMapped ? 1 : 0].concat(notes, kit.signature).join("|");
+}
+
+/** Pure: the list with one more entry; it starts again when full. */
+function withHeld(held, key, what) {
+  var full = held.size >= HELD_MAX;
+  var by = full ? {} : withChanges(held.by, {});
+  by[key] = what;
+  return { size: full ? 1 : held.size + 1, by: by };
 }
 
 // ---------------------------------------------------------------------------
@@ -884,7 +916,7 @@ var PAGE_NAMES = ["chance", "rules", "map"];
 var PAGE_VARNAMES = [
   /^(cell_\d+_\d+|chance_view|chance_mode|chance_copy|chance_paste|face_chance_\w+)$/,
   /^(rules_view|rule_n|rule_k)$/,
-  /^((name|note|rest)_\d+|map_view|map_delete|face_map_\w+|version_label|start_name)$/
+  /^((name|note|rest)_\d+|map_view|face_map_\w+|version_label|start_name)$/
 ];
 var PAGE_LONGNAMES = [
   ["Normalize", "Chance Mode"],
@@ -920,6 +952,7 @@ function slotOf(obj, longName) {
 // ---------------------------------------------------------------------------
 
 var PANEL_WIDTHS = { core: 176, pattern: 213, edit: 281 };
+var boxRects = {}; // where each editor object was put last, by Scripting Name
 var homeRects = {}; // editor objects' laid-out positions, by Scripting Name
 
 function panelOf(obj, page) {
@@ -965,6 +998,9 @@ function slideEditor(obj, row) {
   var home = homeRects[v];
   var dx = dev.showPattern ? 0 : -PANEL_WIDTHS.pattern;
   var field = row < 0 ? { y: home[1], h: home[3] } : mapField(row);
+  var place = [home[0] + dx, field.y, home[2], field.h].join(" ");
+  if (boxRects[v] === place) return;
+  boxRects[v] = place;
   obj.setboxattr("presentation_rect", [home[0] + dx, field.y, home[2], field.h]);
   if (row < 0) return;
   // Max keeps some boxes taller than a low row (17 px for a number box): centre those on it.
@@ -975,31 +1011,46 @@ function slideEditor(obj, row) {
 function applyVisibility() {
   if (!self.patcher) return;
   var n = dev.states.length;
-  var obj = self.patcher.firstobject;
-  while (obj) {
-    var longName = String(obj.maxclass).indexOf("live.") === 0 ? liveLongName(obj) : "";
-    var p = pageOf(obj, longName);
-    var panel = panelOf(obj, p);
-    if (panel === "pattern") {
-      obj.hidden = !dev.showPattern;
-    } else if (panel === "edit") {
-      var s = slotOf(obj, longName);
-      var restRoll = s >= 0 && s < n && dev.states[s].isRest && /^Roll \d$/.test(longName); // the rest never rolls
-      obj.hidden = !dev.showEdit || (p >= 0 && p !== dev.page) || (s >= 0 && s >= n) || restRoll || hiddenByState(obj.varname || "");
-      slideEditor(obj, PAGE_NAMES[p] === "map" ? s : -1);
+  var parts = foldingObjects();
+  for (var i = 0; i < parts.length; i++) {
+    var o = parts[i];
+    if (o.panel === "pattern") {
+      setHidden(o.obj, !dev.showPattern);
+      continue;
     }
-    obj = obj.nextobject;
+    var s = o.slot;
+    var restRoll = s >= 0 && s < n && dev.states[s].isRest && o.isRoll; // the rest never rolls
+    setHidden(o.obj, !dev.showEdit || (o.page >= 0 && o.page !== dev.page) || (s >= 0 && s >= n) || restRoll || hiddenByState(o.obj.varname || ""));
+    slideEditor(o.obj, PAGE_NAMES[o.page] === "map" ? s : -1);
   }
 }
 
+var foldingParts = null;
+
+/** The objects of the two panels, looked up once: Live sends every control again on each Undo. */
+function foldingObjects() {
+  if (foldingParts) return foldingParts;
+  foldingParts = [];
+  for (var obj = self.patcher.firstobject; obj; obj = obj.nextobject) {
+    var longName = String(obj.maxclass).indexOf("live.") === 0 ? liveLongName(obj) : "";
+    var p = pageOf(obj, longName);
+    var panel = panelOf(obj, p);
+    if (panel) foldingParts.push({ obj: obj, page: p, panel: panel, slot: slotOf(obj, longName), isRoll: /^Roll \d$/.test(longName) });
+  }
+  return foldingParts;
+}
+
+function setHidden(obj, hidden) {
+  if (!!obj.hidden !== hidden) obj.hidden = hidden;
+}
+
 /**
- * Editor objects hidden by what is going on, not by page: a note's name box shows only in the
- * selected row (the Map view draws the other names, so a click on them selects the row), and
- * Every / from only for an Every rule.
+ * Editor objects hidden by what is going on, not by page: the rest plays no note, so it has no
+ * note box, and Every / from show only for an Every rule.
  */
 function hiddenByState(v) {
-  var row = /^name_(\d+)$/.exec(v);
-  if (row) return parseInt(row[1], 10) !== selectedNote;
+  var row = /^note_(\d+)$/.exec(v);
+  if (row) return !!dev.states[row[1]] && dev.states[row[1]].isRest;
   if (v === "rule_n" || v === "rule_k") {
     var rule = dev.rules[clampRuleSel(dev.ruleSel, dev.rules.length)];
     return !rule || rule.type !== "mod";
@@ -1204,7 +1255,6 @@ function applyStates() {
 
 /** page <0..2>: from the Chance / Rules / Map tab. */
 function page(v) {
-  selectNote(-1);
   setDev({ page: clamp(toInt(v, 0), 0, PAGE_NAMES.length - 1) });
   applyVisibility();
   sendPatternView(); // rule rings show only on the Rules page
@@ -1242,7 +1292,6 @@ function refreshUI() {
   sendRulesView();
   sendMapView();
   applyPasteState();
-  applyNoteLook();
   var start = dev.states[clamp(dev.startIndex, 0, n - 1)];
   uiSet("start_name", start ? start.name : "?");
   uiSet("status", "v" + VERSION + "  " + (dev.dirty ? "changed: click Apply" : "ok") + "  seed " + dev.activeSeed);
@@ -1496,7 +1545,7 @@ function padSignature(rackId, pads) {
  * are set up, whenever it does so) maps nothing. Afterwards the notes count as mapped, and
  * each filled pad's name is watched (a new sample on a pad renames it).
  */
-function automap(mode) {
+function automap(mode, restored) {
   if (!kit.rackId || !followRackOn()) return;
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
@@ -1507,15 +1556,19 @@ function automap(mode) {
   watchPadNames(pads);
   if (!pads.length) return;
   closeLoadWindow(); // pads found and mapped: loading is over
-  var mapped = mapNotesToPads(dev.states, pads, mode);
+  var key = notesKey();
+  var before = restored ? heldNotes.by[key] : "";
   setDev({ unmatched: unmatchedNotes(dev.states, pads) });
+  if (before === "kept") return sendMapView();
+  var mapped = mapNotesToPads(dev.states, pads, mode);
   var renamed = withRenames(mapped, dev.rules, padRenames(mapped, pads));
   var states = renamed.states;
   var changed = !dev.notesMapped;
   for (var i = 0; i < states.length; i++) if (states[i].note !== dev.states[i].note || states[i].name !== dev.states[i].name) changed = true;
-  if (!changed) return applyNoteLook();
+  heldNotes = withHeld(heldNotes, key, changed ? "mapped" : "kept");
+  if (!changed) return sendMapView();
   setDev({ states: states, rules: renamed.rules, notesMapped: true });
-  store(); // notes don't change the sequence
+  if (before !== "mapped") store(); // notes don't change the sequence
   refreshUI();
 }
 
@@ -1602,12 +1655,15 @@ function loading() {
  * Saved data restored (a Set or preset loading, Hot-Swap, Undo): map its notes to the Rack
  * once things settle. Mapped data keeps notes whose pads are filled; data never mapped (a
  * preset meant for any kit) maps every note by name.
+ * Undo and Redo bring back what the device had with this very kit: notes it kept stay as they
+ * are, and notes it mapped are mapped again without saving. Saving here would put a new step
+ * on top of Live's Undo history, and the next Undo would only take that one back.
  */
 function mapRestored() {
   if (!dev.ready || !kit.rackId || typeof LiveAPI === "undefined") return;
   afterKitSettles("restore", function () {
     kit.signature = "";
-    automap(dev.notesMapped ? "load" : "change");
+    automap(dev.notesMapped ? "load" : "change", true);
   });
 }
 
@@ -2377,7 +2433,22 @@ var writeBox = {};
 var liveBox = {};
 var storeBox = {};
 
-function storeSoon() { runSoon(storeBox, store, CLIP_STORE_MS); }
+function storeSoon() { runSoon(storeBox, storeRecords, CLIP_STORE_MS); }
+
+/** After an Undo the records are what the restored data says: nothing to save. */
+function storeRecords() {
+  if (!dataLegacy && sameData(serialize(), lastStored.split(" "))) return;
+  store();
+}
+
+/** Pure: is it the same saved data? Numbers may come back from Max a little rounded. */
+function sameData(a, b) {
+  if (a.length !== b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (String(a[i]) !== String(b[i]) && !(Math.abs(Number(a[i]) - Number(b[i])) < 1e-5)) return false;
+  }
+  return true;
+}
 
 /**
  * write <1>: from the Write button (0 = release). Only in Clip mode. Deferred a moment in Max:
@@ -2483,6 +2554,7 @@ function stopClipTasks() {
   cancelSoon(liveBox);
   cancelSoon(settleBox);
   cancelSoon(storeBox);
+  cancelSoon(restBox);
 }
 
 /** Write button look and the message line (UI thread only). */
@@ -2527,7 +2599,6 @@ function loaded() {
  */
 function init() {
   var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, playAt: dev.playAt, playGapMs: dev.playGapMs, playLoopBeats: dev.playLoopBeats, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, lastLead: dev.lastLead, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
-  selectedNote = -1;
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
   rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
@@ -2610,13 +2681,6 @@ function start(v) {
   paramsChanged();
 }
 
-/** startslot <i 0-based>: a Start radio on the Drums page. Keeps the Start parameter in step. */
-function startslot(i) {
-  var slot = clamp(toInt(i, 0), 0, dev.states.length - 1);
-  var param = findLive("Start");
-  if (param) param.message("set", slot + 1); // no output: the radio already told us
-  start(slot + 1);
-}
 
 function density(v) {
   setDev({ density: clamp(toNum(v, 0), -1, 1) });
@@ -2721,7 +2785,6 @@ function numstates(v) {
   // is restored separately and in no fixed order, and a stale value would drop drums.
   // refreshUI() shows the list's length on the control once it's loaded.
   if (!dev.ready) return;
-  selectNote(-1);
   var target = clamp(toInt(v, dev.states.length), LIMITS.minStates, LIMITS.maxStates);
   var states = dev.states;
   var matrix = dev.matrix;
@@ -2736,7 +2799,7 @@ function numstates(v) {
   if (states === dev.states) return;
   setDev({ states: enforceOneRest(states), matrix: matrix });
   // old indices are invalid now: always regenerate (prototype behavior)
-  store();
+  storeWhenRested(); // an Undo may send the count just before the notes it belongs to
   regenerate();
 }
 
@@ -2777,10 +2840,10 @@ function statenote(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= dev.states.length) return;
   var note = clamp(toInt(v, 36), -1, 127);
+  if (note === dev.states[i].note) return;
   setDev({ states: replaceAt(dev.states, i, withChanges(dev.states[i], { note: note })) });
-  store(); // note mapping does not change the sequence
-  refreshUI(); // but its name label does
-  selectNote(i);
+  storeWhenRested(); // note mapping does not change the sequence
+  sendMapView(); // the view shows the number and its name
 }
 
 /** Only one rest state: setting one clears the others. */
@@ -3332,8 +3395,8 @@ function list() {
     post("markov.js: could not restore saved data: " + res.error + "\n");
     return;
   }
+  cancelSoon(restBox); // an edit still waiting to be saved is undone with the rest
   lastStored = args.join(" ");
-  selectedNote = -1; // the rows may be other notes now; refreshUI shows it
   setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
   // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
   // running device keeps it and ignores the preset's own (written to other clips, perhaps in
@@ -3513,46 +3576,78 @@ function finishLegacyRolls() {
 // Follow Rack. Design: the v0.2.0 UI changes (design/seed-runner-0.2.0 in the project files).
 // ---------------------------------------------------------------------------
 
-var selectedNote = -1; // the Map row that is selected (-1 = none)
-
 function rollPercent(i) {
   return Math.round(dev.rollChance[i] * 100);
 }
 
-/** The Map page's model: every note's row, the selected one, and the row height. */
+/** The Map page's model: every note's row, whether a note can go, and the row height. */
 function mapModel() {
   var colors = drumColors();
   var rows = dev.states.map(function (s, i) {
-    return { name: s.name, noteName: noteName(s.note), color: colors[i], roll: rollPercent(i), rest: s.isRest, start: i === dev.startIndex };
+    return { name: s.name, note: s.note, noteName: noteName(s.note), dim: hasNoPad(i), color: colors[i], roll: rollPercent(i), rest: s.isRest, start: i === dev.startIndex };
   });
-  return { rows: rows, selected: selectedNote, rowHeight: mapRowHeight(rows.length) };
+  return { rows: rows, canRemove: dev.states.length > LIMITS.minStates, rowHeight: mapRowHeight(rows.length) };
 }
 
 function sendMapView() {
   var view = ui("map_view");
   if (view) view.message("model", JSON.stringify(mapModel()));
-  setButtonActive("map_delete", canDelete(dev, selectedNote));
 }
 
-function selectNote(i) {
-  if (i === selectedNote) return;
-  selectedNote = i;
-  sendMapView();
-  applyVisibility(); // the name box moves to the selected row
-}
 
-/** selectnote <i>: a row of the Map page was clicked. */
-function selectnote(i) {
+var REMOVE_AGAIN_MS = 500;
+var removedAt = -REMOVE_AGAIN_MS;
+
+/**
+ * removenote <i>: the x of a Map row. The rows below move up under the mouse, so the second
+ * click of a double-click does nothing.
+ */
+function removenote(i) {
+  var now = new Date().getTime();
+  if (Math.abs(now - removedAt) < REMOVE_AGAIN_MS) return;
   var k = toInt(i, -1);
-  selectNote(k >= 0 && k < dev.states.length ? k : -1);
+  if (!canDelete(dev, k)) return;
+  removedAt = now;
+  removeNote(k);
 }
 
-/** deletenote: the Delete button. Nothing stays selected, so a second click deletes nothing. */
-function deletenote() {
-  var k = selectedNote;
-  if (!canDelete(dev, k)) return;
-  selectNote(-1);
-  removeNote(k);
+var typeMove = null; // who was Rest and Start before the type clicks on one row
+
+/**
+ * nexttype <i>: a click on a Map row's type: normal, Rest, Start, normal ... One note is Start
+ * and at most one is Rest, so a click takes the type from the note that has it; clicking on
+ * gives it back. A whole round changes nothing.
+ */
+function nexttype(i) {
+  var row = toInt(i, -1);
+  if (row < 0 || row >= dev.states.length) return;
+  var goesOn = typeMove && typeMove.row === row && typeMove.states === dev.states && typeMove.startIndex === dev.startIndex;
+  var before = goesOn ? typeMove.before : { rest: restIndexOf(dev.states), start: dev.startIndex };
+  var next = nextTypes(dev, row, before);
+  var restMoved = next.rest !== restIndexOf(dev.states);
+  var states = dev.states.map(function (s, k) { return s.isRest === (k === next.rest) ? s : withChanges(s, { isRest: k === next.rest }); });
+  setDev({ states: states, startIndex: next.start });
+  typeMove = { row: row, before: before, states: dev.states, startIndex: dev.startIndex };
+  var param = findLive("Start");
+  if (param) param.message("set", next.start + 1); // no output: the pattern is made below
+  if (restMoved) storeWhenRested();
+  paramsChanged();
+}
+
+/** Pure: which notes are Rest (-1 = none) and Start after one more click on row's type. */
+function nextTypes(d, row, before) {
+  var isRest = d.states[row].isRest;
+  var isStart = !isRest && d.startIndex === row;
+  return {
+    rest: !isRest && !isStart ? row : before.rest === row ? -1 : before.rest,
+    start: isRest ? row : before.start === row ? otherStart(d.states, row) : before.start
+  };
+}
+
+/** Pure: the first note that can be Start instead of row. */
+function otherStart(states, row) {
+  for (var k = 0; k < states.length; k++) if (k !== row && !states[k].isRest) return k;
+  return row === 0 ? 1 : 0;
 }
 
 /** Any note but the rest can go, down to two notes. */
@@ -3688,7 +3783,7 @@ function followrack(v) {
     kit.signature = "";
     automap("change");
   }
-  applyNoteLook();
+  sendMapView();
 }
 
 /**
@@ -3708,11 +3803,8 @@ function followRackOn() {
 }
 
 /** Note boxes: dim for a note that found no pad while Follow Rack is on. */
-function applyNoteLook() {
-  for (var i = 0; i < dev.states.length && i < LIMITS.uiStates; i++) {
-    var box = ui("note_" + i);
-    if (box) setColor(box, "textcolor", dev.followRack && kit.rackId && dev.unmatched[i] ? COLOR_DIM : COLOR_TEXT);
-  }
+function hasNoPad(i) {
+  return !!(dev.followRack && kit.rackId && dev.unmatched[i]);
 }
 
 function dump() {

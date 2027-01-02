@@ -111,15 +111,13 @@ one. Everything is explained in [Rules](RULES.md).
 
 | Control | What it does |
 |---|---|
-| Click a row | Selects that note, for **Delete** and for renaming. |
 | Colour | The note's colour, used in the pattern view. Rest is grey. |
-| **Name** | The note's name. Click the row, then the name, type and press Enter. Rules use it. Names must be different. |
+| **Name** | The note's name. Click it, type and press Enter. Rules use it. Names must be different. |
 | **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. With a Drum Rack after the device, each note follows the pad whose name matches (see below). |
 | **Roll %** (Roll 1 to Roll 8) | 0 to 100 % (0). Chance that a hit on that note gets quick extra hits after it. 100 % = every time. Rest has none. |
-| **Rest** | The orange dot marks the note that plays nothing (silence). Only one can be the rest. **Busy** works on it. |
-| **Start** | The orange dot marks the note that plays on step 1. Pick one. |
+| **Type** | Click to move on: Normal, **Rest** (blue), **Start** (orange), Normal. Rest plays nothing (silence); at most one note is the rest, and **Busy** works on it. Start plays on step 1; one note always is. A click takes the type from the note that has it, and clicking on gives it back, so three clicks change nothing. |
+| **×** | Removes the note, with its chances, roll and rules. If it was Start, Start moves to the first note. Rest has no ×, and no note has one when only two are left. |
 | **Notes**, 2 to 8 (5) | How many notes. Added notes are Tom, Ride and Clap, each with an equal share of every bar. Lowering it drops the last note. |
-| **Delete** | Deletes the selected note. Its chances, roll and rules go with it; if it was Start, Start moves to the first note. Dim while nothing or the Rest is selected, or only two notes are left. |
 | **Follow Rack** (on) | On: each note takes its pitch from the Drum Rack after the device (see below). A note that found no pad keeps its pitch and its Note shows dim. Off: notes stay where you set them. Saved with the Set and presets. |
 | **Reset** | Back to the factory state: default notes, chances and knobs, no rules. |
 

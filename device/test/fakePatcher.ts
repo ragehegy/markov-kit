@@ -56,7 +56,7 @@ export function fakePatcher(objects: FakeObj[]) {
 export function deviceObjects(): FakeObj[] {
   const list: FakeObj[] = [obj('comment', 'status')];
   for (let i = 0; i < 8; i += 1) {
-    list.push(obj('textedit', `name_${i}`), obj('number', `note_${i}`), obj('toggle', `rest_${i}`));
+    list.push(obj('textedit', `name_${i}`), obj('live.numbox', `note_${i}`), obj('toggle', `rest_${i}`));
     list.push(obj('comment', `lane_${i}`));
     list.push(obj('live.dial', `live.dial[${i}]`, `Roll ${i + 1}`));
     for (let c = 0; c < 8; c += 1) list.push(obj('flonum', `cell_${i}_${c}`));
@@ -78,8 +78,6 @@ export function deviceObjects(): FakeObj[] {
     obj('live.numbox', 'live.numbox[2]', 'Seed'),
     obj('jsui', 'pattern_view'),
     obj('jsui', 'map_view'),
-    obj('live.text', 'map_delete'),
-    obj('live.text', 'face_map_delete'),
     obj('live.text', 'face_apply'),
     obj('live.text', 'face_write'),
     obj('jsui', 'chance_view'),

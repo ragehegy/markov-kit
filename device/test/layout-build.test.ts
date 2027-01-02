@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { ACTION_BUTTONS, BUTTON_FACES, CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, JSUI_VIEWS, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS, RULE_NUMBERS } from '../src/ui-layout.mjs';
+import { ACTION_BUTTONS, BUTTON_FACES, MAP_COLUMNS, CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, JSUI_VIEWS, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS, RULE_NUMBERS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
 const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Seed Runner.amxd', import.meta.url))));
@@ -52,7 +52,7 @@ describe('device layout', () => {
       expect(byVar(v)?.text).toBe(l.text);
     }
     expect(byVar('col_name_0')).toBeUndefined(); // the chance view replaced the grid's labels
-    for (const old of ['roll_name_0', 'note_name_0', 'start_0', 'drum_chips', 'remove_marks', 'map_remove']) expect(byVar(old), old).toBeUndefined();
+    for (const old of ['roll_name_0', 'note_name_0', 'start_0', 'drum_chips', 'remove_marks', 'map_remove', 'map_delete', 'face_map_delete', 'pg_map_lbl_rest', 'pg_map_lbl_start']) expect(byVar(old), old).toBeUndefined();
   });
 
   it('adds the Page tab wired through prepend page into markov.js, listed as a parameter', () => {
@@ -146,6 +146,17 @@ describe('device layout', () => {
     expect([hits.parameter_mmin, hits.parameter_mmax, hits.parameter_type]).toEqual([1, 4, 1]);
   });
 
+  it("note boxes are Live's own number boxes, over the drawn field, and no Live parameter", () => {
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    for (let i = 0; i < 8; i += 1) {
+      const box = byVar(`note_${i}`)!;
+      expect(box).toMatchObject({ maxclass: 'live.numbox', parameter_enable: 0, textcolor: [0, 0, 0, 0] });
+      expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1 });
+      expect(box.presentation_rect[2]).toBe(MAP_COLUMNS.note[1]);
+      expect(links).toContain(`${box.id}>${byVar(`mkvb_statenote_${i}_note_${i}`)!.id}`);
+    }
+  });
+
   it('every push button has a square face of its size right behind it, and no fill of its own', () => {
     const at = (b: any) => boxes.findIndex((x) => x.box.id === b.id);
     const pushButtons = boxes.map((b) => b.box).filter((b) => b.maxclass === 'live.text' && b.mode === 0 && b.presentation === 1);
@@ -157,7 +168,7 @@ describe('device layout', () => {
       expect(at(face)).toBeGreaterThan(at(button));
       expect(button.activebgcolor).toEqual([0, 0, 0, 0]);
     }
-    expect(ACTION_BUTTONS.map((b: { varname: string }) => b.varname)).toEqual(['chance_copy', 'chance_paste', 'map_delete']);
+    expect(ACTION_BUTTONS.map((b: { varname: string }) => b.varname)).toEqual(['chance_copy', 'chance_paste']);
   });
 
   it('nothing is hidden behind a drawn view: the views come last, as the first box is in front', () => {
@@ -185,7 +196,6 @@ describe('device layout', () => {
     const lastRow = r(byVar('note_7')!);
     expect(lastRow[1] + lastRow[3]).toBeLessThanOrEqual(r(byLong('States')!)[1]);
     expect(byVar('name_0')!.fontsize).toBe(8);
-    expect(byVar('note_0')!.fontsize).toBe(8);
   });
 
   it('Chance page: drawn bars send rows into markov.js; one Size / Edge button feeds the view; grid out of view', () => {

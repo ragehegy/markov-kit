@@ -20,8 +20,11 @@ versions: [Semantic Versioning](https://semver.org).
 ### Changed
 
 - **Size and Edge are one button** on the Chance tab: orange for Size, blue for Edge.
-- **Deleting a note:** click its row on the Map tab, then **Delete**. This replaces the × on
-  each row. To rename a note, click its row, then its name.
+- **One Type switch per row on the Map tab** replaces the Rest and Start columns. Each click moves
+  it on: Normal, Rest, Start. One note is always Start and at most one is Rest.
+- **Removing a note** is one click on the × at the end of its row. A quick second click doesn't
+  remove the next one.
+- The note boxes on the Map tab are Live's own number boxes.
 - All buttons have the same square shape without a border.
 - Turning **Clip** on again or opening a saved Set never writes by itself; it waits for **Write**.
 - A Set saved with the Rolls tab open now opens on Rules, and one saved on Rules opens on Map.
@@ -29,6 +32,10 @@ versions: [Semantic Versioning](https://semver.org).
 
 ### Fixed
 
+- **Undo after a change on the Map tab.** With a Drum Rack, Undo could bring back a different
+  note and add a new Undo step of its own, so the next Undo went in circles. Now it brings back
+  the note you had and adds nothing. Dragging a note or a rule's numbers is one Undo step instead
+  of one per value, and Undo no longer lays out the whole editor again several times.
 - **Roll values stay visible.** The percent value used to vanish from the roll sliders, and
   longer names broke into two lines.
 - **Rate and Steps show in full**, each on its own row, and so does a long seed.

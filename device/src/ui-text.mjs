@@ -45,8 +45,7 @@ for (let i = 1; i <= 8; i += 1) {
 export const OBJECTS = {
   chance_copy: { title: 'Copy', text: 'Copy the whole chance table, to paste into another Seed Runner in this Live Set.' },
   chance_paste: { title: 'Paste', text: 'Replace this chance table with the one you copied. Both devices need the same number of notes.' },
-  map_delete: { title: 'Delete', text: 'Remove the selected note, with its chances, roll and rules. Click a row to select it. The rest and the last two notes stay.' },
-  map_view: { title: 'Map', text: 'One row per note. Click a row to select it, then click its name to change it, or press Delete to remove it. Rest: the note that plays nothing. Start: the note on step 1.' },
+  map_view: { title: 'Map', text: 'One row per note. Type: click to switch between Normal, Rest (plays nothing; one note at most) and Start (the note on step 1; always one). The x removes the note, with its chances, roll and rules. Rest and the last two notes have no x.' },
   rule_n: { title: 'Every', text: 'Drag, or click and type a number, then press Enter.' },
   rule_k: { title: 'from', text: 'Drag, or click and type a number, then press Enter.' },
   chance_view: { title: 'Plays after', text: 'One bar per note: how likely each plays next. Drag a coloured segment to change it (Size or Edge mode). Click a row to read its numbers below.' },
@@ -65,7 +64,7 @@ export const OBJECTS = {
   },
   rules_menu: { title: 'Rules', text: 'Your rules. Pick one here, then press Remove Rule to delete it.' },
   'cell_*': { title: 'Chance', text: 'How likely this column\'s note plays after this row\'s. Rows are scaled to add up to 1 when the pattern is built.' },
-  'name_*': { title: 'Name', text: 'The note\'s name. Rules use it.' },
+  'name_*': { title: 'Name', text: 'The note\'s name. Click it to type a new one. Rules use it.' },
   'note_*': { title: 'Note', text: 'The MIDI note it plays (36 = C1). -1 = silent. Dim: with Follow Rack on, no pad matched this name, so the note keeps its pitch.' },
   'sum_*': { title: 'Row Sum', text: 'Total of this row. Press Normalize to make every row add up to 1.' },
   'lane_*': { title: 'Pattern', text: 'Where this note plays: x = hit, r = hit with a roll, . = another note or silence. Long patterns show their first 32 steps.' },

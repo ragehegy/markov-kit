@@ -157,8 +157,9 @@ describe('auto-map: fresh device, timing, edits', () => {
     const live = new FakeLive().withRack(KIT_808);
     const d = withTasks(live);
     d.g.loaded();
-    d.g.statenote(0, 60);
     expect(d.tasks.pending()).toBe(0); // the first mapping closed the load window
+    d.g.statenote(0, 60);
+    expect(d.tasks.pending()).toBe(1); // only the note waiting to be saved
     d.tasks.flush();
     expect(d.notes()[0]).toBe(60);
   });

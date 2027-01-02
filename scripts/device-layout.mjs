@@ -23,6 +23,7 @@ import {
   MAP_FIELD_STYLE,
   NAME_LABELS,
   NEW_TOGGLES,
+  NOTE_NUMBERS,
   OBJECTS,
   PAGE_TAB,
   PUSH_BANKS,
@@ -282,7 +283,7 @@ function numberBox(id, spec, y) {
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
   if (conv.maxclass === 'live.numbox') {
-    const valueof = { ...box.saved_attribute_attributes.valueof, ...conv.valueof };
+    const valueof = { ...box.saved_attribute_attributes?.valueof, ...conv.valueof };
     const { showname: _name, ...rest } = box;
     return { ...rest, ...INVISIBLE_NUMBER, maxclass: 'live.numbox', numoutlets: 2, outlettype: ['', 'float'], saved_attribute_attributes: { ...box.saved_attribute_attributes, valueof } };
   }
@@ -356,6 +357,7 @@ function placeExisting(box, found) {
     rect = familyRect(box.varname);
   }
   let next = long && CONVERT[long] ? convertBox(box, CONVERT[long]) : box;
+  if (NOTE_NUMBERS.pattern.test(box.varname || '')) next = convertBox(box, NOTE_NUMBERS);
   if (isWidthRoute(next)) next = withWidthSelector(next);
   if (rect) next = { ...next, presentation: 1, presentation_rect: rect };
   if (matches(HIDE_FROM_VIEW, box.varname) || (long && HIDE_CONTROLS.includes(long))) next = { ...next, presentation: 0 };

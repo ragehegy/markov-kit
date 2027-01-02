@@ -32,7 +32,7 @@ export function parameterDefs(deviceBytes) {
   const defs = [];
   walkBoxes(readPatcher(parseAmxd(deviceBytes)).patcher, (box) => {
     const v = box.saved_attribute_attributes?.valueof;
-    if (!v || v.parameter_invisible || !(v.parameter_type in TYPE_TAG)) return;
+    if (!v || box.parameter_enable === 0 || v.parameter_invisible || !(v.parameter_type in TYPE_TAG)) return;
     const names = v.parameter_enum || null;
     const max = names ? names.length - 1 : (v.parameter_mmax ?? 127);
     defs.push({

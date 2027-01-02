@@ -20,7 +20,7 @@ function globalClass() {
 
 function extraObjects(): FakeObj[] {
   const objects = deviceObjects();
-  const more = ['chance_copy', 'chance_paste', 'map_delete', 'rule_n', 'rule_k'].map((v) => {
+  const more = ['chance_copy', 'chance_paste', 'rule_n', 'rule_k'].map((v) => {
     const o = { ...objects[0], varname: v, maxclass: 'live.text', attrs: {}, hidden: false, rect: [0, 0, 10, 10] } as FakeObj;
     o.message = (cmd: string, ...args: unknown[]) => {
       if (cmd === 'set') o.value = args[0];
@@ -44,7 +44,7 @@ function device(Global = globalClass()) {
   return { g, api, find, dev: () => api.getDev() };
 }
 
-describe('delete a note', () => {
+describe('remove a note', () => {
   it('takes the note out, with its chances, roll and rules', () => {
     const d = device();
     d.g.page(2);
@@ -52,9 +52,8 @@ describe('delete a note', () => {
     d.g.rollchance(2, 25); // Hats' roll
     d.g.ruleadd(); // a rule on Kick
     d.g.ruleedit(0, JSON.stringify({ state: 'Snare', type: 'mod', n: 4, k: 1, multiplier: 2 }));
-    d.g.startslot(1);
-    d.g.selectnote(1);
-    d.g.deletenote();
+    d.g.start(2);
+    d.g.removenote(1);
     const dev = d.dev();
     expect(dev.states.map((s: { name: string }) => s.name)).toEqual(['Kick', 'Hats', 'Perc', 'Rest']);
     expect(dev.matrix.length).toBe(4);
@@ -146,7 +145,7 @@ describe('built device', () => {
     expect(LABELS.find((l: { id: string }) => l.id === 'count')!.text).toBe('Notes');
   });
 
-  it('wires Copy, Paste, Delete and the Every / from boxes into markov.js', () => {
+  it('wires Copy, Paste and the Every / from boxes into markov.js', () => {
     const markov = byVar('markov');
     for (const spec of [...ACTION_BUTTONS, ...RULE_NUMBERS]) {
       const box = byVar(spec.varname);

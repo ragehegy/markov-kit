@@ -24,14 +24,6 @@ describe('editor tabs: Chance, Rules, Map', () => {
 });
 
 describe('Map page behaviour', () => {
-  it('a Start dot moves the start note and the Start parameter', () => {
-    const { g, api, long } = setup();
-    g.startslot(2);
-    expect(api.getDev().startIndex).toBe(2);
-    expect(long('Start').value).toBe(3); // 1-based parameter, set without output
-    expect(api.mapModel().rows.map((r: { start: boolean }) => r.start)).toEqual([false, false, true, false, false]);
-  });
-
   it('a changed note shows its new name', () => {
     const { g, api } = setup();
     g.statenote(3, 60);
