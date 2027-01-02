@@ -271,5 +271,10 @@ describe('map_view.js', () => {
   it('its columns are the layout columns', () => {
     expect(api.COLUMNS).toEqual(layout.MAP_COLUMNS);
     expect(api.HEADER).toBe(layout.MAP_TOP - 26);
+    const device = setup();
+    for (let notes = 2; notes <= 8; notes += 1) {
+      device.g.numstates(notes);
+      expect(api.fieldHeight(device.api.mapRowHeight(notes))).toBe(device.api.mapField(0).h);
+    }
   });
 });

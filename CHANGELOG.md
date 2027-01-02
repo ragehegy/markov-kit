@@ -22,8 +22,8 @@ versions: [Semantic Versioning](https://semver.org).
 - **Size and Edge are one button** on the Chance tab: orange for Size, blue for Edge.
 - **One Type switch per row on the Map tab** replaces the Rest and Start columns. Each click moves
   it on: Normal, Rest, Start. One note is always Start and at most one is Rest.
-- **Removing a note** is one click on the ringed × at the end of its row, like unmap in Live's LFO. A quick second click doesn't
-  remove the next one.
+- **Removing a note** is one click on the ringed × at the end of its row, like unmap in Live's
+  LFO. A quick second click doesn't remove the next one.
 - The note boxes on the Map tab are Live's own number boxes.
 - All buttons have the same square shape without a border.
 - Turning **Clip** on again or opening a saved Set never writes by itself; it waits for **Write**.

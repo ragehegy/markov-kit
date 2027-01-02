@@ -48,6 +48,7 @@ function box(g, color, x, y, w, h) {
   g.fill();
 }
 
+/** As mapField in markov.js, which places the name and note boxes (a test keeps them equal). */
 function fieldHeight(rowHeight) {
   return Math.min(13, rowHeight - 2);
 }
@@ -212,5 +213,5 @@ function onclick(x, y) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { draw: draw, view: function () { return view; }, COLUMNS: COLUMNS, HEADER: HEADER };
+  module.exports = { draw: draw, view: function () { return view; }, COLUMNS: COLUMNS, HEADER: HEADER, fieldHeight: fieldHeight };
 }

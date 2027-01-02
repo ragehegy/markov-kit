@@ -2841,8 +2841,11 @@ function normalizerow(r) {
 
 // ---- states -----------------------------------------------------------------
 
+/** numstates <n>: from the Notes box. */
 function numstates(v) {
+  var before = dev.states.length;
   setNoteCount(v);
+  clearRolls(before, dev.states.length);
 }
 
 var RESTORE_MS = 500; // controls that come with a preset or an Undo arrive within this
@@ -2883,10 +2886,8 @@ function setNoteCount(v) {
     states = states.slice(0, states.length - 1);
   }
   if (states === dev.states) return;
-  var before = dev.states.length;
   keepStart();
   setDev(withSlots({ states: enforceOneRest(states), matrix: matrix }));
-  clearRolls(before, states.length);
   // old indices are invalid now: always regenerate (prototype behavior)
   storeWhenRested(); // an Undo may send the count just before the notes it belongs to
   regenerate();
@@ -2903,7 +2904,8 @@ function keepStart() {
 var freedSlots = {}; // slots whose note was removed: the knob still holds its roll
 
 /**
- * An added note that gets a removed note's knob starts without a roll. A slot out of its plain
+ * A note added with the Notes box that gets a removed note's knob starts without a roll. Not one
+ * that comes with a parameter: a preset's rolls may have arrived before its count. A slot out of its plain
  * place is a removed note's too (the Set was opened again since).
  */
 function clearRolls(from, to) {
@@ -3743,9 +3745,10 @@ function nexttype(i) {
   var next = nextTypes(dev, row, before);
   var restMoved = next.rest !== restIndexOf(dev.states);
   var states = dev.states.map(function (s, k) { return s.isRest === (k === next.rest) ? s : withChanges(s, { isRest: k === next.rest }); });
-  setDev(withSlots({ states: states, startSlot: dev.slots[next.start] }));
+  var startMoves = next.start !== dev.startIndex;
+  setDev(withSlots({ states: states, startSlot: startMoves ? dev.slots[next.start] : dev.startSlot }));
   typeMove = { row: row, before: before, states: dev.states, startIndex: dev.startIndex };
-  var param = findLive("Start");
+  var param = startMoves ? findLive("Start") : null; // each write is an Undo step in Live
   if (param) param.message("set", dev.startSlot + 1); // no output: the pattern is made below
   if (restMoved) storeWhenRested();
   paramsChanged();
@@ -3984,6 +3987,7 @@ if (typeof module !== "undefined" && module.exports) {
     aliasesOf: aliasesOf,
     mapModel: mapModel,
     mapRowHeight: mapRowHeight,
+    mapField: mapField,
     hiddenByState: hiddenByState,
     followRackOn: followRackOn
   };

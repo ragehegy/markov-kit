@@ -148,9 +148,10 @@ export const RULE_NUMBERS = [
 ];
 
 /**
- * The Notes count on the Map page: a Hidden parameter, like the note boxes. markov.js shows the count after a removal or an Undo; writing that to an
- * ordinary parameter is a new Undo step for Live, which ends Redo and sends the next Undo in circles. The "States"
- * parameter stays, hidden, for automation, MIDI mapping and presets; it has its own message.
+ * The Notes count on the Map page: a Hidden parameter, like the note boxes. markov.js shows the
+ * count after a removal or an Undo; writing that to an ordinary parameter is a new Undo step for
+ * Live, which ends Redo and sends the next Undo in circles. The "States" parameter stays, out of
+ * view, for automation, MIDI mapping and presets; it has its own message.
  */
 export const NOTE_COUNT = { varname: 'note_count', longName: 'Note Count', message: 'numstates', rect: CONTROLS.States, min: 2, max: 8 };
 export const STATES_MESSAGE = { from: 'prepend numstates', to: 'prepend statesparam' };

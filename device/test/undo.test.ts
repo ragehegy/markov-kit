@@ -324,6 +324,25 @@ describe('a removed note with rolls and a start', () => {
     }
   });
 
+  it('a type click writes the Start parameter only when Start moves', () => {
+    const d = ready(); // Hats is Start
+    d.g.nexttype(0); // Kick becomes the rest
+    expect(d.sent).toEqual([]);
+    d.g.nexttype(0); // and then the Start
+    expect(d.sent).toEqual(['Start set']);
+  });
+
+  it('a preset\'s rolls stay when its note count arrives after them', () => {
+    const d = ready();
+    d.g.statesparam(5);
+    d.g.removenote(0);
+    d.g.statesparam(4);
+    d.g.rollchance(0, 60); // Roll 1, whose note was removed
+    d.g.statesparam(5);
+    expect(d.sent).toEqual([]);
+    expect(rows(d)[4]).toMatch(/ 60$/);
+  });
+
   it('a note added after the Set is opened again has no roll left over from a removed one', () => {
     const d = ready();
     d.g.removenote(1);
