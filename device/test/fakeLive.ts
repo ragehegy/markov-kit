@@ -6,7 +6,7 @@
 // or by "id N" (a pad's id is its Rack's id * 1000 + its note).
 
 export type FakePad = { note: number; name: string; filled: boolean };
-export type FakeNote = { note_id: number; pitch: number; start_time: number; duration: number; velocity: number };
+export type FakeNote = { note_id: number; pitch: number; start_time: number; duration: number; velocity: number; mute?: number; probability?: number };
 export type FakeClip = { id: number; name: string; length: number; start_marker: number; loop_start: number; loop_end: number; end_marker: number; notes: FakeNote[] };
 type Observer = { path: string; property: string; callback: (args: unknown[]) => void };
 
@@ -28,6 +28,33 @@ export class FakeLive {
       notes: notes.map((n) => ({ ...n, note_id: this.nextNoteId++ })),
     };
     return this;
+  }
+
+  /** The clip with this id, wherever it is (null = gone). */
+  clipById(id: number): FakeClip | null {
+    return this.slots.flat().find((c) => c?.id === id) ?? null;
+  }
+
+  /** Adds notes as Live does: a note of the same pitch that overlaps a new one is cut short, or goes if it starts inside it. */
+  addNotes(clip: FakeClip, notes: Omit<FakeNote, 'note_id'>[]) {
+    for (const n of notes) {
+      const end = n.start_time + n.duration;
+      clip.notes = clip.notes
+        .filter((o) => o.pitch !== n.pitch || o.start_time < n.start_time - 1e-6 || o.start_time >= end - 1e-6)
+        .map((o) => (o.pitch === n.pitch && o.start_time < n.start_time && o.start_time + o.duration > n.start_time ? { ...o, duration: n.start_time - o.start_time } : o));
+      clip.notes.push({ ...n, note_id: this.nextNoteId++ });
+    }
+  }
+
+  /** A copy of every clip, for undoTo(): Live's Undo brings notes back with the ids they had. */
+  snapshot(): string {
+    return JSON.stringify(this.slots);
+  }
+
+  undoTo(snapshot: string) {
+    this.slots = JSON.parse(snapshot);
+    this.fire('has_clip');
+    this.fire('notes');
   }
 
   /** The device sits in a rack's chain on track 0 (this_device canonical_parent is a chain). */
@@ -115,6 +142,10 @@ export class FakeLive {
       if (id === 1) return { kind: 'self' };
       const index = this.devices.findIndex((d) => d.id === id);
       if (index >= 0) return { kind: 'device', device: index };
+      for (let t = 0; t < this.slots.length; t += 1) {
+        const at = this.slots[t].findIndex((c) => c?.id === id);
+        if (at >= 0) return { kind: 'clip', track: t, slot: at };
+      }
       const owner = this.devices.findIndex((d) => d.id === Math.floor(id / 1000));
       if (owner >= 0 && id % 1000 < 128) return { kind: 'pad', device: owner, pad: id % 1000 };
       return { kind: 'none' };
@@ -135,7 +166,8 @@ export class FakeLive {
       const path = (callback ? b : (a as string)) || '';
       const where = live.resolve(path);
       const device = where.device !== undefined ? live.devices[where.device] : undefined;
-      const slotClip = () => (where.track !== undefined ? live.slots[where.track][where.slot!] : null);
+      const byId = where.kind === 'clip' && /^id /.test(path) ? Number(path.slice(3)) : 0; // follows its clip to another slot
+      const slotClip = () => (byId ? live.clipById(byId) : where.track !== undefined ? live.slots[where.track][where.slot!] : null);
       this.path = path;
       this.unquotedpath =
         where.kind === 'slot' && path === 'live_set view highlighted_clip_slot'
@@ -143,6 +175,7 @@ export class FakeLive {
           : where.kind === 'track' ? 'live_set tracks 0'
             : where.kind === 'chain' ? 'live_set tracks 0 devices 1 chains 0'
               : where.kind === 'rackdevice' ? 'live_set tracks 0 devices 1'
+            : where.kind === 'clip' ? `live_set tracks ${where.track} clip_slots ${where.slot} clip`
             : path.replace(/^this_device canonical_parent/, 'live_set tracks 0');
       const trackId = (t: number) => 100 + t;
       this.type =
@@ -170,6 +203,7 @@ export class FakeLive {
           if (live.failCreate) return undefined;
           const length = Number(args[0]);
           live.slots[where.track!][where.slot!] = { id: live.nextClipId++, name: '', length, start_marker: 0, loop_start: 0, loop_end: length, end_marker: length, notes: [] };
+          live.fire('has_clip');
           return undefined;
         }
         if (where.kind === 'clip' && clip) {
@@ -181,11 +215,13 @@ export class FakeLive {
           if (fn === 'remove_notes_by_id') {
             const ids = args.map(Number);
             clip.notes = clip.notes.filter((n) => !ids.includes(n.note_id));
+            live.fire('notes'); // Live calls back inside the device's own write
             return undefined;
           }
           if (fn === 'add_new_notes') {
             const dict = args[0] as { notes: Omit<FakeNote, 'note_id'>[] };
-            clip.notes = [...clip.notes, ...dict.notes.map((n) => ({ ...n, note_id: live.nextNoteId++ }))];
+            live.addNotes(clip, dict.notes);
+            live.fire('notes');
             return undefined;
           }
         }

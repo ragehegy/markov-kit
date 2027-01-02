@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS } from '../src/ui-layout.mjs';
+import { ACTION_BUTTONS, BUTTON_FACES, MAP_COLUMNS, CONTROLS, CONVERT, DEVICE_WIDTH, FIELD_STYLE, FIELD_STYLED, JSUI_VIEWS, LABELS, MAX_WIDTH, NEW_TOGGLES, PAGE_TAB, PANEL_WIDTHS, RULE_NUMBERS } from '../src/ui-layout.mjs';
 
 type Box = { box: Record<string, any> };
 const DOC = readPatcher(parseAmxd(readFileSync(new URL('../Seed Runner.amxd', import.meta.url))));
@@ -51,10 +51,8 @@ describe('device layout', () => {
       const v = l.page ? `pg_${l.page}_lbl_${l.id}` : `ui_lbl_${l.id}`;
       expect(byVar(v)?.text).toBe(l.text);
     }
-    expect(byVar('note_name_7')).toBeDefined();
     expect(byVar('col_name_0')).toBeUndefined(); // the chance view replaced the grid's labels
-    expect(byVar('roll_name_0')).toBeDefined();
-    expect(byLong('Roll 1')?.showname).toBe(0);
+    for (const old of ['roll_name_0', 'note_name_0', 'start_0', 'drum_chips', 'remove_marks', 'map_remove', 'map_delete', 'face_map_delete', 'pg_map_lbl_rest', 'pg_map_lbl_start']) expect(byVar(old), old).toBeUndefined();
   });
 
   it('adds the Page tab wired through prepend page into markov.js, listed as a parameter', () => {
@@ -62,7 +60,7 @@ describe('device layout', () => {
     const prepend = byVar(PAGE_TAB.prependVarname)!;
     const markov = byVar('markov')!;
     expect(tab.maxclass).toBe('live.tab');
-    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Chance', 'Rolls', 'Rules', 'Map']);
+    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Chance', 'Rules', 'Map']);
     expect(tab.num_lines_presentation).toBe(1);
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     expect(links).toContain(`${tab.id}>${prepend.id}`);
@@ -83,9 +81,9 @@ describe('device layout', () => {
   });
 
   it("draws Seed, Steps and Drums like Live's own fields: dark fill, no black border", () => {
-    expect(FIELD_STYLED).toEqual(['Seed', 'Steps', 'States']);
-    for (const name of FIELD_STYLED) {
-      const box = byLong(name)!;
+    expect(FIELD_STYLED).toEqual(['Seed', 'Steps']);
+    for (const name of [...FIELD_STYLED, 'note_count']) {
+      const box = byLong(name) ?? byVar(name)!;
       expect(box.maxclass, name).toBe('live.numbox');
       for (const [attr, rgba] of Object.entries(FIELD_STYLE)) expect(box[attr], `${name} ${attr}`).toEqual(rgba);
     }
@@ -132,75 +130,100 @@ describe('device layout', () => {
     expect(byVar('lane_0')!.presentation).toBe(0);
   });
 
-  it('Drums page: Start radios wired as startslot <i>, chips view, note names; Start box out of view', () => {
-    const markov = byVar('markov')!;
+  it('Map page: one table view wired into markov.js; Rest boxes and the Start box out of view', () => {
+    const view = byVar('map_view')!;
+    expect(view.maxclass).toBe('jsui');
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
-    for (let i = 0; i < 8; i += 1) {
-      const radio = byVar(`start_${i}`)!;
-      const pre = byVar(`start_${i}_prepend`)!;
-      expect(radio.maxclass).toBe('toggle');
-      expect(pre.text).toBe(`prepend startslot ${i}`);
-      expect(links).toContain(`${radio.id}>${pre.id}`);
-      expect(links).toContain(`${pre.id}>${markov.id}`);
-      expect(byVar(`note_name_${i}`)).toBeDefined();
-    }
-    expect(byVar('drum_chips')!.maxclass).toBe('jsui');
+    expect(links).toContain(`${view.id}>${byVar('markov')!.id}`);
+    expect(byVar('rest_0')!.presentation).toBe(0);
     expect(byLong('Start')!.presentation).toBe(0);
   });
 
-  it('Rolls are vertical sliders; Normalize and Reset are labelled buttons', () => {
-    for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)!.maxclass).toBe('live.slider');
-    expect(byLong('Normalize')!.text).toBe('Normalize');
-    expect(byLong('Reset')!.maxclass).toBe('live.text');
+  it('rolls: a number box over the drawn knob in each row, and small knobs for Hits, Where, Volume', () => {
+    for (let i = 1; i <= 8; i += 1) expect(byLong(`Roll ${i}`)).toMatchObject({ maxclass: 'live.numbox', parameter_enable: 1, textcolor: [0, 0, 0, 0] });
+    for (const n of ['Roll Count', 'Roll Offset', 'Roll Velocity']) expect(byLong(n), n).toMatchObject({ maxclass: 'live.dial', appearance: 1, showname: 0 });
+    const hits = byLong('Roll Count')!.saved_attribute_attributes.valueof;
+    expect([hits.parameter_mmin, hits.parameter_mmax, hits.parameter_type]).toEqual([1, 4, 1]);
   });
 
-  it('the Seed box is wide enough for the largest seed (8 digits) and stays in the Generate column', () => {
-    const [x, , w] = byLong('Seed')!.presentation_rect as number[];
-    // 8 digits at Live's small font are about 44 px, plus about 4 px padding each side.
-    expect(w).toBeGreaterThanOrEqual(52);
-    expect(x + w).toBeLessThanOrEqual(76);
-  });
-
-  it('the Seed label and the Rate menu show their text in full ("Seed", "1/16")', () => {
-    const r = (b: any) => b.presentation_rect as number[];
-    const seedLabel = byVar('ui_lbl_seed')!;
-    // "Seed" at size 8 is about 19 px plus the comment's inset; at the default size it was cut to "See".
-    expect(seedLabel.fontsize).toBe(8);
-    expect(r(seedLabel)[2]).toBeGreaterThanOrEqual(24);
-    // "1/16" plus the menu arrow: 32 px showed "1...".
-    const [rx, , rw] = r(byLong('Rate')!);
-    expect(rw).toBeGreaterThanOrEqual(38);
-    expect(rx + rw).toBeLessThanOrEqual(76);
-    const [sx, , sw] = r(byLong('Steps')!);
-    expect(sx + sw).toBeLessThanOrEqual(rx - 2);
-  });
-
-  it('labels never overlap their controls; drum rows end above the footer', () => {
-    const r = (b: any) => b.presentation_rect as number[];
-    const seedLabel = r(byVar('ui_lbl_seed')!);
-    expect(seedLabel[0] + seedLabel[2]).toBeLessThanOrEqual(r(byLong('Seed')!)[0]);
-    for (const [label, box] of [['ui_lbl_steps', 'Steps'], ['ui_lbl_rate', 'Rate']]) {
-      const l = r(byVar(label)!);
-      expect(l[1] + l[3], label).toBeLessThanOrEqual(r(byLong(box)!)[1]);
+  it("note boxes are Live's own number boxes, over the drawn field, hidden from Live's Undo and automation", () => {
+    const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
+    for (let i = 0; i < 8; i += 1) {
+      const box = byVar(`note_${i}`)!;
+      expect(box).toMatchObject({ maxclass: 'live.numbox', parameter_enable: 1, textcolor: [0, 0, 0, 0] });
+      expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_invisible: 2, parameter_longname: `Note ${i + 1}`, parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1 });
+      expect(box.presentation_rect[2]).toBe(MAP_COLUMNS.note[1]);
+      expect(links).toContain(`${box.id}>${byVar(`mkvb_statenote_${i}_note_${i}`)!.id}`);
     }
-    const lastRow = r(byVar('name_7')!);
+  });
+
+  it('every push button has a square face of its size right behind it, and no fill of its own', () => {
+    const at = (b: any) => boxes.findIndex((x) => x.box.id === b.id);
+    const pushButtons = boxes.map((b) => b.box).filter((b) => b.maxclass === 'live.text' && b.mode === 0 && b.presentation === 1);
+    expect(pushButtons).toHaveLength(BUTTON_FACES.length);
+    for (const button of pushButtons) {
+      const face = boxes.map((b) => b.box).find((b) => /^face_/.test(b.varname || '') && String(b.presentation_rect) === String(button.presentation_rect))!;
+      expect(face, button.text).toBeDefined();
+      expect(face).toMatchObject({ mode: 1, ignoreclick: 1, parameter_enable: 0 });
+      expect(at(face)).toBeGreaterThan(at(button));
+      expect(button.activebgcolor).toEqual([0, 0, 0, 0]);
+    }
+    expect(ACTION_BUTTONS.map((b: { varname: string }) => b.varname)).toEqual(['chance_copy', 'chance_paste']);
+  });
+
+  it('nothing is hidden behind a drawn view: the views come last, as the first box is in front', () => {
+    const order = boxes.map((b) => b.box.varname);
+    const firstView = Math.min(...JSUI_VIEWS.map((v: { varname: string }) => order.indexOf(v.varname)));
+    for (const v of [...RULE_NUMBERS, ...ACTION_BUTTONS].map((b: { varname: string }) => b.varname)) expect(order.indexOf(v), v).toBeLessThan(firstView);
+    expect(order.slice(firstView)).toHaveLength(JSUI_VIEWS.length);
+  });
+
+  it('Seed, Steps and Rate share a column: label left, 48 px field, one row each', () => {
+    const r = (b: any) => b.presentation_rect as number[];
+    const rows = [['ui_lbl_seed', 'Seed'], ['ui_lbl_steps', 'Steps'], ['ui_lbl_rate', 'Rate']].map(([l, c]) => [r(byVar(l)!), r(byLong(c)!)]);
+    for (const [label, field] of rows) {
+      expect([field[0], field[2], field[3]]).toEqual([30, 48, 16]);
+      expect(label[0] + label[2]).toBeLessThanOrEqual(field[0]);
+      expect(label[1]).toBeGreaterThanOrEqual(field[1]);
+    }
+    expect(r(byLong('Regenerate')!)[1] + 16).toBeLessThan(rows[1][1][1]); // under Apply
+    expect(rows[1][1][1] + 16).toBeLessThan(rows[2][1][1]);
+    expect(byLong('Seed')!.fontsize).toBe(9); // 8 digits (16777215) fit, seen in Live
+  });
+
+  it('shows the Notes count in a box outside the Undo history; the States parameter is kept, hidden, with its own message', () => {
+    const box = byVar('note_count')!;
+    expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_invisible: 2, parameter_mmin: 2, parameter_mmax: 8 });
+    expect(doc.patcher.parameters[box.id]).toEqual(['Note Count', 'Note Count', 0]);
+    const param = byLong('States')!;
+    expect([param.parameter_enable, param.presentation]).toEqual([1, 0]);
+    const next = (id: string) => doc.patcher.lines.filter((l: any) => l.patchline.source[0] === id).map((l: any) => doc.patcher.boxes.find((b: any) => b.box.id === l.patchline.destination[0]).box);
+    expect(next(param.id).map((b: any) => b.text)).toEqual(['prepend statesparam']);
+    expect(next(box.id).map((b: any) => b.text)).toEqual(['prepend numstates']);
+    for (const b of [...next(param.id), ...next(box.id)]) expect(next(b.id)[0].varname).toBe('markov');
+  });
+
+  it('the Map rows end above the footer', () => {
+    const r = (b: any) => b.presentation_rect as number[];
+    const lastRow = r(byVar('note_7')!);
     expect(lastRow[1] + lastRow[3]).toBeLessThanOrEqual(r(byLong('States')!)[1]);
     expect(byVar('name_0')!.fontsize).toBe(8);
-    expect(byVar('note_0')!.fontsize).toBe(8);
   });
 
-  it('Chance page: drawn bars send rows into markov.js; Size | Edge tab feeds the view; grid out of view', () => {
+  it('Chance page: drawn bars send rows into markov.js; one Size / Edge button feeds the view; grid out of view', () => {
     const view = byVar('chance_view')!;
-    const tab = byVar('chance_mode')!;
+    const button = byVar('chance_mode')!;
     const markov = byVar('markov')!;
     expect(view.maxclass).toBe('jsui');
     expect(view.filename).toBe('chance_view.js');
-    expect(tab.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Size', 'Edge']);
-    expect(tab.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
+    expect(button).toMatchObject({ maxclass: 'live.text', mode: 1, text: 'Size', texton: 'Edge' });
+    expect(button.activebgcolor).not.toEqual(button.activebgoncolor);
+    expect(button.saved_attribute_attributes.valueof.parameter_enum).toEqual(['Size', 'Edge']);
+    expect(button.saved_attribute_attributes.valueof.parameter_invisible).toBe(1);
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     expect(links).toContain(`${view.id}>${markov.id}`);
-    expect(links).toContain(`${tab.id}>${view.id}`);
-    expect(doc.patcher.parameters[tab.id]).toEqual(['Chance Mode', 'Chance Mode', 0]);
+    expect(links).toContain(`${button.id}>${view.id}`);
+    expect(doc.patcher.parameters[button.id]).toEqual(['Chance Mode', 'Chance Mode', 0]);
     expect(byVar('cell_3_3')!.presentation).toBe(0);
   });
 
@@ -232,10 +255,10 @@ describe('device layout', () => {
     expect(applyLayout(doc).doc).toEqual(doc);
   });
 
-  it('roll sliders read 0 to 100 as whole numbers', () => {
+  it('roll knobs read 0 to 100 as whole numbers', () => {
     for (let i = 1; i <= 8; i += 1) {
       const v = byLong(`Roll ${i}`)!.saved_attribute_attributes.valueof;
-      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 9, '%d %%']); // float: old 0-to-1 values survive the load
+      expect([v.parameter_mmax, v.parameter_type, v.parameter_unitstyle, v.parameter_units]).toEqual([100, 0, 5, '']); // float: old 0-to-1 values survive the load
     }
   });
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseAmxd, readPatcher } from '../../scripts/amxd.mjs';
 import { applyLayout } from '../../scripts/device-layout.mjs';
-import { ACTION_BUTTONS, CONTROLS, LABELS, RULE_NUMBERS, DRUM_ROW } from '../src/ui-layout.mjs';
+import { ACTION_BUTTONS, CONTROLS, LABELS, RULE_NUMBERS } from '../src/ui-layout.mjs';
 import { deviceObjects, fakePatcher, obj, type FakeObj } from './fakePatcher';
 import { loadJsui } from './jsuiHarness';
 import { loadMaxJs } from './loadMaxJs';
@@ -20,7 +20,7 @@ function globalClass() {
 
 function extraObjects(): FakeObj[] {
   const objects = deviceObjects();
-  const more = ['chance_copy', 'chance_paste', 'map_remove', 'remove_marks', 'rule_n', 'rule_k'].map((v) => {
+  const more = ['chance_copy', 'chance_paste', 'rule_n', 'rule_k'].map((v) => {
     const o = { ...objects[0], varname: v, maxclass: 'live.text', attrs: {}, hidden: false, rect: [0, 0, 10, 10] } as FakeObj;
     o.message = (cmd: string, ...args: unknown[]) => {
       if (cmd === 'set') o.value = args[0];
@@ -44,21 +44,16 @@ function device(Global = globalClass()) {
   return { g, api, find, dev: () => api.getDev() };
 }
 
-describe('remove any note', () => {
-  it('× then Remove takes the note out, with its chances, roll and rules', () => {
+describe('remove a note', () => {
+  it('takes the note out, with its chances, roll and rules', () => {
     const d = device();
-    d.g.page(3);
+    d.g.page(2);
     d.g.rollchance(1, 40); // Snare's roll
     d.g.rollchance(2, 25); // Hats' roll
     d.g.ruleadd(); // a rule on Kick
     d.g.ruleedit(0, JSON.stringify({ state: 'Snare', type: 'mod', n: 4, k: 1, multiplier: 2 }));
-    d.g.startslot(1);
-    d.g.removeask(1);
-    expect(d.api.removeWaiting()).toBe(1);
-    expect(d.find('map_remove').hidden).toBe(false);
-    expect(d.find('rest_1').hidden).toBe(true);
-    expect(d.find('map_remove').rect[1]).toBe(DRUM_ROW); // moved into Snare's row (row 1)
-    d.g.removeyes();
+    d.g.start(2);
+    d.g.removenote(1);
     const dev = d.dev();
     expect(dev.states.map((s: { name: string }) => s.name)).toEqual(['Kick', 'Hats', 'Perc', 'Rest']);
     expect(dev.matrix.length).toBe(4);
@@ -66,41 +61,6 @@ describe('remove any note', () => {
     expect(dev.rules).toEqual([]);
     expect(dev.startIndex).toBe(0); // Snare was Start
     expect(dev.rollChance[1]).toBeCloseTo(0.25); // Hats' roll moved up with Hats
-    expect(d.api.removeWaiting()).toBe(-1);
-    expect(d.find('map_remove').hidden).toBe(true);
-  });
-
-  it('a second click on × keeps the note; other edits cancel too', () => {
-    const d = device();
-    d.g.page(3);
-    d.g.removeask(2);
-    d.g.removeask(2);
-    expect(d.api.removeWaiting()).toBe(-1);
-    d.g.removeask(2);
-    d.g.page(0);
-    expect(d.api.removeWaiting()).toBe(-1);
-    expect(d.dev().states.length).toBe(5);
-  });
-
-  it('the rest note and the last two notes cannot be removed', () => {
-    const d = device();
-    d.g.removeask(4); // Rest
-    expect(d.api.removeWaiting()).toBe(-1);
-    for (const k of [3, 2, 1]) {
-      d.g.removeask(k);
-      d.g.removeyes();
-    }
-    expect(d.dev().states.length).toBe(2);
-    d.g.removeask(0);
-    expect(d.api.removeWaiting()).toBe(-1);
-  });
-
-  it('the × column follows the Map rows', () => {
-    const { api } = loadJsui('remove_marks.js');
-    expect(api.ROW).toBe(DRUM_ROW);
-    const v = { count: 5, rest: 4, waiting: 1, min: 2 };
-    expect([0, 1, 4].map((r) => api.markState(v, r))).toEqual(['on', 'waiting', 'off']);
-    expect(api.markState({ count: 2, rest: 1, waiting: -1, min: 2 }, 0)).toBe('off');
   });
 });
 
@@ -185,7 +145,7 @@ describe('built device', () => {
     expect(LABELS.find((l: { id: string }) => l.id === 'count')!.text).toBe('Notes');
   });
 
-  it('wires Copy, Paste, Remove and the Every / from boxes into markov.js', () => {
+  it('wires Copy, Paste and the Every / from boxes into markov.js', () => {
     const markov = byVar('markov');
     for (const spec of [...ACTION_BUTTONS, ...RULE_NUMBERS]) {
       const box = byVar(spec.varname);
@@ -207,7 +167,7 @@ describe('built device', () => {
     expect(CONTROLS['Follow Rack'][0] + CONTROLS['Follow Rack'][2]).toBeLessThan(CONTROLS.Reset[0]);
   });
 
-  it('the Chance header fits: title, Size | Edge, Normalize, Copy, Paste in 268 px', () => {
+  it('the Chance header fits: title, Size or Edge, Normalize, Copy, Paste in 268 px', () => {
     const x0 = CONTROLS.Normalize[0] - 154;
     const copy = ACTION_BUTTONS.find((b: { varname: string }) => b.varname === 'chance_copy')!.rect;
     const paste = ACTION_BUTTONS.find((b: { varname: string }) => b.varname === 'chance_paste')!.rect;
@@ -251,19 +211,9 @@ describe('note names follow the Rack', () => {
 });
 
 describe('review of PR 11', () => {
-  it('the Remove button stays in its row when the editor is laid out again (Pattern toggled)', () => {
-    const d = device();
-    d.g.page(3);
-    d.g.removeask(2);
-    d.g.pattern(1);
-    d.g.pattern(0);
-    expect(d.api.removeWaiting()).toBe(2);
-    expect(d.find('map_remove').rect[1]).toBe(2 * DRUM_ROW);
-  });
-
   it('picking a Steps rule hides Every and from', () => {
     const d = device();
-    d.g.page(2);
+    d.g.page(1);
     d.g.ruleadd(); // Every rule
     d.g.ruleadd();
     d.g.ruleedit(1, JSON.stringify({ state: 'Kick', type: 'list', steps: [4], multiplier: 2 }));

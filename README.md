@@ -26,7 +26,8 @@ same groove, every time.
   bar.
 - **Plays with Live:** follows tempo and song position; its controls can be automated and
   MIDI-mapped, and the main ones sit in three Push banks.
-- **Writes clips:** turn on Clip and press Write to put the pattern into a Live clip.
+- **Writes clips:** turn on Clip and press Write, and the pattern goes into a Live clip and
+  follows every change. Your own notes in the clip stay.
 - **Follows your Drum Rack:** each note finds the pad whose name matches (Kick, Snare, Hats...),
   and follows along when you swap the kit.
 

@@ -74,7 +74,7 @@ describe('rules editor messages', () => {
     g.ruleadd();
     g.ruleedit(0, JSON.stringify({ state: 'Snare', type: 'list', steps: [4, 12], multiplier: 0 }));
     g.ruleadd();
-    g.page(2);
+    g.page(1);
     expect(lastModel('pattern_view').rule).toEqual({ row: 0, steps: [4, 8, 12], strong: true });
     g.selectrule(0);
     expect(lastModel('rules_view').selected).toBe(0);
@@ -85,7 +85,7 @@ describe('rules editor messages', () => {
     const { g, lastModel } = setup();
     g.ruleadd();
     expect(lastModel('pattern_view').rule).toBeUndefined(); // Chance page
-    g.page(2);
+    g.page(1);
     expect(lastModel('pattern_view').rule).toBeDefined();
     g.edit(0);
     expect(lastModel('pattern_view').rule).toBeUndefined();
@@ -96,7 +96,7 @@ describe('pattern clicks on the Rules page', () => {
   function rulesPage() {
     const s = setup();
     s.g.ruleadd(); // Kick every 4
-    s.g.page(2);
+    s.g.page(1);
     return s;
   }
 
@@ -123,7 +123,7 @@ describe('pattern clicks on the Rules page', () => {
     g.page(0);
     g.patternclick('Kick', 4);
     expect(api.getDev().rules[0]).toEqual(before);
-    g.page(2);
+    g.page(1);
     g.ruleedit(0, JSON.stringify({ state: 'Kick', type: 'list', steps: [3], multiplier: 2 }));
     g.patternclick('Kick', 3); // would leave no steps
     expect(api.getDev().rules[0].steps).toEqual([3]);

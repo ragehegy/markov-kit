@@ -106,6 +106,9 @@ type Ev =
   | { t: 'udel'; slot: number; k: number }
   | { t: 'umove'; slot: number; k: number; dt: number }
   | { t: 'ulen'; slot: number; mult: number }
+  | { t: 'uvel'; slot: number; k: number; v: number }
+  | { t: 'undo'; n: number }
+  | { t: 'knob'; name: 'gate' | 'velocity' | 'rollcount'; v: number }
   | { t: 'ustart'; slot: number; frac: number }
   | { t: 'steps'; v: number } | { t: 'rate'; v: number } | { t: 'seed'; v: number } | { t: 'lock'; v: number }
   | { t: 'note'; i: number; v: number } | { t: 'nstates'; v: number } | { t: 'sname'; i: number; name: string }
@@ -185,6 +188,11 @@ function genEvent(r: Rng): Ev {
     () => ({ t: 'uadd', slot, pitch: pick(r, [36, 38, 42, 37, 48, 60, 61]), time: pick(r, [0, 0.25, 1, 2.5, 3.75, 5, 7.5]) }),
     () => ({ t: 'udel', slot, k: ri(r, 0, 40) }),
     () => ({ t: 'umove', slot, k: ri(r, 0, 40), dt: pick(r, [0.125, 1, -0.25]) }),
+    () => ({ t: 'uvel', slot, k: ri(r, 0, 40), v: ri(r, 1, 127) }),
+    () => ({ t: 'undo', n: ri(r, 1, 3) }), () => ({ t: 'undo', n: 1 }),
+    () => ({ t: 'knob', name: 'gate', v: pick(r, [0.05, 0.5, 1, r()]) }),
+    () => ({ t: 'knob', name: 'velocity', v: ri(r, 1, 127) }),
+    () => ({ t: 'knob', name: 'rollcount', v: ri(r, 1, 4) }),
     () => ({ t: 'ulen', slot, mult: pick(r, [1.5, 2, 4]) }),
     () => ({ t: 'ustart', slot, frac: pick(r, [0, 0.25, 0.5]) }),
     () => ({ t: 'steps', v: pick(r, [4, 8, 16, 24, 32]) }),
@@ -228,7 +236,9 @@ type Inst = {
 type Violation = { cls: string; detail: string; step: number };
 
 // ---------------------------------------------------------------- the world --------------
-export class World {
+export const noteShape = (n: any) => `${n.pitch}@${n.start_time.toFixed(4)}/${n.duration.toFixed(4)}v${n.velocity}`;
+
+class World {
   clock = new Clock();
   live = new FakeLive();
   inst!: Inst;
@@ -238,11 +248,13 @@ export class World {
   expectedRoll: (number | number[])[] = Array(8).fill(0); // percent; array = any of these
   lastRecallEnd = -1e9;
   lastOldList = -1e9;
-  // per clip id: the note ids the device put there with its latest Write (unmodified since)
-  deviceIds = new Map<number, Set<number>>();
-  userEdited = new Set<number>(); // clip ids whose notes the user edited since the last Write
+  // per clip id: every note the device ever added there, by id, as it was added
+  deviceNotes = new Map<number, Map<number, string>>();
+  forgot = new Set<number>(); // clips from before a reopen: the record may not know every note
+  history: { clips: string; lengthened: number[] }[] = []; // before each change, for Undo
+  idsBefore = new Map<number, Map<number, string>>(); // the device's notes as the last reopen found them
   userLengthened = new Set<number>();
-  silentlyReplaced = new Set<number>(); // clip ids put over a clip with no has_clip change
+  silent = false; // a clip was put over another and Live told nobody
   handNote = false; // a note set by hand since the last mapping
   rollOverlap = false; // the latest recall came while an old preset's roll conversion was open
   dead = false;
@@ -259,6 +271,14 @@ export class World {
   get g() { return this.inst.d.g; }
   get api() { return this.inst.d.api; }
   get dev() { return this.api.getDev(); }
+
+  /** The device's notes in `c` (`ids`) that a clip record in saved `data` covers. */
+  savedShapes(data: unknown[] | null, c: FakeClip, ids: Map<number, string>): Map<number, string> {
+    const memory = data ? Object.values((this.api.deserialize(data).clipMemory ?? {}) as Record<string, { notes: number[][] }>) : [];
+    const same = (v: number[], n: FakeClip['notes'][number]) => v[0] === n.pitch && [n.start_time, n.duration, n.velocity].every((x, k) => Math.abs(v[k + 1] - x) < 1e-3);
+    const fits = memory.filter((m) => m.notes.filter((v) => c.notes.some((n) => same(v, n))).length * 2 >= m.notes.length); // as the device: half of them
+    return new Map([...ids].filter(([id]) => c.notes.some((n) => n.note_id === id && fits.some((m) => m.notes.some((v) => same(v, n))))));
+  }
 
   safe(label: string, fn: () => void) {
     try {
@@ -324,8 +344,7 @@ export class World {
   runTask(e: TaskEntry) {
     if (e.owner.deleted) e.owner.afterDelete.push('Task ran');
     if (e.owner !== this.inst) return; // an old instance (a reopened Set): checked via afterDelete
-    if (e.fn === this.g.writeNow) this.checkedWrite(() => e.fn());
-    else this.safe('task', () => e.fn());
+    this.guarded('task', () => e.fn());
   }
 
   adv(ms: number) {
@@ -353,75 +372,73 @@ export class World {
     return e < 0 ? null : e;
   }
 
-  snapshot() {
-    return this.live.slots.map((t) => t.map((c) => (c ? JSON.parse(JSON.stringify(c)) : null)));
+  private own(clipId: number, n: any): boolean {
+    return this.deviceNotes.get(clipId)?.get(n.note_id) === noteShape(n);
   }
 
-  checkedWrite(run: () => void) {
-    const before = this.snapshot();
-    const dev = this.dev;
-    const clipMode = dev.clipMode;
-    const out = this.api.clipNotes(dev);
-    const target = this.expectedTarget();
-    this.safe('writeNow', run);
-    const after = this.live.slots;
-    if (!clipMode) {
-      if (JSON.stringify(before) !== JSON.stringify(this.snapshot())) this.fail('write.clipOff', 'Write changed a clip with Clip off');
-      return;
-    }
-    for (let t = 0; t < after.length; t++) {
-      for (let s = 0; s < after[t].length; s++) {
-        const was = before[t][s];
-        const now = after[t][s];
-        const isTarget = t === 0 && s === target;
-        if (!isTarget && JSON.stringify(was) !== JSON.stringify(now ? JSON.parse(JSON.stringify(now)) : null)) {
-          this.fail('write.otherClip', `Write changed track ${t} slot ${s} (target ${target})`);
-        }
+  /** Runs device code and checks it changed nothing it may not: whatever it does, whenever. */
+  guarded(label: string, run: () => void) {
+    const before = new Map(this.live.slots.flat().filter((c) => c).map((c) => [c!.id, JSON.parse(JSON.stringify(c))]));
+    const order = JSON.stringify(this.live.slots.map((t) => t.map((c) => c?.id ?? 0)));
+    const clipMode = this.dev.clipMode;
+    const liveBefore = this.api.liveClip();
+    this.safe(label, run);
+    const liveId = this.api.liveClip();
+    let changed = false;
+    for (const now of this.live.slots.flat()) {
+      if (!now) continue;
+      const was = before.get(now.id);
+      if (was && JSON.stringify(was) === JSON.stringify(now)) continue;
+      changed = true;
+      if (now.id !== liveId && now.id !== liveBefore) this.fail('write.otherClip', `${label} changed clip "${now.name}", not the one being written`);
+      if (was) this.checkForeign(was, now);
+      const known = this.deviceNotes.get(now.id) ?? new Map<number, string>();
+      this.deviceNotes.set(now.id, known);
+      const mapped = this.api.clipNotes(this.dev).pitches;
+      for (const n of now.notes) {
+        const old = was?.notes.find((m: any) => m.note_id === n.note_id);
+        if (old && this.own(now.id, old)) known.set(n.note_id, noteShape(n)); // Live trimmed the device's own note
+        if (old) continue;
+        known.set(n.note_id, noteShape(n));
+        if (!mapped.includes(n.pitch)) this.fail('write.unmapped', `wrote pitch ${n.pitch}, not in the Map`);
       }
     }
-    if (target === null) return;
-    const now = after[0][target];
-    if (!now) { this.fail('write.noClip', `no clip in slot ${target} after Write`); return; }
-    const was = before[0][target];
-    const start = now.start_marker;
-    // every pattern note is there
+    if (changed && !clipMode) this.fail('write.clipOff', `${label} changed a clip with Clip off`);
+    if (changed) this.checkHolds(label, liveId);
+    else if (order !== JSON.stringify(this.live.slots.map((t) => t.map((c) => c?.id ?? 0)))) this.fail('write.otherClip', `${label} removed a clip`);
+  }
+
+  /** Every note of the user's is as it was, and a clip lengthened by hand keeps its length. */
+  checkForeign(was: any, now: any) {
+    for (const n of was.notes) {
+      if (this.own(was.id, n)) continue;
+      const left = now.notes.find((m: any) => m.note_id === n.note_id);
+      if (!left || JSON.stringify(left) !== JSON.stringify(n)) this.fail('write.touchedForeign', `${noteShape(n)} in "${was.name}" ${left ? `became ${noteShape(left)}` : 'is gone'}`);
+    }
+    if (!this.userLengthened.has(now.id)) return;
+    if (now.loop_end < was.loop_end - 1e-9 || now.end_marker < was.end_marker - 1e-9) this.fail('write.shrankUserClip', `lengthened clip ${was.loop_end} -> ${now.loop_end}`);
+  }
+
+  /** After a write the clip holds the pattern, around the user's notes, and nothing older of the device's. */
+  checkHolds(label: string, liveId: number) {
+    const clip = this.live.clipById(liveId);
+    if (!clip) return;
+    const out = this.api.clipNotes(this.dev);
+    const at = (n: any) => n.start_time + clip.start_marker;
+    const own = clip.notes.filter((n) => this.own(clip.id, n));
+    const theirs = clip.notes.filter((n) => !this.own(clip.id, n));
     for (const n of out.notes) {
-      const ok = now.notes.some((m) => m.pitch === n.pitch && Math.abs(m.start_time - (n.start_time + start)) < 1e-6 && Math.abs(m.duration - n.duration) < 1e-6 && m.velocity === n.velocity);
-      if (!ok) { this.fail('write.missingNote', `pattern note ${n.pitch}@${n.start_time} missing`); break; }
+      if (own.some((m) => m.pitch === n.pitch && Math.abs(m.start_time - at(n)) < 1e-3 && m.velocity === n.velocity)) continue;
+      if (theirs.some((m) => m.pitch === n.pitch && m.start_time < at(n) + 2e-3 && m.start_time + m.duration > at(n) - 2e-3)) continue;
+      this.fail('write.missingNote', `${label}: pattern note ${noteShape(n)} missing`);
+      break;
     }
-    if (was && was.id === now.id) {
-      const prevDev = this.deviceIds.get(now.id) ?? new Set<number>();
-      const nowIds = new Set(now.notes.map((n) => n.note_id));
-      for (const n of was.notes) {
-        if (nowIds.has(n.note_id)) continue; // kept
-        const t0 = n.start_time - start;
-        const designReplace = out.pitches.includes(n.pitch) && t0 > -1e-9 && t0 < out.length - 1e-9;
-        const devNote = prevDev.has(n.note_id);
-        const sameSpotAsDev = was.notes.some((m) => prevDev.has(m.note_id) && m.pitch === n.pitch && Math.abs(m.start_time - n.start_time) < 1e-3);
-        if (!designReplace && !devNote && !sameSpotAsDev) {
-          this.fail('write.removedForeign', `removed note ${n.pitch}@${n.start_time} (start ${start}) the device didn't write (clip "${was.name}")`);
-        }
-      }
-      for (const id of prevDev) {
-        if (nowIds.has(id)) {
-          const n = now.notes.find((m) => m.note_id === id)!;
-          this.fail('write.staleDeviceNote', `previous Write's note ${n.pitch}@${n.start_time} left in its own clip "${now.name}"`);
-          break;
-        }
-      }
-      if (this.userLengthened.has(now.id)) {
-        const spanB = [was.loop_end - was.loop_start, was.end_marker - was.start_marker];
-        const spanA = [now.loop_end - now.loop_start, now.end_marker - now.start_marker];
-        if (spanA[0] < spanB[0] - 1e-9 || spanA[1] < spanB[1] - 1e-9) this.fail('write.shrankUserClip', `user-lengthened clip ${spanB} -> ${spanA}`);
-      }
-      const added = new Set(now.notes.filter((n) => !was.notes.some((m) => m.note_id === n.note_id)).map((n) => n.note_id));
-      this.deviceIds.set(now.id, added);
-    } else {
-      // a new clip (or a different one in the slot)
-      const added = new Set(now.notes.filter((n) => !was || !was.notes.some((m) => m.note_id === n.note_id)).map((n) => n.note_id));
-      this.deviceIds.set(now.id, added);
+    if (this.forgot.has(clip.id)) return; // a reopened Set whose record didn't fit: old notes are the user's
+    for (const m of own) {
+      if (out.notes.some((n: any) => m.pitch === n.pitch && Math.abs(m.start_time - at(n)) < 1e-3 && m.velocity === n.velocity && m.duration < n.duration + 1e-3)) continue;
+      this.fail('write.staleDeviceNote', `${label}: ${noteShape(m)} left in "${clip.name}"`);
+      break;
     }
-    this.userEdited.delete(now.id);
   }
 
   // ------------------------------------------------------------ invariants -------------
@@ -432,29 +449,15 @@ export class World {
       const c = dev.rollChance[i];
       if (!(c >= 0 && c <= 1)) this.fail('roll.range', `Roll ${i + 1} chance ${c}`);
     }
-    // "up to date" only when the clip there holds the pattern
-    if (dev.clipMode && this.live) {
-      let waiting = true;
-      this.safe('clipWaiting', () => { waiting = this.api.clipWaiting(); });
-      if (!waiting) {
-        const target = this.expectedTarget();
-        const clip = target === null ? null : this.clipAt(0, target);
-        let why = '';
-        if (!clip) why = `no clip at target ${target}`;
-        else {
-          const out = this.api.clipNotes(dev);
-          const miss = out.notes.find((n: any) => !clip.notes.some((m) => m.pitch === n.pitch && Math.abs(m.start_time - (n.start_time + clip.start_marker)) < 1e-6 && Math.abs(m.duration - n.duration) < 1e-6 && m.velocity === n.velocity));
-          if (miss) why = `clip "${clip.name}" lacks ${miss.pitch}@${miss.start_time}`;
-          if (!why && clip.length + 1e-9 < out.length) why = 'clip shorter than pattern';
-        }
-        if (why) {
-          const edited = clip && this.userEdited.has(clip.id);
-          // BY DESIGN: "up to date" compares the pattern with what Write put there (clip memory),
-          // never the clip's content; after a hand edit it may still say up to date.
-          this.fail(edited ? 'info.uptodateAfterUserEdit' : clip && this.silentlyReplaced.has(clip.id) ? 'uptodate.silentReplace' : 'uptodate.false', why);
-        }
-      }
-    }
+    // No outline on Write only while the selected clip is the one being written
+    if (!dev.clipMode || this.deviceTasksPending()) return;
+    let waiting = true;
+    this.safe('clipWaiting', () => { waiting = this.api.clipWaiting(); });
+    const h = this.live.highlighted;
+    if (waiting || !h || h[0] !== 0) return;
+    const clip = this.clipAt(0, h[1]);
+    if (clip?.id === this.api.liveClip()) return;
+    this.fail(this.silent ? 'info.silentReplace' : 'look.notOutlined', `slot ${h[1]} holds ${clip?.id}, writing ${this.api.liveClip()}`);
   }
 
   checkQuiet() {
@@ -484,9 +487,12 @@ export class World {
   kitChange(label: string, mutate: () => void) {
     // the load window ends on the first mapping that finds filled pads, or after 10 s
     // (a restore settling in the same moment maps saved data its own way: see list())
-    const windowClosed = this.dev.ready && !this.api.inLoadWindow() && !this.deviceTasksPendingOfKind() && this.clock.now - this.lastRecallEnd >= 200;
+    // (a note moved by hand takes its pad's name when it is saved, 250 ms later: the names below
+    // are only known once that is done)
+    const windowClosed = this.dev.ready && !this.api.inLoadWindow() && !this.deviceTasksPendingOfKind() && this.clock.now - this.lastRecallEnd >= 200 && this.clock.now - this.lastHandNote > 250;
     const keyBefore = this.padKey();
     const states = this.dev.states.map((s: any) => ({ ...s }));
+    this.heldWith.add(this.heldKey(keyBefore, states));
     this.safe(label, mutate);
     this.adv(200); // settle Task (150 ms)
     if (!windowClosed || this.dead) return;
@@ -494,13 +500,21 @@ export class World {
     const pads = this.pads();
     const got = this.dev.states.map((s: any) => s.note);
     let exp = states.map((s: any) => s.note);
-    if (keyAfter !== keyBefore && pads.length && this.live.rack()) {
+    // Notes the device already held with these very pads stay (Undo of a kit swap).
+    const heldBefore = this.heldWith.has(this.heldKey(keyAfter, states)) && JSON.stringify(got) === JSON.stringify(exp);
+    this.heldWith.add(this.heldKey(keyAfter, this.dev.states));
+    if (!heldBefore && keyAfter !== keyBefore && pads.length && this.live.rack()) {
       exp = this.api.mapNotesToPads(states, pads.map((p) => ({ ...p, id: 0 })), 'change').map((s: any) => s.note);
     }
     if (JSON.stringify(got) !== JSON.stringify(exp)) {
       this.fail('automap.afterWindow', `${label}: notes ${got} expected ${exp}`);
     }
     if (keyAfter !== keyBefore) this.handNote = false;
+  }
+  lastHandNote = -1e9;
+  heldWith = new Set<string>();
+  heldKey(pads: string, states: any[]) {
+    return `${pads.split('|').slice(1).join('|')}|${states.map((x) => `${x.name}:${x.note}:${x.isRest}`).join('|')}`;
   }
   deviceTasksPendingOfKind() {
     return false;
@@ -512,6 +526,7 @@ export class World {
   }
 
   applyRecall(r: Recall, setLoad: boolean) {
+    if (setLoad && this.inst) this.adv(1000); // saving and reopening a Set takes longer than the device's 50 ms settle
     let data: unknown[] | null = null;
     if (r.data === 'current') data = this.api.serialize();
     else if (r.data !== 'none') data = r.data.slice();
@@ -523,15 +538,18 @@ export class World {
         this.safe('notifydeleted (reopen)', () => oldInst.d.g.notifydeleted());
         oldInst.deleted = true;
         this.checkDeleted(oldInst, 'reopen');
+        this.history = []; // opening a Set empties Live's Undo
+        this.idsBefore = new Map();
         // Live gives every clip a new id in a reopened Set
         for (const t of this.live.slots) for (const c of t) if (c) {
           const oldId = c.id;
           c.id = this.live.nextClipId++;
-          // The reopened Set knows the Writes only if its saved data does (data saved now); data
-          // saved at another time has no memory of them, so those notes are the user's now.
-          const ids = r.data === 'current' ? this.deviceIds.get(oldId) : undefined;
-          if (ids) this.deviceIds.set(c.id, ids);
-          if (this.userEdited.has(oldId)) this.userEdited.add(c.id);
+          // The reopened Set knows the device's notes only if its saved data does (data saved
+          // now). Otherwise they are the user's, unless the data's record fits them exactly.
+          const ids = this.deviceNotes.get(oldId);
+          if (ids) this.deviceNotes.set(c.id, r.data === 'current' ? ids : this.savedShapes(data, c, ids));
+          if (ids) this.idsBefore.set(c.id, ids);
+          this.forgot.add(c.id);
           if (this.userLengthened.has(oldId)) this.userLengthened.add(c.id);
         }
       }
@@ -539,6 +557,13 @@ export class World {
       else if (r.order.includes('R')) this.live.devices = this.live.devices.filter((x) => x.kind !== 'rack');
       this.inst = this.newInstance();
       this.raw = Array(8).fill(0);
+    }
+    // Data that comes while the Set still loads is the Set's own, its clip record included.
+    if (!setLoad && data && this.g.loading()) {
+      for (const c of this.live.slots.flat()) {
+        const ids = c && this.idsBefore.get(c.id);
+        if (c && ids) this.deviceNotes.set(c.id, new Map([...this.savedShapes(data, c, ids), ...(this.deviceNotes.get(c.id) ?? [])]));
+      }
     }
     const savedStates = data ? (this.api.deserialize(data).states as any[] | undefined) : undefined;
     const savedMapped = data ? this.api.deserialize(data).notesMapped : false;
@@ -627,7 +652,7 @@ export class World {
   checkDeleted(inst: Inst, when: string) {
     const liveTasks = inst.tasks.filter((t) => t.live);
     if (liveTasks.length) {
-      const names = liveTasks.map((t) => (t.fn === inst.d.g.writeNow ? 'writeNow' : t.fn === inst.d.g.showRollsNow ? 'showRollsNow' : t.fn === inst.d.g.finishLegacyRolls ? 'finishLegacyRolls' : 'other'));
+      const names = liveTasks.map((t) => (t.fn === inst.d.g.showRollsNow ? 'showRollsNow' : t.fn === inst.d.g.finishLegacyRolls ? 'finishLegacyRolls' : 'other'));
       this.fail('delete.taskLive', `${when}: ${names.join(',')} still scheduled after notifydeleted`);
     }
     const obs = this.live.observers.filter((o) => (o.callback as any).__inst === inst);
@@ -637,6 +662,8 @@ export class World {
   // ------------------------------------------------------------ apply ------------------
   apply(e: Ev) {
     const L = this.live;
+    const clips = L.snapshot();
+    if (e.t !== 'undo' && clips !== this.history[this.history.length - 1]?.clips) this.history.push({ clips, lengthened: [...this.userLengthened] });
     const clip0 = (s: number) => this.clipAt(0, s);
     switch (e.t) {
       case 'adv': this.adv(e.ms); break;
@@ -685,18 +712,21 @@ export class World {
           notes: [36, 38, 60].map((p, k) => ({ pitch: p, start_time: k * 0.5, duration: 0.25, velocity: 90, note_id: L.nextNoteId++ })),
         };
         if (e.notify) this.safe('replace clip', () => L.fire('has_clip'));
-        else this.silentlyReplaced.add(L.slots[0][e.slot]!.id);
+        else this.silent = true;
         break;
       }
       case 'rename': { const c = clip0(e.slot); if (c) c.name = e.name; break; }
       case 'uadd': {
         const c = clip0(e.slot);
-        if (c) { c.notes.push({ note_id: L.nextNoteId++, pitch: e.pitch, start_time: e.time + c.start_marker, duration: 0.2, velocity: 77 }); this.userEdited.add(c.id); }
+        if (!c) break;
+        const owned = new Set(c.notes.filter((n) => this.own(c.id, n)).map((n) => n.note_id));
+        L.addNotes(c, [{ pitch: e.pitch, start_time: e.time + c.start_marker, duration: 0.2, velocity: 77 }]);
+        for (const n of c.notes) if (owned.has(n.note_id)) this.deviceNotes.get(c.id)!.set(n.note_id, noteShape(n)); // one it cut short is still the device's
         break;
       }
       case 'udel': {
         const c = clip0(e.slot);
-        if (c && c.notes.length) { c.notes.splice(e.k % c.notes.length, 1); this.userEdited.add(c.id); }
+        if (c && c.notes.length) c.notes.splice(e.k % c.notes.length, 1);
         break;
       }
       case 'umove': {
@@ -704,11 +734,24 @@ export class World {
         if (c && c.notes.length) {
           const n = c.notes[e.k % c.notes.length];
           n.start_time = Math.max(0, n.start_time + e.dt); // Live keeps the note id
-          this.deviceIds.get(c.id)?.delete(n.note_id); // moved by hand: the user's now
-          this.userEdited.add(c.id);
         }
         break;
       }
+      case 'uvel': {
+        const c = clip0(e.slot);
+        if (c && c.notes.length) c.notes[e.k % c.notes.length].velocity = e.v;
+        break;
+      }
+      case 'undo': {
+        const back = this.history[this.history.length - e.n];
+        const sameScenes = back && JSON.parse(back.clips)[0].length === L.slots[0].length;
+        if (!sameScenes) break;
+        this.history = this.history.slice(0, -e.n);
+        this.userLengthened = new Set(back.lengthened);
+        this.safe('undo', () => L.undoTo(back.clips));
+        return;
+      }
+      case 'knob': this.safe(e.name, () => this.g[e.name](e.v)); break;
       case 'ulen': {
         const c = clip0(e.slot);
         if (c) {
@@ -726,7 +769,6 @@ export class World {
           if (c.start_marker + s < c.end_marker) {
             c.start_marker += s;
             c.length = Math.max(c.loop_end, c.end_marker) - c.start_marker;
-            if (s) this.userEdited.add(c.id); // the pattern now sits elsewhere from the start marker
           }
         }
         break;
@@ -735,7 +777,7 @@ export class World {
       case 'rate': this.safe('rate', () => this.g.rate(e.v)); break;
       case 'seed': this.safe('seed', () => this.g.seed(e.v)); break;
       case 'lock': this.safe('seeded', () => this.g.seeded(e.v)); break;
-      case 'note': this.safe('statenote', () => this.g.statenote(e.i, e.v)); this.handNote = true; break;
+      case 'note': this.safe('statenote', () => this.g.statenote(e.i, e.v)); this.handNote = true; this.lastHandNote = this.clock.now; break;
       case 'nstates': this.safe('numstates', () => this.g.numstates(e.v)); break;
       case 'sname': this.safe('statename', () => this.g.statename(e.i, ...String(e.name).split(' '))); break;
       case 'rack': this.kitChange('swap kit', () => { L.swapKit(KITS[e.kit], 10 + this.rackIds++); }); break;
@@ -814,7 +856,7 @@ export class World {
 
 function serializeMemoryLength(slots: Record<string, any>) {
   let n = 1;
-  for (const k of Object.keys(slots)) n += 6 + slots[k].notes.length * 2;
+  for (const k of Object.keys(slots)) n += 7 + slots[k].notes.length * 4;
   return n;
 }
 
@@ -909,18 +951,18 @@ describe.skipIf(!!process.env.FUZZ_NO_SUITE)('Seed Runner fuzz (seeded, determin
     'no exception escapes a handler': ['exception', 'serialize.exception', 'harness'],
     'roll values stay in range': ['roll.range'],
     'auto-map keeps saved notes during load and maps by name after': ['automap.loadKeeps'],
-    'Write touches only its own notes and the target clip': ['write.clipOff', 'write.otherClip', 'write.noClip', 'write.missingNote', 'write.removedForeign', 'write.shrankUserClip'],
+    'Write touches only its own notes and the target clip': ['write.clipOff', 'write.otherClip', 'write.noClip', 'write.missingNote', 'write.touchedForeign', 'write.unmapped', 'write.shrankUserClip'],
     'serialize round-trips; damaged clip memory keeps the drums': ['serialize.roundTrip', 'serialize.atomNames', 'serialize.damagedMemory'],
     'nothing is left observing after notifydeleted': ['delete.observer'],
     'a slider value that arrives after old data wins over a queued conversion': ['roll.value'],
     'a restore while an old preset still converts gives the right roll': ['roll.valueOverlap'],
     'data restored after loaded() is mapped like a load': ['automap.lateDataUnmapped', 'automap.afterWindow'],
-    'clip memory survives a preset recall, a rename and a moved scene': ['write.staleDeviceNote', 'uptodate.false'],
-    'a clip replaced in place no longer looks up to date': ['uptodate.silentReplace'],
+    'the device takes out its own older notes, also after Undo, a preset recall, a rename or a moved scene': ['write.staleDeviceNote'],
+    'Write is outlined unless the selected clip is the one being written': ['look.notOutlined'],
     'no roll or Write Task runs after notifydeleted': ['delete.taskLive', 'delete.ranAfter'],
   };
-  // Not asserted (by design), printed with FUZZ_VERBOSE=1: info.uptodateAfterUserEdit ("up to
-  // date" compares the pattern, not the clip's notes), info.numberLikeName (pre-v0.2: pattr may
+  // Not asserted (by design), printed with FUZZ_VERBOSE=1: info.silentReplace (a clip put over
+  // another with no callback from Live: seen at the next change), info.numberLikeName (pre-v0.2: pattr may
   // retype a drum named "1.50"), automap.recallOnEmptyPads (a recall maps by name; a drum whose
   // name matches no pad keeps its note).
   const hits = (cls: string[]) => Object.fromEntries(Object.entries(report).filter(([c]) => cls.includes(c)).map(([c, r]) => [c, `${r.count}x, e.g. seed ${r.seed}: ${r.detail}`]));

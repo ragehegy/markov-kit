@@ -302,7 +302,7 @@ Click-by-click version of all of §6: [UI_WALKTHROUGH.md](UI_WALKTHROUGH.md).
 | `live.button` | Regenerate | | | `[t b] -> [message regenerate]` |
 | `live.toggle` | Seeded | 0/1 | 1 | `[prepend seeded]` |
 | `live.toggle` | Auto Regen | 0/1 | 0 | `[prepend autoregen]` |
-| `live.numbox` | States | int 2..8 | 5 | `[prepend numstates]` |
+| `live.numbox` | States (hidden; the Map tab's Notes box sends `numstates`) | int 2..8 | 5 | `[prepend statesparam]` |
 | `live.numbox` | Start | int 1..8 | 1 | `[prepend start]` |
 | `live.menu` | Rate | items `1/4 1/8 1/16 1/32` | 2 | `[prepend ratemenu]` |
 | `live.numbox` | Velocity | int 1..127 | 100 | `[prepend velocity]` |
@@ -444,6 +444,7 @@ would arrive. Workaround if seen: type spaces instead of commas.
 | `density f`, `stickiness f` | -1..1 | macros |
 | `velocity n`, `gate f`, `rate 4/8/16/32`, `ratemenu 0..3` | | playback |
 | `numstates n` | 2..16 (UI 8) | add/remove states at the end, matrix grows/shrinks like the prototype |
+| `statesparam n` | 2..8 | the hidden States parameter (automation, MIDI mapping, presets); acts like `numstates` when its value changes |
 | `statename i name`, `statenote i n` (-1 = silent), `staterest i 0/1` | 0-based i | state table (one rest state max) |
 | `cell r c v`, `normalize`, `normalizerow r` | | matrix |
 | `rollchance slot f`, `rollcount n`, `rolloffset f`, `rollvel f` | | roll layer |

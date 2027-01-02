@@ -15,6 +15,7 @@ describe('build-presets', () => {
   it('lists the automatable parameters in the order Live stores them', () => {
     const names = defs.map((d: { name: string }) => d.name);
     expect(names).toEqual([...names].sort());
+    expect(names.every(Boolean)).toBe(true); // the note boxes on the Map tab are no parameters
     expect(names).toContain('Clip');
     expect(names).toContain('Write');
     expect(names).not.toContain('markovdata');

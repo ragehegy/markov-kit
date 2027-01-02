@@ -19,7 +19,7 @@ clips.
 
 ## Automation
 
-Every knob, button and box in the Generate and Feel columns, and on the Rolls and Map tabs,
+Every knob, button and box in the Generate and Feel columns, and on the Map tab,
 is a Live parameter, under the name it shows on the device (see [Controls](CONTROLS.md)):
 
 - **Draw automation:** right-click a control > **Show Automation**, or pick it in the
@@ -46,11 +46,15 @@ with the Set but can't be automated. Neither can Pattern, Edit, Follow Rack and 
 
 1. Turn on **Clip**. The device goes silent; the pattern stays as it is.
 2. In Session View, select an empty slot on Seed Runner's track (or a clip there).
-3. Press **Write**. An empty slot gets a new clip named after the seed, for example
-   "Runner 1234". A clip that's already there keeps its other notes; only Seed Runner's notes
-   are replaced. **Undo** takes it back.
-4. Change the pattern (**New**, the knobs, the editor) and press **Write** again to update
-   the clip. Write has an orange outline while the selected clip doesn't hold the pattern yet.
+3. Press **Write** once. An empty slot gets a new clip named after the seed, for example
+   "Runner 1234". A clip that's already there keeps all your notes; Seed Runner adds its own.
+4. Change the pattern (**New**, the knobs, the editor). Each change goes into the clip by
+   itself, also while it plays. With **Auto** off, edits go in when you press **Apply**.
+5. To write into another clip, select it and press **Write** again. The first clip keeps its
+   notes.
+
+**Undo** takes a write back. Notes you move or edit by hand are yours: the device doesn't touch
+them again. [Controls](CONTROLS.md#generate) has every detail.
 
 Turn **Clip** off to hear the device play again (stop the clip first, or you hear both).
 

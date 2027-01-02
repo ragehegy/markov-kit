@@ -1,8 +1,8 @@
 # Recipes
 
 Starting points for common grooves. Each starts from **Reset** (factory state, seed 1234,
-16 steps at 1/16). Rules and roll sliders are in the editor (**Edit**), on the **Rules** and
-**Rolls** tabs. The example patterns below are what the device plays with seed 1234, written
+16 steps at 1/16). Rules and rolls are in the editor (**Edit**), on the **Rules** and
+**Map** tabs. The example patterns below are what the device plays with seed 1234, written
 one character per step: `x` = hit, `r` = hit with roll hits, `.` = another note or a rest.
 Try **New** for variations with the same feel.
 
@@ -98,7 +98,7 @@ Perc  ..x.............
 
 ## Snare drags
 
-In the **Rolls** tab: the **Snare** slider to `60 %`, **Hits** to `2`. Some snare hits get two
+On the **Map** tab: **Roll %** on the **Snare** row to `60`, **Hits** to `2`. Some snare hits get two
 quick extra hits after them (`r`). Which notes play doesn't change.
 
 ```

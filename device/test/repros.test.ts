@@ -53,7 +53,7 @@ describe('repros', () => {
     expect(live.slots[0][0]!.notes.filter((n) => n.start_time >= out.length).length).toBe(0);
   });
 
-  it('R4 a preset saved in another Set brings that Set\'s clip memory: "up to date" for a clip it never wrote', () => {
+  it('R4 a preset saved in another Set brings that Set\'s record: the clip written here is still known', () => {
     const a = new FakeLive();
     const da = loadMaxJs({ globals: { LiveAPI: a.LiveAPI() } });
     da.g.loaded(); da.g.clipmode(1); da.g.steps(32); da.g.regenerate(); da.g.write(1);
@@ -64,14 +64,15 @@ describe('repros', () => {
     restore(db.g, preset);
     db.g.steps(32); db.g.regenerate();
     const clip = b.slots[0][0]!;
-    expect({ upToDate: !db.api.clipWaiting(), clipLength: clip.length }).toEqual({ upToDate: false, clipLength: 4 });
+    expect({ notes: clip.notes.length, clipLength: clip.length }).toEqual({ notes: db.api.clipNotes(db.api.getDev()).notes.length, clipLength: 8 });
   });
 
-  it('R5 after reopening, a scene inserted above makes another same-named clip look up to date', () => {
+  it('R5 after reopening, a scene inserted above does not mix up the records of same-named clips', () => {
     const live = new FakeLive();
     const d = loadMaxJs({ globals: { LiveAPI: live.LiveAPI() } });
     d.g.loaded(); d.g.clipmode(1);
     d.g.write(1); // slot 0: 16 steps
+    d.g.clipmode(0); d.g.clipmode(1);
     d.g.steps(32); d.g.regenerate(); live.select(0, 1); d.g.write(1); // slot 1: 32 steps, same name
     const saved = d.api.serialize();
     d.g.notifydeleted();
@@ -81,7 +82,7 @@ describe('repros', () => {
     for (const t of live.slots) t.splice(0, 0, null); // scene inserted at the top
     live.select(0, 1); // the 16-step clip now sits in slot 1
     expect(live.slots[0][1]!.length).toBe(4);
-    expect(r.api.clipWaiting()).toBe(true); // it does not hold the 32-step pattern
+    expect(r.api.clipMemory()['1'].length).toBe(4); // not the 32-step pattern's record
   });
 
   it('R6 DnB groove recalled on a running device next to a 505 kit stays on empty pads', () => {
