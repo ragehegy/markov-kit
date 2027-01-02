@@ -490,6 +490,7 @@ class World {
     const windowClosed = this.dev.ready && !this.api.inLoadWindow() && !this.deviceTasksPendingOfKind() && this.clock.now - this.lastRecallEnd >= 200;
     const keyBefore = this.padKey();
     const states = this.dev.states.map((s: any) => ({ ...s }));
+    this.heldWith.add(this.heldKey(keyBefore, states));
     this.safe(label, mutate);
     this.adv(200); // settle Task (150 ms)
     if (!windowClosed || this.dead) return;
@@ -497,13 +498,20 @@ class World {
     const pads = this.pads();
     const got = this.dev.states.map((s: any) => s.note);
     let exp = states.map((s: any) => s.note);
-    if (keyAfter !== keyBefore && pads.length && this.live.rack()) {
+    // Notes the device already held with these very pads stay (Undo of a kit swap).
+    const heldBefore = this.heldWith.has(this.heldKey(keyAfter, states)) && JSON.stringify(got) === JSON.stringify(exp);
+    this.heldWith.add(this.heldKey(keyAfter, this.dev.states));
+    if (!heldBefore && keyAfter !== keyBefore && pads.length && this.live.rack()) {
       exp = this.api.mapNotesToPads(states, pads.map((p) => ({ ...p, id: 0 })), 'change').map((s: any) => s.note);
     }
     if (JSON.stringify(got) !== JSON.stringify(exp)) {
       this.fail('automap.afterWindow', `${label}: notes ${got} expected ${exp}`);
     }
     if (keyAfter !== keyBefore) this.handNote = false;
+  }
+  heldWith = new Set<string>();
+  heldKey(pads: string, states: any[]) {
+    return `${pads.split('|').slice(1).join('|')}|${states.map((x) => `${x.name}:${x.note}:${x.isRest}`).join('|')}`;
   }
   deviceTasksPendingOfKind() {
     return false;

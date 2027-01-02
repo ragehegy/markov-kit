@@ -782,18 +782,19 @@ function storeWhenRested() {
 var HELD_MAX = 500;
 var heldNotes = { size: 0, by: {} }; // what became of each set of notes with each kit, see mapRestored
 
-/** The notes and their names, with the kit they are mapped to. */
+/** The notes and their names, with the pads they are mapped to (not the Rack's id: Undo may change it). */
 function notesKey() {
   var notes = dev.states.map(function (s) { return s.name + ":" + s.note + ":" + (s.isRest ? 1 : 0); });
-  return [dev.notesMapped ? 1 : 0].concat(notes, kit.signature).join("|");
+  return [dev.notesMapped ? 1 : 0].concat(notes, kit.signature.split("|").slice(1)).join("|");
 }
 
 /** Pure: the list with one more entry; it starts again when full. */
 function withHeld(held, key, what) {
-  var full = held.size >= HELD_MAX;
+  var known = held.by[key] !== undefined;
+  var full = !known && held.size >= HELD_MAX;
   var by = full ? {} : withChanges(held.by, {});
   by[key] = what;
-  return { size: full ? 1 : held.size + 1, by: by };
+  return { size: full ? 1 : known ? held.size : held.size + 1, by: by };
 }
 
 // ---------------------------------------------------------------------------
@@ -1545,7 +1546,11 @@ function padSignature(rackId, pads) {
  * are set up, whenever it does so) maps nothing. Afterwards the notes count as mapped, and
  * each filled pad's name is watched (a new sample on a pad renames it).
  */
-function automap(mode, restored) {
+/**
+ * cause: "restored" = saved data came in, "kit" = the Rack or its pads changed. In both, notes
+ * the device already held with these pads stay (an Undo); only the first maps without saving.
+ */
+function automap(mode, cause) {
   if (!kit.rackId || !followRackOn()) return;
   var pads = readPads(kit.rackId);
   var signature = padSignature(kit.rackId, pads);
@@ -1557,7 +1562,7 @@ function automap(mode, restored) {
   if (!pads.length) return;
   closeLoadWindow(); // pads found and mapped: loading is over
   var key = notesKey();
-  var before = restored ? heldNotes.by[key] : "";
+  var before = cause ? heldNotes.by[key] : "";
   setDev({ unmatched: unmatchedNotes(dev.states, pads) });
   if (before === "kept") return sendMapView();
   var mapped = mapNotesToPads(dev.states, pads, mode);
@@ -1568,7 +1573,7 @@ function automap(mode, restored) {
   heldNotes = withHeld(heldNotes, key, changed ? "mapped" : "kept");
   if (!changed) return sendMapView();
   setDev({ states: states, rules: renamed.rules, notesMapped: true });
-  if (before !== "mapped") store(); // notes don't change the sequence
+  if (cause !== "restored" || before !== "mapped") store(); // notes don't change the sequence
   refreshUI();
 }
 
@@ -1598,7 +1603,7 @@ function unwatch(list) {
   return [];
 }
 
-function padsChanged() { automap("change"); }
+function padsChanged() { automap("change", "kit"); }
 
 function watchPadNames(pads) {
   kit.padWatchers = unwatch(kit.padWatchers);
@@ -1619,7 +1624,7 @@ function devicesChanged() {
   kit.rackId = rackId;
   kit.signature = "";
   watchRack();
-  automap("change");
+  automap("change", "kit");
 }
 
 /** Stops every observer and wait (the device was deleted). */
@@ -1663,7 +1668,7 @@ function mapRestored() {
   if (!dev.ready || !kit.rackId || typeof LiveAPI === "undefined") return;
   afterKitSettles("restore", function () {
     kit.signature = "";
-    automap(dev.notesMapped ? "load" : "change", true);
+    automap(dev.notesMapped ? "load" : "change", "restored");
   });
 }
 

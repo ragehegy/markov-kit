@@ -106,6 +106,55 @@ describe('Undo with a Drum Rack', () => {
   });
 });
 
+describe('Undo of a kit swap', () => {
+  it('leaves the notes set by hand for the kit that comes back, whatever comes first', () => {
+    for (const dataFirst of [true, false]) {
+      const live = new FakeLive().withRack(KIT);
+      const d = setup(live);
+      d.g.statenote(0, 45); // an empty pad, by hand
+      d.tasks.flush();
+      const before = d.stored().pop()!;
+      live.swapKit(OTHER_KIT, 9);
+      d.tasks.flush();
+      expect(d.kick()).toBe(48);
+      const saves = d.stored().length;
+      const data = () => { d.g.inlet = 1; d.g.list(...before); d.g.inlet = 0; };
+      if (dataFirst) data();
+      live.swapKit(KIT, 12); // Live may give the kit another id
+      if (!dataFirst) data();
+      d.tasks.flush();
+      expect(d.kick(), String(dataFirst)).toBe(45);
+      expect(d.stored().length, String(dataFirst)).toBe(saves);
+    }
+  });
+
+  it('turning Follow Rack on again still maps notes set by hand', () => {
+    const d = setup(new FakeLive().withRack(KIT));
+    d.g.followrack(0);
+    d.g.statenote(0, 45);
+    d.tasks.flush();
+    d.g.followrack(1);
+    d.tasks.flush();
+    expect(d.kick()).toBe(36);
+  });
+});
+
+describe('a long session', () => {
+  it('saving the same notes many times does not forget what Undo needs', () => {
+    const d = setup(new FakeLive().withRack(KIT));
+    d.g.statenote(0, 45);
+    d.tasks.flush();
+    const old = d.stored().pop()!;
+    d.g.statenote(0, 46);
+    for (let i = 0; i < 1200; i += 1) {
+      d.g.setrow(0, 1 + (i % 7), 1, 1, 1, 1); // a chance edit: the notes stay
+      d.tasks.flush();
+    }
+    d.restore(old);
+    expect(d.kick()).toBe(45);
+  });
+});
+
 describe('Undo of a removed note', () => {
   it('brings it back and saves nothing, also when Live sends the Notes count first', () => {
     for (const countFirst of [true, false]) {
