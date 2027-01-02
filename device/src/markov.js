@@ -514,7 +514,8 @@ function defaultDev() {
     steps: 16,
     seed: 1234,
     seeded: true,
-    startIndex: 0,
+    startSlot: 0, // the Start parameter: a slot
+    startIndex: 0, // its row (see withSlots)
     density: 0,
     stickiness: 0,
     velocity: 100,
@@ -525,7 +526,9 @@ function defaultDev() {
     followRack: true, // auto-map from the Drum Rack (the Follow Rack switch, saved by it)
     unmatched: [], // notes that found no pad by name in the last mapping (their Note shows dim)
     autoRegen: false,
-    rollChance: filled(LIMITS.maxStates, 0),
+    slots: identitySlots(), // per row: which Roll parameter is this note's (saved with the notes)
+    rollParams: filled(LIMITS.maxStates, 0), // the Roll parameters, by slot
+    rollChance: filled(LIMITS.maxStates, 0), // the same by row (see withSlots)
     roll: { count: 1, offset: 0.5, velScale: 0.55 },
     // derived
     sequence: [],
@@ -585,6 +588,30 @@ function restIndexOf(states) {
   return -1;
 }
 
+function identitySlots() {
+  return filled(LIMITS.maxStates, 0).map(function (_, i) { return i; });
+}
+
+/**
+ * Pure: `changes` with the rolls and the start row that follow from them. The Roll and Start
+ * parameters belong to a note, not to a row: when a note is removed, the others keep their own
+ * parameters and only dev.slots changes. Moving the values instead would be a Live Undo step
+ * per knob, and until the last of them is undone the rolls would sit on the wrong notes.
+ */
+function withSlots(changes) {
+  var d = withChanges(dev, changes);
+  return withChanges(changes, {
+    rollChance: d.slots.map(function (slot) { return d.rollParams[slot]; }),
+    startIndex: startRow(d)
+  });
+}
+
+/** Pure: the row Start stands for. Where its note was removed, the first note starts. */
+function startRow(d) {
+  var row = d.slots.indexOf(d.startSlot);
+  return row >= d.states.length && d.startSlot < d.states.length ? 0 : row;
+}
+
 /** Full regeneration from current params. `seedOverride` used by unseeded mode. */
 function regenerateWith(seed) {
   var eff = effectiveMatrix(dev.matrix, dev.density, dev.stickiness, restIndexOf(dev.states));
@@ -642,7 +669,9 @@ function serialize() {
     else out = out.concat([r.state, 1, r.multiplier, r.steps.length], r.steps);
   }
   out.push(dev.notesMapped ? 1 : 0); // added in v0.2.0; older data ends before it
-  return out.concat(serializeClipMemory(clipOut.slots)); // v0.2.0: what Write put in each slot
+  out = out.concat(serializeClipMemory(clipOut.slots)); // v0.2.0: what Write put in each slot
+  // Only after a removal, so other data stays as v0.2 wrote it.
+  return dev.slots.join() === identitySlots().join() ? out : out.concat(dev.slots);
 }
 
 /**
@@ -738,10 +767,18 @@ function deserialize(list) {
     var legacy = p >= list.length;
     var mapped = legacy ? true : toInt(next(), 0) === 1;
     var memory = p < list.length ? readClipMemory(next) : {};
-    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped, legacy: legacy, clipMemory: memory };
+    return { ok: true, states: enforceOneRest(states), matrix: matrix, rules: rules, notesMapped: mapped, legacy: legacy, clipMemory: memory, slots: readSlots(list.slice(p)) };
   } catch (e) {
     return { ok: false, error: e.message };
   }
+}
+
+/** Pure: the slots at the end of the saved data, or the plain order if there are none or they are bad. */
+function readSlots(items) {
+  var plain = identitySlots();
+  var slots = items.map(function (v) { return toInt(v, -1); });
+  var sorted = slots.slice().sort(function (a, b) { return a - b; });
+  return sorted.join() === plain.join() ? slots : plain;
 }
 
 function enforceOneRest(states) {
@@ -917,7 +954,7 @@ var PAGE_NAMES = ["chance", "rules", "map"];
 var PAGE_VARNAMES = [
   /^(cell_\d+_\d+|chance_view|chance_mode|chance_copy|chance_paste|face_chance_\w+)$/,
   /^(rules_view|rule_n|rule_k)$/,
-  /^((name|note|rest)_\d+|map_view|face_map_\w+|version_label|start_name)$/
+  /^((name|note|rest)_\d+|map_view|face_map_\w+|note_count|version_label|start_name)$/
 ];
 var PAGE_LONGNAMES = [
   ["Normalize", "Chance Mode"],
@@ -974,7 +1011,7 @@ function deviceWidth() {
 var MAP_TOP = 36; // MAP_TOP in ui-layout.mjs (a test keeps them equal)
 var MAP_AREA = 106;
 var MAP_ROW_MAX = 20;
-var MAP_FIELD_MAX = 16;
+var MAP_FIELD_MAX = 13; // the height Max gives a number box; the name text sits at the top of its box
 
 function mapRowHeight(notes) {
   return Math.min(MAP_ROW_MAX, Math.floor(MAP_AREA / notes));
@@ -1019,7 +1056,7 @@ function applyVisibility() {
       setHidden(o.obj, !dev.showPattern);
       continue;
     }
-    var s = o.slot;
+    var s = o.isRoll ? dev.slots.indexOf(o.slot) : o.slot; // a Roll knob sits in its note's row
     var restRoll = s >= 0 && s < n && dev.states[s].isRest && o.isRoll; // the rest never rolls
     setHidden(o.obj, !dev.showEdit || (o.page >= 0 && o.page !== dev.page) || (s >= 0 && s >= n) || restRoll || hiddenByState(o.obj.varname || ""));
     slideEditor(o.obj, PAGE_NAMES[o.page] === "map" ? s : -1);
@@ -1283,8 +1320,8 @@ function refreshUI() {
     }
   }
   uiSet("version_label", "v" + VERSION);
-  var drumsBox = findLive("States");
-  if (drumsBox) drumsBox.message("set", n); // follow the drum list; "set" doesn't output
+  // Follow the note list. Not the "States" parameter: Live would count that as a new Undo step.
+  uiSet("note_count", n);
   applyVisibility();
   applyStates();
   applyClipUI();
@@ -1495,7 +1532,7 @@ var KIT_SETTLE_MS = 150; // a kit load fires many changes; map once they settle
 // keeps its saved notes (the Rack, its pads or the data can arrive late in a heavy Set). It
 // closes on that mapping; the timeout is only a backstop.
 var LOAD_WINDOW_MS = 10000;
-var kit = { rackId: 0, signature: "", loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
+var kit = { trackId: 0, rackId: 0, signature: "", pads: [], loadWindow: false, windowTask: null, watchers: [], rackWatchers: [], padWatchers: [], settling: false, pending: {} };
 
 function liveApi(path) { return new LiveAPI(path); }
 
@@ -1545,8 +1582,6 @@ function padSignature(rackId, pads) {
  * no change. A change that leaves the pads as they were (Live calling back while observers
  * are set up, whenever it does so) maps nothing. Afterwards the notes count as mapped, and
  * each filled pad's name is watched (a new sample on a pad renames it).
- */
-/**
  * cause: "restored" = saved data came in, "kit" = the Rack or its pads changed. In both, notes
  * the device already held with these pads stay (an Undo); only the first maps without saving.
  */
@@ -1558,6 +1593,7 @@ function automap(mode, cause) {
   // In the load window a mapped device keeps its saved notes; after it, a kit change maps by name.
   if (mode === "change" && kit.loadWindow && dev.notesMapped) mode = "load";
   kit.signature = signature;
+  kit.pads = pads;
   watchPadNames(pads);
   if (!pads.length) return;
   closeLoadWindow(); // pads found and mapped: loading is over
@@ -1667,16 +1703,34 @@ function loading() {
 function mapRestored() {
   if (!dev.ready || !kit.rackId || typeof LiveAPI === "undefined") return;
   afterKitSettles("restore", function () {
+    // The pads are watched, so they are as last read. Reading all 128 again stops Live for a moment.
+    if (kit.signature && followRackOn() && heldNotes.by[notesKey()] === "kept") {
+      setDev({ unmatched: unmatchedNotes(dev.states, kit.pads) });
+      return sendMapView();
+    }
     kit.signature = "";
     automap(dev.notesMapped ? "load" : "change", "restored");
   });
+}
+
+function trackId() { return Number(liveApi(THIS_TRACK).id); }
+
+/**
+ * Is this very kit read and watched already? Live reports the device as loaded again after
+ * every Undo and Redo: starting over would read the whole kit, map the restored notes again
+ * and save them, on top of the Undo history (see mapRestored).
+ */
+function alreadyFollowing() {
+  return kit.signature !== "" && kit.watchers.length > 0 && kit.trackId === trackId() && kit.rackId === findDrumRack();
 }
 
 /** On load: map from the Rack, keeping saved notes whose pads are filled, then watch. */
 function startAutomap() {
   if (typeof LiveAPI === "undefined") return; // not in Live (tests without a fake Live)
   try {
+    if (alreadyFollowing()) return;
     stopAutomap();
+    kit.trackId = trackId();
     kit.rackId = findDrumRack();
     kit.signature = "";
     openLoadWindow();
@@ -2587,6 +2641,7 @@ function applyClipUI() {
 /** From [live.thisdevice]: device fully loaded, live.* values restored. */
 function loaded() {
   setDev({ ready: true });
+  readStatesParam();
   retimeClock();
   regenerateWith(dev.seeded ? dev.seed : randomSeed());
   adoptRecords();
@@ -2606,7 +2661,8 @@ function init() {
   var keep = { ready: dev.ready, clipMode: dev.clipMode, tempo: dev.tempo, lastAbsStep: clockLastStep((CLOCK_RES * 4) / 16), lastTicks: dev.lastTicks, originTicks: dev.originTicks, playMs: dev.playMs, playAt: dev.playAt, playGapMs: dev.playGapMs, playLoopBeats: dev.playLoopBeats, frameBar: dev.frameBar, frameBarStart: dev.frameBarStart, frameBarTicks: dev.frameBarTicks, lastTickMs: dev.lastTickMs, lastEarly: dev.lastEarly, lastStepTicks: dev.lastStepTicks, lastLead: dev.lastLead, tickCount: dev.tickCount, page: dev.page, showPattern: dev.showPattern, showEdit: dev.showEdit };
   dev = withChanges(defaultDev(), keep);
   cancelLegacyRolls();
-  rollRaw = dev.rollChance.map(function (c) { return c * 100; }); // the sliders are set to these
+  freedSlots = {};
+  rollRaw = dev.rollParams.map(function (c) { return c * 100; }); // the sliders are set to these
   regenerateWith(dev.seed);
   store();
   retimeClock();
@@ -2682,7 +2738,7 @@ function steps(v) {
 
 /** 1-based from the UI. */
 function start(v) {
-  setDev({ startIndex: clamp(toInt(v, 1) - 1, 0, LIMITS.maxStates - 1) });
+  setDev(withSlots({ startSlot: clamp(toInt(v, 1) - 1, 0, LIMITS.maxStates - 1) }));
   paramsChanged();
 }
 
@@ -2786,9 +2842,34 @@ function normalizerow(r) {
 // ---- states -----------------------------------------------------------------
 
 function numstates(v) {
-  // While the device loads, the saved drum list (pattr) is the truth: the Drums control
-  // is restored separately and in no fixed order, and a stale value would drop drums.
-  // refreshUI() shows the list's length on the control once it's loaded.
+  setNoteCount(v);
+}
+
+var RESTORE_MS = 500; // controls that come with a preset or an Undo arrive within this
+var restoredAt = 0;
+var statesParam = null; // the "States" parameter's value as Live last sent it
+
+/**
+ * statesparam <n>: the hidden "States" parameter (automation, MIDI mapping, presets). It is not
+ * told when a note is removed or an Undo brings one back (see refreshUI), so its value can be
+ * an old one: only a change counts, and never one that came with saved data.
+ */
+function statesparam(v) {
+  var n = toInt(v, -1);
+  var changed = statesParam !== null && n !== statesParam;
+  statesParam = n;
+  if (changed && dev.ready && new Date().getTime() - restoredAt > RESTORE_MS) setNoteCount(n);
+}
+
+/** What the "States" parameter holds once the device is loaded, if Live never sent it. */
+function readStatesParam() {
+  var param = findLive("States");
+  if (statesParam === null && param && param.getvalueof) statesParam = toInt(param.getvalueof(), -1);
+}
+
+function setNoteCount(v) {
+  // While the device loads, the saved note list (pattr) is the truth: a stale count would
+  // drop notes.
   if (!dev.ready) return;
   var target = clamp(toInt(v, dev.states.length), LIMITS.minStates, LIMITS.maxStates);
   var states = dev.states;
@@ -2802,10 +2883,39 @@ function numstates(v) {
     states = states.slice(0, states.length - 1);
   }
   if (states === dev.states) return;
-  setDev({ states: enforceOneRest(states), matrix: matrix });
+  var before = dev.states.length;
+  keepStart();
+  setDev(withSlots({ states: enforceOneRest(states), matrix: matrix }));
+  clearRolls(before, states.length);
   // old indices are invalid now: always regenerate (prototype behavior)
   storeWhenRested(); // an Undo may send the count just before the notes it belongs to
   regenerate();
+}
+
+/** Before the count changes: Start stays on its note, also where its own slot's note was removed. */
+function keepStart() {
+  if (dev.slots[dev.startIndex] === dev.startSlot) return;
+  setDev({ startSlot: dev.slots[dev.startIndex] });
+  var param = findLive("Start");
+  if (param) param.message("set", dev.startSlot + 1);
+}
+
+var freedSlots = {}; // slots whose note was removed: the knob still holds its roll
+
+/**
+ * An added note that gets a removed note's knob starts without a roll. A slot out of its plain
+ * place is a removed note's too (the Set was opened again since).
+ */
+function clearRolls(from, to) {
+  for (var row = from; row < to; row++) {
+    var slot = dev.slots[row];
+    if (slot === row && !freedSlots.hasOwnProperty(String(slot))) continue;
+    freedSlots = withoutKey(freedSlots, slot);
+    if (!dev.rollChance[row]) continue;
+    setDev(withSlots({ rollParams: replaceAt(dev.rollParams, slot, 0) }));
+    var knob = findLive("Roll " + (slot + 1));
+    if (knob) knob.message("float", 0);
+  }
 }
 
 function uniqueDefaultState(states) {
@@ -2866,17 +2976,18 @@ function staterest(i, v) {
 
 // ---- roll layer -------------------------------------------------------------
 
-/** rollchance <i> <0..100>: from the Roll controls (percent). */
+/** rollchance <i> <0..100>: from Roll control i (percent). */
 function rollchance(i, v) {
   i = toInt(i, -1);
   if (i < 0 || i >= LIMITS.maxStates) return;
   var raw = toNum(v, 0);
   var percent = legacyRollValue(i, raw);
   rollRaw = replaceAt(rollRaw, i, raw);
-  setDev({ rollChance: replaceAt(dev.rollChance, i, clamp(percent / 100, 0, 1)) });
+  setDev(withSlots({ rollParams: replaceAt(dev.rollParams, i, clamp(percent / 100, 0, 1)) }));
   recomputeRolls();
   var view = ui("map_view");
-  if (view) view.message("roll", i, rollPercent(i)); // only the knob: automation moves it often
+  var row = dev.slots.indexOf(i);
+  if (view) view.message("roll", row, rollPercent(row)); // only the knob: automation moves it often
   // Old data that converted nothing is still old: save it as new before a 1 % or less counts.
   if (dataLegacy && !legacyRolls && raw > 0 && raw <= 1) store();
 }
@@ -3401,8 +3512,9 @@ function list() {
     return;
   }
   cancelSoon(restBox); // an edit still waiting to be saved is undone with the rest
+  restoredAt = new Date().getTime();
   lastStored = args.join(" ");
-  setDev({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped });
+  setDev(withSlots({ states: res.states, matrix: res.matrix, rules: res.rules, ruleSel: 0, notesMapped: res.notesMapped, slots: res.slots }));
   // What Write put in this Set's clips belongs to the session: a preset, Hot-Swap or Undo on a
   // running device keeps it and ignores the preset's own (written to other clips, perhaps in
   // another Set). A Set's own data, the first to come or while it loads, brings its memory: that
@@ -3499,7 +3611,7 @@ function showRollsNow() {
 /** Old data restored: convert the slider values that came with it; later ones convert on arrival. */
 function convertLegacyRolls() {
   legacyRolls = true;
-  var chances = dev.rollChance.slice();
+  var chances = dev.rollParams.slice();
   for (var i = 0; i < chances.length; i++) {
     var percent = legacyPercent(rollRaw[i]);
     if (rollFresh[i] && percent !== rollRaw[i]) {
@@ -3507,7 +3619,7 @@ function convertLegacyRolls() {
       showRoll(i, percent);
     }
   }
-  setDev({ rollChance: chances });
+  setDev(withSlots({ rollParams: chances }));
   scheduleShowRolls();
 }
 
@@ -3559,7 +3671,7 @@ function cancelLegacyRolls() {
 function undoLegacyRolls() {
   cancelLegacyRolls();
   var chances = rollRaw.map(function (raw) { return clamp(raw / 100, 0, 1); });
-  setDev({ rollChance: chances }); // list() regenerates with them (the states may have changed)
+  setDev(withSlots({ rollParams: chances })); // list() regenerates with them (the states may have changed)
 }
 
 /** Closes the conversion; saves the data again (with the flag) if a value was converted. */
@@ -3631,10 +3743,10 @@ function nexttype(i) {
   var next = nextTypes(dev, row, before);
   var restMoved = next.rest !== restIndexOf(dev.states);
   var states = dev.states.map(function (s, k) { return s.isRest === (k === next.rest) ? s : withChanges(s, { isRest: k === next.rest }); });
-  setDev({ states: states, startIndex: next.start });
+  setDev(withSlots({ states: states, startSlot: dev.slots[next.start] }));
   typeMove = { row: row, before: before, states: dev.states, startIndex: dev.startIndex };
   var param = findLive("Start");
-  if (param) param.message("set", next.start + 1); // no output: the pattern is made below
+  if (param) param.message("set", dev.startSlot + 1); // no output: the pattern is made below
   if (restMoved) storeWhenRested();
   paramsChanged();
 }
@@ -3661,23 +3773,28 @@ function canDelete(d, k) {
 }
 
 /**
- * Pure: the device state without note k, with its chances (row and column), its roll and
- * every rule that names it. Start moves to the first note if it was k. Null if k can't go
- * (the rest note, or too few notes).
+ * Pure: the device state without note k, its chances (row and column) and every rule that
+ * names it; its slot goes behind the others'. Start moves to the first note if it was k.
+ * Null if k can't go (the rest note, or too few notes).
  */
 function withoutNote(d, k) {
   if (!canDelete(d, k)) return null;
   var name = d.states[k].name.toLowerCase();
   var rules = d.rules.filter(function (r) { return r.state.toLowerCase() !== name; });
-  var rolls = d.rollChance.filter(function (_, j) { return j !== k; }).concat([0]);
+  // Right after the notes that are left, so that the slots with a knob stay in the rows shown.
+  var n = d.states.length;
+  var slots = d.slots.slice(0, k).concat(d.slots.slice(k + 1, n), [d.slots[k]], d.slots.slice(n));
+  var states = d.states.filter(function (_, j) { return j !== k; });
+  // The Start parameter is left alone where that gives the right row: writing it is one more Undo step.
   var start = d.startIndex === k ? 0 : d.startIndex > k ? d.startIndex - 1 : d.startIndex;
+  var moves = startRow({ states: states, slots: slots, startSlot: d.startSlot }) !== start;
   return {
-    states: d.states.filter(function (_, j) { return j !== k; }),
+    states: states,
     matrix: removeStateFromMatrix(d.matrix, k),
     rules: rules,
     ruleSel: clampRuleSel(d.ruleSel, rules.length),
-    rollChance: rolls,
-    startIndex: start,
+    slots: slots,
+    startSlot: moves ? slots[start] : d.startSlot,
     unmatched: (d.unmatched || []).filter(function (_, j) { return j !== k; })
   };
 }
@@ -3685,18 +3802,14 @@ function withoutNote(d, k) {
 function removeNote(k) {
   var changes = withoutNote(dev, k);
   if (!changes) return;
-  setDev(changes);
-  var count = findLive("States");
-  if (count) count.message("set", dev.states.length);
-  var startParam = findLive("Start");
-  if (startParam) startParam.message("set", dev.startIndex + 1);
-  // The roll knobs are parameters by row: move the values up so each stays with its note.
-  for (var j = k; j < LIMITS.maxStates; j++) {
-    var knob = findLive("Roll " + (j + 1));
-    if (knob) knob.message("float", dev.rollChance[j] * 100);
-  }
-  store();
+  var startMoved = changes.startSlot !== dev.startSlot;
+  freedSlots = withoutKey(freedSlots, dev.slots[k]);
+  freedSlots[dev.slots[k]] = true;
+  setDev(withSlots(changes));
   regenerate(); // old indices are invalid now, as when the Notes count drops
+  var startParam = findLive("Start");
+  if (startMoved && startParam) startParam.message("set", dev.startSlot + 1);
+  store();
 }
 
 // ---- copy / paste the chance table between Seed Runners in this Live Set ----------

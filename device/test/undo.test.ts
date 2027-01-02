@@ -19,6 +19,7 @@ function setup(live = new FakeLive()) {
     d.g.inlet = 1;
     d.g.list(...data);
     d.g.inlet = 0;
+    d.g.loaded(); // Live 11 sends [live.thisdevice]'s bang again after every Undo and Redo
     tasks.flush();
   };
   d.g.loaded();
@@ -80,6 +81,24 @@ describe('Undo with a Drum Rack', () => {
       expect(d.kick()).toBe(note);
     }
     expect(d.stored().length).toBe(history.length);
+  });
+
+  it('does not read the whole kit again: that alone blocks Live for a sixth of a second', () => {
+    const d = setup(new FakeLive().withRack(KIT));
+    d.g.statenote(0, 45);
+    d.tasks.flush();
+    const old = d.stored().pop()!;
+    d.g.statenote(0, 46);
+    d.tasks.flush();
+    const read = d.g.readPads;
+    let reads = 0;
+    d.g.readPads = (id: number) => {
+      reads += 1;
+      return read(id);
+    };
+    d.restore(old);
+    expect(d.kick()).toBe(45);
+    expect(reads).toBe(0);
   });
 
   it('back to the data from before the device mapped itself: maps again, saves nothing', () => {
@@ -170,6 +189,171 @@ describe('Undo of a removed note', () => {
       expect(d.api.getDev().states.map((s: { name: string }) => s.name)).toEqual(['Kick', 'Snare', 'Hats', 'Perc', 'Rest']);
       expect(d.stored().length, String(countFirst)).toBe(saves);
     }
+  });
+});
+
+describe('a removed note with rolls and a start', () => {
+  const rows = (d: ReturnType<typeof setup>) => d.api.mapModel().rows.map((r: { name: string; roll: number; start: boolean }) => `${r.name} ${r.roll}${r.start ? ' start' : ''}`);
+  const ready = () => {
+    const d = setup();
+    for (const [i, v] of [[1, 20], [2, 30], [3, 40]]) d.g.rollchance(i, v);
+    d.g.start(3);
+    const sent: string[] = [];
+    for (const o of d.objects.filter((x) => /^(Roll \d|Start|States)$/.test(x.longname ?? ''))) o.message = (cmd) => sent.push(`${o.longname} ${cmd}`);
+    return { ...d, sent };
+  };
+
+  it('the others keep their roll and start without writing to a parameter: one Undo brings all back', () => {
+    const d = ready();
+    const before = d.api.serialize();
+    const saves = d.stored().length;
+    d.g.removenote(0);
+    expect(rows(d)).toEqual(['Snare 20', 'Hats 30 start', 'Perc 40', 'Rest 0']);
+    expect(d.sent).toEqual([]);
+    expect(d.stored().length).toBe(saves + 1);
+    const after = d.stored().pop()!;
+    d.restore(before);
+    expect(rows(d)).toEqual(['Kick 0', 'Snare 20', 'Hats 30 start', 'Perc 40', 'Rest 0']);
+    d.restore(after);
+    expect(rows(d)).toEqual(['Snare 20', 'Hats 30 start', 'Perc 40', 'Rest 0']);
+    expect(d.sent).toEqual([]);
+  });
+
+  it('afterwards a knob and the type switch still belong to their own row', () => {
+    const d = ready();
+    d.g.removenote(0);
+    d.g.pattern(1);
+    d.g.edit(1);
+    d.g.page(2);
+    const knob = (n: number) => d.objects.find((o) => o.longname === `Roll ${n}`)!;
+    expect(knob(2).rect[1]).toBe(d.find('note_0').rect[1]);
+    expect([1, 2, 3, 4, 5].map((n) => knob(n).hidden)).toEqual([true, false, false, false, true]); // Kick's and the rest's
+    d.g.rollchance(1, 77); // Roll 2: Snare's
+    expect(rows(d)[0]).toBe('Snare 77');
+    d.g.nexttype(0);
+    d.g.nexttype(0);
+    expect(rows(d)).toEqual(['Snare 77 start', 'Hats 30', 'Perc 40', 'Rest 0']);
+    expect(d.sent).toEqual(['Start set', 'Start set'].slice(0, d.sent.length));
+    expect(d.sent.length).toBeGreaterThan(0);
+  });
+
+  it('removing the Start note is one Undo step too: Start goes to the first note and back', () => {
+    const d = ready();
+    const before = d.api.serialize();
+    d.g.removenote(2); // Hats, the Start note
+    expect(rows(d)).toEqual(['Kick 0 start', 'Snare 20', 'Perc 40', 'Rest 0']);
+    expect(d.sent).toEqual([]);
+    d.restore(before);
+    expect(rows(d)).toEqual(['Kick 0', 'Snare 20', 'Hats 30 start', 'Perc 40', 'Rest 0']);
+  });
+
+  it('Start automated to a removed note plays the first note, not the last', () => {
+    const d = ready();
+    d.g.removenote(0);
+    d.g.start(1); // Kick's
+    expect(d.api.getDev().startIndex).toBe(0);
+  });
+
+  it('a note added in place of the removed Start note doesn\'t take the start', () => {
+    const d = ready();
+    d.g.removenote(2);
+    d.g.numstates(5);
+    expect(d.api.mapModel().rows.map((r: { start: boolean }) => r.start)).toEqual([true, false, false, false, false]);
+  });
+
+  it('removing the last note while it is Start moves Start to the first note', () => {
+    const d = ready();
+    d.g.numstates(6);
+    d.g.start(6);
+    d.g.removenote(5);
+    expect(d.api.getDev().startIndex).toBe(0);
+  });
+
+  it('Start stays on the first note when more notes go after the Start note', () => {
+    const byRemoving = ready();
+    for (const row of [2, 2, 1]) {
+      byRemoving.g.removedAt = 0; // not a double-click
+      byRemoving.g.removenote(row);
+    }
+    expect(rows(byRemoving)).toEqual(['Kick 0 start', 'Rest 0']);
+    const byCount = ready();
+    byCount.g.removenote(2);
+    byCount.g.numstates(2);
+    expect(rows(byCount)).toEqual(['Kick 0 start', 'Snare 20']);
+  });
+
+  it('in any order of removing, adding, turning knobs and undoing, every note keeps its roll and start', () => {
+    let seed = 7;
+    const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let run = 0; run < 15; run += 1) {
+      const d = setup();
+      const knobs = d.objects.filter((o) => /^Roll \d$/.test(o.longname ?? ''));
+      for (const k of knobs) k.message = (cmd, v) => { if (cmd === 'float') d.g.rollchance(Number(k.longname!.slice(5)) - 1, v); };
+      const read = () => d.api.mapModel().rows.map((r: { name: string; roll: number; start: boolean }) => ({ name: r.name, roll: r.roll, start: r.start }));
+      let want = read();
+      for (let i = 0; i < 40; i += 1) {
+        const row = int(want.length);
+        const act = int(4);
+        if (act === 0 && want.length > 2 && want[row].name !== 'Rest') {
+          const saved = d.api.serialize();
+          const startSlot = d.api.getDev().startSlot;
+          d.g.removedAt = 0;
+          d.g.removenote(row);
+          if (int(3) === 0) {
+            d.restore(saved);
+            d.g.start(startSlot + 1); // Live puts the parameter back as well, if it was written
+          } else {
+            const left = want.filter((_: unknown, j: number) => j !== row);
+            want = left.map((r: { start: boolean }, j: number) => (want[row].start ? { ...r, start: j === 0 } : r));
+          }
+        } else if (act === 1 && want.length < 8) {
+          d.g.numstates(want.length + 1);
+          const added = read().pop();
+          want = [...want, { name: added.name, roll: added.roll, start: false }];
+        } else if (act === 2) {
+          const value = int(100);
+          d.g.rollchance(d.api.getDev().slots[row], value);
+          want = want.map((r: object, j: number) => (j === row ? { ...r, roll: value } : r));
+        } else if (act === 3) {
+          d.g.start(d.api.getDev().slots[row] + 1);
+          want = want.map((r: object, j: number) => ({ ...r, start: j === row }));
+        }
+        expect(read(), `run ${run}, action ${i} (${act}, row ${row})`).toEqual(want);
+        expect(d.api.getDev().slots.slice(0, 8).every((slot: number) => slot < 8)).toBe(true);
+      }
+    }
+  });
+
+  it('a note added after the Set is opened again has no roll left over from a removed one', () => {
+    const d = ready();
+    d.g.removenote(1);
+    const again = setup();
+    again.restore(d.stored().pop()!);
+    for (const [i, v] of [[1, 20], [2, 30], [3, 40]]) again.g.rollchance(i, v);
+    again.g.numstates(5);
+    expect(rows(again)[4]).toMatch(/ 0$/);
+  });
+
+  it('a note added later starts without the removed note\'s roll', () => {
+    const d = ready();
+    d.g.removenote(1);
+    d.g.numstates(5);
+    expect(rows(d)[4]).toMatch(/ 0$/);
+  });
+
+  it('a Set saved after a removal opens the same; damaged slots fall back to the plain order', () => {
+    const d = ready();
+    d.g.removenote(0);
+    const data = d.stored().pop()!;
+    const again = setup();
+    again.restore(data);
+    for (const [i, v] of [[1, 20], [2, 30], [3, 40]]) again.g.rollchance(i, v);
+    again.g.start(3);
+    expect(rows(again)).toEqual(rows(d));
+    for (const bad of [data.slice(0, -1), [...data.slice(0, -1), 0], [...data, 9]]) expect(d.api.deserialize(bad).slots).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    for (let k = 0; k < 3; k += 1) d.g.removenote(0);
+    d.g.numstates(8);
+    expect(d.api.getDev().slots.slice(0, 8).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7]); // every row has a knob
   });
 });
 

@@ -21,7 +21,8 @@ var HEADER = 10; // the column titles above the rows
 var LINE_X = 223; // between the table and the Rolls knobs
 var NOTE_NUMBER_WIDTH = 22; // then the note name
 var DOT = 8;
-var ICON = 6; // the remove icon's size
+var ICON = 11; // the remove icon, as wide as the one in Live's LFO
+var ICON_X = 4; // the x inside its ring
 var FONT = "Arial";
 
 var COLORS = {
@@ -29,7 +30,6 @@ var COLORS = {
   text: [0.824, 0.824, 0.824, 1],
   dim: [0.64, 0.64, 0.64, 1],
   dark: [0.1, 0.1, 0.1, 1],
-  icon: [0.2, 0.2, 0.2, 1],
   blue: [0.286, 0.776, 0.867, 1],
   accent: [1, 0.612, 0.227, 1],
   track: [0.16, 0.16, 0.16, 1],
@@ -49,7 +49,7 @@ function box(g, color, x, y, w, h) {
 }
 
 function fieldHeight(rowHeight) {
-  return Math.min(16, rowHeight - 2);
+  return Math.min(13, rowHeight - 2);
 }
 
 function label(g, color, x, middle, s) {
@@ -83,17 +83,19 @@ function canRemove(v, r) {
   return v.canRemove && !v.rows[r].rest;
 }
 
-/** The remove icon, brighter under the mouse; a row that can't go has none. */
-function removeIcon(g, middle, hover) {
-  var x = COLUMNS.remove[0] + (COLUMNS.remove[1] - ICON) / 2;
-  var y = middle - ICON / 2;
-  setColor(g, hover ? COLORS.needle : COLORS.icon);
-  g.set_line_width(1.5);
-  g.move_to(x, y);
-  g.line_to(x + ICON, y + ICON);
+/** The remove icon, like unmap in Live's LFO: an x in a ring. A row that can't go has none. */
+function removeIcon(g, middle) {
+  var x = COLUMNS.remove[0] + COLUMNS.remove[1] / 2;
+  var half = ICON_X / 2;
+  setColor(g, COLORS.accent);
+  g.set_line_width(1);
+  g.arc(x, middle, (ICON - 1) / 2, 0, Math.PI * 2);
   g.stroke();
-  g.move_to(x + ICON, y);
-  g.line_to(x, y + ICON);
+  g.move_to(x - half, middle - half);
+  g.line_to(x + half, middle + half);
+  g.stroke();
+  g.move_to(x + half, middle - half);
+  g.line_to(x - half, middle + half);
   g.stroke();
 }
 
@@ -139,7 +141,7 @@ function drawRow(g, v, r) {
     knob(g, middle, v.rowHeight, row.roll || 0);
   }
   typeSwitch(g, row, middle, y, h);
-  if (canRemove(v, r)) removeIcon(g, middle, v.hover === r);
+  if (canRemove(v, r)) removeIcon(g, middle);
 }
 
 // No background: the device's own shows through, in any Live theme.
@@ -156,11 +158,11 @@ if (typeof mgraphics !== "undefined") {
   mgraphics.autofill = 0;
 }
 
-var view = { rows: [], canRemove: false, rowHeight: 20, hover: -1 };
+var view = { rows: [], canRemove: false, rowHeight: 20 };
 
 /** Pure: the view with one thing changed. */
 function viewWith(name, value) {
-  var next = { rows: view.rows, canRemove: view.canRemove, rowHeight: view.rowHeight, hover: view.hover };
+  var next = { rows: view.rows, canRemove: view.canRemove, rowHeight: view.rowHeight };
   next[name] = value;
   return next;
 }
@@ -173,7 +175,7 @@ function paint() {
 function model(json) {
   try {
     var v = JSON.parse(arrayfromargs(arguments).join(" "));
-    view = { rows: v.rows || [], canRemove: !!v.canRemove, rowHeight: v.rowHeight || 20, hover: -1 };
+    view = { rows: v.rows || [], canRemove: !!v.canRemove, rowHeight: v.rowHeight || 20 };
   } catch (e) {
     post("map_view: bad model (" + e.message + ")\n");
     return;
@@ -207,21 +209,6 @@ function onclick(x, y) {
   if (r < 0) return;
   if (over(COLUMNS.type, x)) outlet(0, "nexttype", r);
   else if (over(COLUMNS.remove, x) && canRemove(view, r)) outlet(0, "removenote", r);
-}
-
-function setHover(r) {
-  if (r === view.hover) return;
-  view = viewWith("hover", r);
-  mgraphics.redraw();
-}
-
-function onidle(x, y) {
-  var r = rowAt(y);
-  setHover(r >= 0 && over(COLUMNS.remove, x) && canRemove(view, r) ? r : -1);
-}
-
-function onidleout() {
-  setHover(-1);
 }
 
 if (typeof module !== "undefined" && module.exports) {

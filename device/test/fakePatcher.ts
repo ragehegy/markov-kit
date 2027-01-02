@@ -63,6 +63,7 @@ export function deviceObjects(): FakeObj[] {
   }
   list.push(
     obj('live.numbox', 'live.numbox[0]', 'States'),
+    obj('live.numbox', 'note_count'),
     obj('live.button', 'live.button[0]', 'Normalize'),
     obj('live.button', 'live.button[1]', 'Remove Rule'),
     obj('live.numbox', 'live.numbox[1]', 'Steps'),

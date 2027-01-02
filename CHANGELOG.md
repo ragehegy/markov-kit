@@ -22,7 +22,7 @@ versions: [Semantic Versioning](https://semver.org).
 - **Size and Edge are one button** on the Chance tab: orange for Size, blue for Edge.
 - **One Type switch per row on the Map tab** replaces the Rest and Start columns. Each click moves
   it on: Normal, Rest, Start. One note is always Start and at most one is Rest.
-- **Removing a note** is one click on the × at the end of its row. A quick second click doesn't
+- **Removing a note** is one click on the ringed × at the end of its row, like unmap in Live's LFO. A quick second click doesn't
   remove the next one.
 - The note boxes on the Map tab are Live's own number boxes.
 - All buttons have the same square shape without a border.
@@ -36,6 +36,10 @@ versions: [Semantic Versioning](https://semver.org).
   note and add a new Undo step of its own, so the next Undo went in circles. Now it brings back
   the note you had and adds nothing. Dragging a note or a rule's numbers is one Undo step instead
   of one per value, and Undo no longer lays out the whole editor again several times.
+  Each Undo is also shorter: the device no longer starts over and reads the whole Drum Rack
+  again, and **Redo** works after undoing a removed note.
+- **A removed note keeps the others' rolls and start in place.** Each note keeps its own Roll
+  knob, so one Undo brings everything back, and roll automation follows its note.
 - **Roll values stay visible.** The percent value used to vanish from the roll sliders, and
   longer names broke into two lines.
 - **Rate and Steps show in full**, each on its own row, and so does a long seed.

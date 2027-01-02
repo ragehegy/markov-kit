@@ -13,6 +13,7 @@ import {
   CONVERT,
   DEVICE_WIDTH,
   FIELD_STYLE,
+  HIDDEN,
   FIELD_STYLED,
   HIDE_DIAL_NAME,
   FONT_SIZES,
@@ -23,12 +24,14 @@ import {
   MAP_FIELD_STYLE,
   NAME_LABELS,
   NEW_TOGGLES,
+  NOTE_COUNT,
   NOTE_NUMBERS,
   OBJECTS,
   PAGE_TAB,
   PUSH_BANKS,
   REMOVE,
   RULE_NUMBERS,
+  STATES_MESSAGE,
   WIDTH_ROUTE,
   familyRect,
 } from '../device/src/ui-layout.mjs';
@@ -42,7 +45,7 @@ export const GENERATED = [
   /^page_prepend$/,
   /^panel_(pattern|edit)(_prepend)?$/,
   /^(clip_toggle|write_button|follow_rack)(_prepend)?$/,
-  /^(chance_copy|chance_paste|map_remove|map_delete|rule_n|rule_k)(_prepend)?$/,
+  /^(chance_copy|chance_paste|map_remove|map_delete|rule_n|rule_k|note_count)(_prepend)?$/,
   /^face_/,
   /^(remove_marks|map_view)$/,
   /^width_(defer|prepend)$/,
@@ -280,6 +283,35 @@ function numberBox(id, spec, y) {
   };
 }
 
+/** note_0 is the Hidden parameter "Note 1", and so on. */
+function hiddenNumber(box) {
+  const name = `${NOTE_NUMBERS.parameterName} ${idNumber(box.varname.replace('note_', 'obj-')) + 1}`;
+  const valueof = { ...box.saved_attribute_attributes.valueof, parameter_longname: name, parameter_shortname: name };
+  return { ...box, parameter_enable: 1, saved_attribute_attributes: { valueof } };
+}
+
+/** The Notes count: a Live number box, Hidden from Live's Undo and automation, drawn like the other fields. */
+function countBox(id, spec, y) {
+  const names = { parameter_longname: spec.longName, parameter_shortname: spec.longName };
+  const valueof = { ...names, parameter_invisible: HIDDEN, parameter_mmin: spec.min, parameter_mmax: spec.max, parameter_type: 1, parameter_unitstyle: 0 };
+  return {
+    box: {
+      id,
+      maxclass: 'live.numbox',
+      numinlets: 1,
+      numoutlets: 2,
+      outlettype: ['', 'float'],
+      parameter_enable: 1,
+      patching_rect: [PATCH_X, y, 44, 15],
+      presentation: 1,
+      presentation_rect: spec.rect,
+      varname: spec.varname,
+      saved_attribute_attributes: { valueof },
+      ...FIELD_STYLE,
+    },
+  };
+}
+
 /** Turns an existing control into the object type the design asks for, keeping its parameter. */
 function convertBox(box, conv) {
   if (conv.maxclass === 'live.numbox') {
@@ -357,8 +389,9 @@ function placeExisting(box, found) {
     rect = familyRect(box.varname);
   }
   let next = long && CONVERT[long] ? convertBox(box, CONVERT[long]) : box;
-  if (NOTE_NUMBERS.pattern.test(box.varname || '')) next = convertBox(box, NOTE_NUMBERS);
+  if (NOTE_NUMBERS.pattern.test(box.varname || '')) next = hiddenNumber(convertBox(box, NOTE_NUMBERS));
   if (isWidthRoute(next)) next = withWidthSelector(next);
+  if (next.text === STATES_MESSAGE.from) next = { ...next, text: STATES_MESSAGE.to };
   if (rect) next = { ...next, presentation: 1, presentation_rect: rect };
   if (matches(HIDE_FROM_VIEW, box.varname) || (long && HIDE_CONTROLS.includes(long))) next = { ...next, presentation: 0 };
   const font = FONT_SIZES.find((f) => f.pattern.test(box.varname || ''));
@@ -409,7 +442,7 @@ export function applyLayout(doc) {
   const modeTarget = views.find(({ view }) => view.varname === CHANCE_MODE.target);
   const faces = BUTTON_FACES.map((spec) => buttonFace(newId(), spec, (y += 30)));
 
-  const actions = [...ACTION_BUTTONS.map((spec) => ({ spec, box: actionButton(newId(), spec, (y += 30)) })), ...RULE_NUMBERS.map((spec) => ({ spec, box: numberBox(newId(), spec, (y += 30)) }))].map(
+  const actions = [...ACTION_BUTTONS.map((spec) => ({ spec, box: actionButton(newId(), spec, (y += 30)) })), ...RULE_NUMBERS.map((spec) => ({ spec, box: numberBox(newId(), spec, (y += 30)) })), { spec: NOTE_COUNT, box: countBox(newId(), NOTE_COUNT, (y += 30)) }].map(
     ({ spec, box }) => ({ box, pre: newobj(newId(), `${spec.varname}_prepend`, `prepend ${spec.message}`, (y += 30)) }),
   );
 
@@ -429,6 +462,9 @@ export function applyLayout(doc) {
   const parameters = Object.fromEntries(Object.entries(p.parameters || {}).filter(([id]) => !doomed.has(id)));
   parameters[tab.box.id] = [PAGE_TAB.longName, PAGE_TAB.longName, 0];
   parameters[modeButton.box.id] = [CHANCE_MODE.longName, CHANCE_MODE.longName, 0];
+  for (const { box } of [...kept, ...actions.map((a) => a.box)]) {
+    if (box.saved_attribute_attributes?.valueof?.parameter_invisible === HIDDEN) parameters[box.id] = [longNameOf(box), longNameOf(box), 0];
+  }
   for (const { spec, toggle } of toggles) parameters[toggle.box.id] = [spec.longName, spec.longName, 0];
   parameters.parameterbanks = Object.fromEntries(
     PUSH_BANKS.map((bank, index) => [String(index), { index, name: bank.name, parameters: bank.parameters }]),

@@ -81,9 +81,9 @@ describe('device layout', () => {
   });
 
   it("draws Seed, Steps and Drums like Live's own fields: dark fill, no black border", () => {
-    expect(FIELD_STYLED).toEqual(['Seed', 'Steps', 'States']);
-    for (const name of FIELD_STYLED) {
-      const box = byLong(name)!;
+    expect(FIELD_STYLED).toEqual(['Seed', 'Steps']);
+    for (const name of [...FIELD_STYLED, 'note_count']) {
+      const box = byLong(name) ?? byVar(name)!;
       expect(box.maxclass, name).toBe('live.numbox');
       for (const [attr, rgba] of Object.entries(FIELD_STYLE)) expect(box[attr], `${name} ${attr}`).toEqual(rgba);
     }
@@ -146,12 +146,12 @@ describe('device layout', () => {
     expect([hits.parameter_mmin, hits.parameter_mmax, hits.parameter_type]).toEqual([1, 4, 1]);
   });
 
-  it("note boxes are Live's own number boxes, over the drawn field, and no Live parameter", () => {
+  it("note boxes are Live's own number boxes, over the drawn field, hidden from Live's Undo and automation", () => {
     const links = doc.patcher.lines.map((l: any) => `${l.patchline.source[0]}>${l.patchline.destination[0]}`);
     for (let i = 0; i < 8; i += 1) {
       const box = byVar(`note_${i}`)!;
-      expect(box).toMatchObject({ maxclass: 'live.numbox', parameter_enable: 0, textcolor: [0, 0, 0, 0] });
-      expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1 });
+      expect(box).toMatchObject({ maxclass: 'live.numbox', parameter_enable: 1, textcolor: [0, 0, 0, 0] });
+      expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_invisible: 2, parameter_longname: `Note ${i + 1}`, parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1 });
       expect(box.presentation_rect[2]).toBe(MAP_COLUMNS.note[1]);
       expect(links).toContain(`${box.id}>${byVar(`mkvb_statenote_${i}_note_${i}`)!.id}`);
     }
@@ -189,6 +189,18 @@ describe('device layout', () => {
     expect(r(byLong('Regenerate')!)[1] + 16).toBeLessThan(rows[1][1][1]); // under Apply
     expect(rows[1][1][1] + 16).toBeLessThan(rows[2][1][1]);
     expect(byLong('Seed')!.fontsize).toBe(9); // 8 digits (16777215) fit, seen in Live
+  });
+
+  it('shows the Notes count in a box outside the Undo history; the States parameter is kept, hidden, with its own message', () => {
+    const box = byVar('note_count')!;
+    expect(box.saved_attribute_attributes.valueof).toMatchObject({ parameter_invisible: 2, parameter_mmin: 2, parameter_mmax: 8 });
+    expect(doc.patcher.parameters[box.id]).toEqual(['Note Count', 'Note Count', 0]);
+    const param = byLong('States')!;
+    expect([param.parameter_enable, param.presentation]).toEqual([1, 0]);
+    const next = (id: string) => doc.patcher.lines.filter((l: any) => l.patchline.source[0] === id).map((l: any) => doc.patcher.boxes.find((b: any) => b.box.id === l.patchline.destination[0]).box);
+    expect(next(param.id).map((b: any) => b.text)).toEqual(['prepend statesparam']);
+    expect(next(box.id).map((b: any) => b.text)).toEqual(['prepend numstates']);
+    for (const b of [...next(param.id), ...next(box.id)]) expect(next(b.id)[0].varname).toBe('markov');
   });
 
   it('the Map rows end above the footer', () => {

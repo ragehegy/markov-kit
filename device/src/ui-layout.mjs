@@ -101,14 +101,17 @@ for (let i = 0; i < 8; i += 1) CONVERT[`Roll ${i + 1}`] = { maxclass: 'live.numb
 
 /**
  * Map page note boxes: Live's own number box instead of Max's, invisible like the Roll ones, with
- * map_view.js drawing the number and the note name. Not a Live parameter: the notes are saved
- * with the names and chances, and a parameter would be a second, competing copy of them.
+ * map_view.js drawing the number and the note name. The notes are saved with the names and
+ * chances, so for Live these are Hidden parameters: not stored, not automated and not in its
+ * Undo history. (A Live number box that is no parameter at all has no range and draws no value.)
  */
+export const HIDDEN = 2;
 export const NOTE_NUMBERS = {
   pattern: /^note_\d+$/,
   maxclass: 'live.numbox',
   clear: true,
-  valueof: { parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1, parameter_unitstyle: 0 },
+  parameterName: 'Note',
+  valueof: { parameter_invisible: HIDDEN, parameter_mmin: -1, parameter_mmax: 127, parameter_type: 1, parameter_unitstyle: 0 },
 };
 
 /**
@@ -143,6 +146,14 @@ export const RULE_NUMBERS = [
   { varname: 'rule_n', message: 'ruleevery', rect: [RULE_EDITOR_X + 34, TOP + 38, 24, 14] },
   { varname: 'rule_k', message: 'rulefrom', rect: [RULE_EDITOR_X + 94, TOP + 38, 24, 14] },
 ];
+
+/**
+ * The Notes count on the Map page: a Hidden parameter, like the note boxes. markov.js shows the count after a removal or an Undo; writing that to an
+ * ordinary parameter is a new Undo step for Live, which ends Redo and sends the next Undo in circles. The "States"
+ * parameter stays, hidden, for automation, MIDI mapping and presets; it has its own message.
+ */
+export const NOTE_COUNT = { varname: 'note_count', longName: 'Note Count', message: 'numstates', rect: CONTROLS.States, min: 2, max: 8 };
+export const STATES_MESSAGE = { from: 'prepend numstates', to: 'prepend statesparam' };
 
 /**
  * Live draws a push button (live.text, mode 0) as a pill and a switch (mode 1) as a square.
@@ -190,7 +201,7 @@ export const HIDE_FROM_VIEW = [
 ];
 
 /** live.* controls taken out of view by Long Name (still parameters). */
-export const HIDE_CONTROLS = ['Start', 'Remove Rule', 'Clear Rules'];
+export const HIDE_CONTROLS = ['States', 'Start', 'Remove Rule', 'Clear Rules'];
 
 /** Font sizes set on existing objects (Map page rows are as low as 13 px). */
 export const FONT_SIZES = [{ pattern: /^(name|note)_\d+$/, size: 8 }];
@@ -288,7 +299,7 @@ export const ACCENT_TEXT = [0.1, 0.1, 0.1, 1];
  * Number boxes drawn like Live's own value fields (the tempo box in Live's default theme):
  * a dark fill and no black border. Fixed colours for now; v0.2.0 follows Live's theme.
  */
-export const FIELD_STYLED = ['Seed', 'Steps', 'States'];
+export const FIELD_STYLED = ['Seed', 'Steps'];
 export const FIELD_STYLE = {
   activebgcolor: [0.18, 0.18, 0.18, 1],
   bordercolor: [0.18, 0.18, 0.18, 1],

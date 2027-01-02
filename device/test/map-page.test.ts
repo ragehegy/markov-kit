@@ -97,6 +97,25 @@ describe('the remove icon', () => {
     expect(names()).toEqual(['Kick', 'Perc', 'Rest']);
   });
 
+  it('works with roll knobs that report back at once, as Live\'s do, whatever the pattern holds', () => {
+    for (const row of [0, 1, 2, 3]) {
+      const d = setup();
+      for (let i = 0; i < 8; i += 1) {
+        d.long(`Roll ${i + 1}`).message = (cmd, v) => {
+          if (cmd === 'float') d.g.rollchance(i, v);
+        };
+      }
+      d.g.rollchance(3, 40);
+      const saved = d.outlets.filter((o) => o.n === 4).length;
+      d.g.removenote(row);
+      expect(d.names()).toHaveLength(4);
+      expect(Math.max(...d.api.getDev().sequence)).toBeLessThan(4);
+      expect(d.model().rows.map((r: { roll: number }) => r.roll)).toEqual(row === 3 ? [0, 0, 0, 0] : [0, 0, 40, 0]);
+      expect(d.outlets.filter((o) => o.n === 4).length).toBe(saved + 1);
+      expect(d.model().rows).toHaveLength(4);
+    }
+  });
+
   it('never removes the rest, a row that is not there, or one of the last two notes', () => {
     const { g, names, model } = setup();
     for (const i of [4, 7, -1]) g.removenote(i);
@@ -192,7 +211,7 @@ describe('map_view.js', () => {
     outlet: (_n: number, ...a: unknown[]) => sent.push(a),
     mgraphics: { init() {}, redraw() {}, size: [224, 136] },
   });
-  const view = sandbox as Record<'onclick' | 'onidle' | 'roll', (x: number, y: number) => void> & { model(j: string): void; onidleout(): void };
+  const view = sandbox as Record<'onclick' | 'roll', (x: number, y: number) => void> & { model(j: string): void };
   const rows = ['C1', 'D1', 'off'].map((noteName, i) => ({ note: [36, 38, -1][i], noteName, color: [1, 0, 0], rest: i === 2, start: i === 0 }));
   const load = (changes = {}) => view.model(JSON.stringify({ rows, canRemove: true, rowHeight: 20, ...changes }));
   const click = (x: number, y: number) => {
@@ -225,17 +244,12 @@ describe('map_view.js', () => {
     expect(click(211, 15)).toEqual([]);
   });
 
-  it('the x lights up under the mouse', () => {
-    load();
-    const bright = () => icons().filter((o) => o.color![0] === 1).length;
-    expect(bright()).toBe(0);
-    view.onidle(211, 35);
-    expect(bright()).toBe(2);
-    view.onidle(100, 35);
-    expect(bright()).toBe(0);
-    view.onidle(211, 35);
-    view.onidleout();
-    expect(bright()).toBe(0);
+  it('the icon is an orange ring with an x, like unmap in the LFO, and fits the lowest row', () => {
+    load({ rowHeight: 13 });
+    const rings = drawn().filter((o) => o.args[0] === 'arc' && (o.args[1] as number) > 200);
+    expect(rings).toHaveLength(2);
+    for (const o of [...rings, ...icons()]) expect(o.color!.slice(0, 3)).toEqual([1, 0.612, 0.227]);
+    expect((rings[0].args[3] as number) * 2 + 1).toBeLessThanOrEqual(11);
   });
 
   it('shows each type by name, and the note with its name except on the rest', () => {
@@ -247,7 +261,7 @@ describe('map_view.js', () => {
 
   it('draws a knob per note, none for the rest, and follows a roll that moves', () => {
     load();
-    const arcs = () => drawn().filter((o) => o.args[0] === 'arc');
+    const arcs = () => drawn().filter((o) => o.args[0] === 'arc' && (o.args[1] as number) < 200); // not the icons' rings
     expect(arcs()).toHaveLength(2); // two tracks at 0
     view.roll(0, 35);
     expect(text()).toContain('35');

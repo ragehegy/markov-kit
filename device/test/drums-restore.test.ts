@@ -1,6 +1,6 @@
-// Loading a Set or preset: the saved drum list and the Drums control (Long Name "States")
+// Loading a Set or preset: the saved drum list and the Notes count (parameter "States")
 // are restored separately, in whichever order Max picks. The drum list must win, and the
-// Drums control must end up showing its length.
+// Notes box must end up showing its length.
 import { describe, expect, it } from 'vitest';
 import { deviceObjects, fakePatcher, type FakeObj } from './fakePatcher';
 import { loadMaxJs } from './loadMaxJs';
@@ -20,8 +20,8 @@ function restore(g: { inlet: number; list: (...a: unknown[]) => void }, data: un
 function device() {
   const objects = deviceObjects();
   const loaded = loadMaxJs({ patcher: fakePatcher(objects) });
-  const drumsBox = objects.find((o) => o.longname === 'States') as FakeObj;
-  return { ...loaded, drumsBox };
+  const drumsBox = objects.find((o) => o.varname === 'note_count') as FakeObj;
+  return { ...loaded, objects, drumsBox };
 }
 
 const names = (dev: { states: { name: string }[] }) => dev.states.map((s) => s.name);
@@ -30,14 +30,14 @@ describe('restoring drums on load', () => {
   it('a stale Drums value restored after the drum list does not drop a drum', () => {
     const { g, api } = device();
     restore(g, fiveDrumBlob());
-    g.numstates(4); // the saved Drums control, restored last
+    g.statesparam(4); // the saved control, restored last
     g.loaded();
     expect(names(api.getDev())).toEqual(['Kick', 'Snare', 'Hats', 'Perc', 'Rest']);
   });
 
   it('a stale Drums value restored before the drum list gives the same drums', () => {
     const { g, api } = device();
-    g.numstates(4);
+    g.statesparam(4);
     restore(g, fiveDrumBlob());
     g.loaded();
     expect(names(api.getDev())).toEqual(['Kick', 'Snare', 'Hats', 'Perc', 'Rest']);
@@ -46,10 +46,10 @@ describe('restoring drums on load', () => {
   it('both orders give the same pattern', () => {
     const a = device();
     restore(a.g, fiveDrumBlob());
-    a.g.numstates(4);
+    a.g.statesparam(4);
     a.g.loaded();
     const b = device();
-    b.g.numstates(4);
+    b.g.statesparam(4);
     restore(b.g, fiveDrumBlob());
     b.g.loaded();
     expect(a.api.getDev().sequence).toEqual(b.api.getDev().sequence);
@@ -57,7 +57,7 @@ describe('restoring drums on load', () => {
 
   it('the Drums control shows the restored drum count', () => {
     const { g, drumsBox } = device();
-    g.numstates(4);
+    g.statesparam(4);
     restore(g, fiveDrumBlob());
     g.loaded();
     expect(drumsBox.value).toBe(5);
@@ -78,5 +78,46 @@ describe('restoring drums on load', () => {
     g.numstates(7);
     restore(g, fiveDrumBlob());
     expect(drumsBox.value).toBe(5);
+  });
+
+  it('the parameter is never written: for Live that would be a new Undo step', () => {
+    const { g, objects } = device();
+    const param = objects.find((o) => o.longname === 'States') as FakeObj;
+    const sent: unknown[] = [];
+    param.message = (...args) => sent.push(args);
+    g.loaded();
+    g.removenote(1);
+    restore(g, fiveDrumBlob());
+    g.loaded();
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('the States parameter on a running device', () => {
+  const count = (d: { api: { getDev(): { states: unknown[] } } }) => d.api.getDev().states.length;
+
+  it('automation and MIDI mapping still set the count; the same value sent again does nothing', () => {
+    const d = device();
+    d.g.statesparam(5);
+    d.g.loaded();
+    d.g.statesparam(7);
+    expect(count(d)).toBe(7);
+    d.g.removenote(0);
+    d.g.statesparam(7); // Live sends every control again on Undo
+    expect(count(d)).toBe(6);
+    d.g.statesparam(4);
+    expect(count(d)).toBe(4);
+  });
+
+  it('a stale value that comes with a preset, before or after its notes, changes nothing', () => {
+    for (const first of [true, false]) {
+      const d = device();
+      d.g.statesparam(5);
+      d.g.loaded();
+      if (first) d.g.statesparam(3);
+      restore(d.g, fiveDrumBlob());
+      if (!first) d.g.statesparam(3);
+      expect(count(d), String(first)).toBe(5);
+    }
   });
 });

@@ -114,7 +114,7 @@ one. Everything is explained in [Rules](RULES.md).
 | Colour | The note's colour, used in the pattern view. Rest is grey. |
 | **Name** | The note's name. Click it, type and press Enter. Rules use it. Names must be different. |
 | **Note** | The MIDI note it plays, with Live's note name next to it. Defaults match a Drum Rack: Kick 36 (C1), Snare 38, Hats 42, Perc 37. `-1` = silent. With a Drum Rack after the device, each note follows the pad whose name matches (see below). |
-| **Roll %** (Roll 1 to Roll 8) | 0 to 100 % (0). Chance that a hit on that note gets quick extra hits after it. 100 % = every time. Rest has none. |
+| **Roll %** (Roll 1 to Roll 8) | 0 to 100 % (0). Chance that a hit on that note gets quick extra hits after it. 100 % = every time. Rest has none. A knob belongs to its note: after you remove a note above, Roll 3 can sit in row 2, and its automation still moves the same note. |
 | **Type** | Click to move on: Normal, **Rest** (blue), **Start** (orange), Normal. Rest plays nothing (silence); at most one note is the rest, and **Busy** works on it. Start plays on step 1; one note always is. A click takes the type from the note that has it, and clicking on gives it back, so three clicks change nothing. |
 | **×** | Removes the note, with its chances, roll and rules. If it was Start, Start moves to the first note. Rest has no ×, and no note has one when only two are left. |
 | **Notes**, 2 to 8 (5) | How many notes. Added notes are Tom, Ride and Clap, each with an equal share of every bar. Lowering it drops the last note. |
